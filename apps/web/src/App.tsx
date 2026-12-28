@@ -1,5 +1,5 @@
 import { Button, Group, Paper, Title } from '@mantine/core'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import en from '../locales/en/shell.json'
 import it from '../locales/it/shell.json'
 import { WidgetHost } from './WidgetHost'
@@ -14,6 +14,14 @@ export function App() {
   )
   const messages = catalogs[language]
   const [status, setStatus] = useState<Status>('checking')
+  // The only link is Safety.selectedRecord → Card.record.
+  const [record, setRecord] = useState<{ key: string | null }>({ key: null })
+  const select = useCallback((key: string | null) => {
+    setRecord((current) => (current.key === key ? current : { key }))
+  }, [])
+  const refresh = useCallback((key: string) => {
+    setRecord((current) => (current.key === key ? { key } : current))
+  }, [])
   const [checked, setChecked] = useState<Date>()
 
   useEffect(() => {
@@ -66,9 +74,16 @@ export function App() {
       </header>
       <main>
         <Title order={1}>{messages.courses}</Title>
-        <div className="tables">
-          <WidgetHost group="safety" language={language} labels={messages} />
-          <WidgetHost group="technical" language={language} labels={messages} />
+        <div className="widgets">
+          <WidgetHost
+            id="safety"
+            onSelection={select}
+            onSaved={refresh}
+            language={language}
+            labels={messages}
+          />
+          <WidgetHost id="card" record={record} language={language} labels={messages} />
+          <WidgetHost id="technical" language={language} labels={messages} />
         </div>
         <Paper className="connection" radius="lg">
           <Group className="summary" justify="space-between">

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { durationUpdate, records } from '@nubbist/contracts'
+import { detail, durationUpdate, recordKey, records } from '@nubbist/contracts'
 import type { FastifyInstance } from 'fastify'
 import { openDatabase } from './sqlite.ts'
 
@@ -37,26 +37,39 @@ export function registerTraining(app: FastifyInstance, path: string) {
     })
   }
 
-  for (const [group, scope] of Object.entries(groups)) {
-    const route = `/api/fixtures/${group}`
-    app.get(route, async (_, reply) => {
-      reply.header('Cache-Control', 'no-store')
-      const rows = db.all(
-        `
+  function project({ minutes, ...row }: Record<string, unknown>) {
+    return detail.parse({
+      ...row,
+      durationSeconds: typeof minutes === 'bigint' ? Number(minutes * 60n) : null,
+    })
+  }
+  const projection = `
         SELECT CAST(c.id AS TEXT) AS key, c.title, c.starts_on AS startsOn,
                e.full_name AS employee, r.minutes
         FROM enrolments r JOIN courses c ON c.id = r.course_id
         JOIN employees e ON e.id = r.employee_id AND e.department_id = c.department_id
         WHERE c.department_id = ? AND e.id = ?
-        ORDER BY c.id LIMIT 10`,
-        scope.department,
-        scope.employee,
-      )
+`
+  // The Card has its own fixed scope, independent of the publishing Table.
+  app.get<{ Params: { key: string } }>('/api/fixtures/safety/:key', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    const key = recordKey.safeParse(request.params.key)
+    if (!key.success) return reply.code(400).send()
+    const { department, employee } = groups.safety
+    const row = db.get(`${projection} AND c.id = ?`, department, employee, BigInt(key.data))
+    if (!row) return reply.code(404).send()
+    return project(row)
+  })
+
+  for (const [group, scope] of Object.entries(groups)) {
+    const route = `/api/fixtures/${group}`
+    app.get(route, async (_, reply) => {
+      reply.header('Cache-Control', 'no-store')
+      const rows = db.all(`${projection} ORDER BY c.id LIMIT 10`, scope.department, scope.employee)
       return records.parse(
-        rows.map(({ minutes, ...row }) => ({
-          ...row,
+        rows.map((row) => ({
+          ...project(row),
           canEdit: scope.editable.includes(String(row.key)),
-          durationSeconds: typeof minutes === 'bigint' ? Number(minutes * 60n) : null,
         })),
       )
     })

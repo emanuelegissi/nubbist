@@ -6,6 +6,6 @@
   "sdkVersion": "0",
   "entry": "index.js",
   "types": ["duration"],
-  "contexts": ["table"],
+  "contexts": ["table", "card"],
   "capabilities": []
 }

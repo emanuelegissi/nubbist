@@ -2,6 +2,7 @@ import {
   assets,
   type Config,
   type DurationUpdate,
+  detail,
   fromWidget,
   type HostMessage,
   hello,
@@ -16,9 +17,12 @@ async function read(path: string, signal: AbortSignal): Promise<unknown> {
   return response.json()
 }
 
-async function frameDocument(session: string, signal: AbortSignal) {
-  const base = '/api/widgets/table'
+type Kind = 'table' | 'card'
+
+async function frameDocument(kind: Kind, session: string, signal: AbortSignal) {
+  const base = `/api/widgets/${kind}`
   const pkg = manifest.parse(await read(base, signal))
+  if (pkg.id !== `org.nubbist.${kind}`) throw new Error('Unexpected widget')
   const files = assets.parse(await read(`${base}/${pkg.revision}`, signal))
   if (/<\/script/i.test(files.script) || /<\/style/i.test(files.style))
     throw new Error('Invalid asset')
@@ -33,10 +37,12 @@ async function frameDocument(session: string, signal: AbortSignal) {
 
 export function mountWidget(
   frame: HTMLIFrameElement,
+  kind: Kind,
   config: Config,
   initial: LocaleContext,
   onReady: () => void,
-  onSelect: (key: string) => void,
+  onSelect: (key: string | null) => void,
+  onSaved: (key: string) => void,
   onError: () => void,
 ) {
   const session = crypto.randomUUID()
@@ -47,6 +53,9 @@ export function mountWidget(
   let phase: 'hello' | 'ready' | 'query' | 'loading' | 'active' = 'hello'
   const allowed = new Set<string>()
   const editable = new Set<string>()
+  let record: string | null = null
+  let revision = 0
+  let lookup: AbortController | undefined
   let saving = false
   const timer = setTimeout(fail, 7000)
 
@@ -56,6 +65,7 @@ export function mountWidget(
   function dispose() {
     if (signal.aborted) return
     controller.abort()
+    if (kind === 'table') onSelect(null)
     clearTimeout(timer)
     send({ v: 0, type: 'dispose' })
     port?.close()
@@ -67,6 +77,24 @@ export function mountWidget(
     if (signal.aborted) return
     dispose()
     onError()
+  }
+  function publishRecord() {
+    lookup?.abort()
+    lookup = undefined
+    send({ v: 0, type: 'record', key: record, revision: ++revision })
+  }
+  async function queryRecord(key: string, requested: number) {
+    lookup = new AbortController()
+    const request = AbortSignal.any([signal, lookup.signal, AbortSignal.timeout(5000)])
+    let result = null
+    try {
+      const row = detail.parse(await read(`/api/fixtures/safety/${key}`, request))
+      if (row.key === key) result = row
+    } catch {
+      // Unavailable records never leave the previous record visible.
+    }
+    if (!signal.aborted && revision === requested)
+      send({ v: 0, type: 'recordResult', revision, record: result })
   }
   async function query() {
     phase = 'loading'
@@ -99,6 +127,7 @@ export function mountWidget(
     } finally {
       saving = false
       send({ v: 0, type: 'durationResult', ok })
+      if (ok && !signal.aborted) onSaved(update.key)
     }
   }
   function receive(event: MessageEvent) {
@@ -107,7 +136,18 @@ export function mountWidget(
     if (!result.success || event.ports.length) return fail()
     const message = result.data
     if (phase === 'ready' && message.type === 'ready' && message.session === session) {
-      phase = 'query'
+      if (kind === 'table') phase = 'query'
+      else {
+        phase = 'active'
+        clearTimeout(timer)
+        publishRecord()
+        onReady()
+      }
+    } else if (kind === 'card') {
+      if (phase !== 'active' || message.type !== 'queryRecord') return fail()
+      if (message.revision < revision) return
+      if (message.revision !== revision || message.key !== record || lookup) return fail()
+      void queryRecord(message.key, message.revision)
     } else if (phase === 'query' && message.type === 'query') {
       void query().catch(fail)
     } else if (phase === 'active' && message.type === 'updateDuration') {
@@ -116,7 +156,7 @@ export function mountWidget(
     } else if (
       phase === 'active' &&
       message.type === 'selectedRecord' &&
-      allowed.has(message.key)
+      (message.key === null || allowed.has(message.key))
     ) {
       onSelect(message.key)
     } else {
@@ -146,7 +186,7 @@ export function mountWidget(
     { signal },
   )
   window.addEventListener('pagehide', dispose, { signal })
-  void frameDocument(session, signal)
+  void frameDocument(kind, session, signal)
     .then((html) => {
       if (signal.aborted) return
       let loaded = false
@@ -164,6 +204,10 @@ export function mountWidget(
 
   return {
     dispose,
+    setRecord(key: string | null) {
+      record = key
+      if (kind === 'card' && phase === 'active') publishRecord()
+    },
     setLocale(value: LocaleContext) {
       locale = value
       if (phase !== 'hello') send({ v: 0, type: 'locale', i18n: value })

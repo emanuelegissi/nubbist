@@ -82,3 +82,42 @@ test('allows one duration update at a time and settles an interrupted save', asy
   expect(await interrupted).toBe(false)
   host.close()
 })
+
+test('Card initializes without a Table and ignores superseded replies even for the same key', async () => {
+  const { port1, port2: host } = new MessageChannel()
+  const input = vi.fn()
+  const ready = connect(port1, session, vi.fn(), input)
+  const sent: unknown[] = []
+  host.onmessage = (event) => sent.push(event.data)
+  host.postMessage(init)
+  const sdk = await ready
+  await expect(sdk.queryCourses()).rejects.toThrow()
+  const receive = vi.fn()
+  const record = { v: 0, type: 'record', key: '101' }
+  host.postMessage({ ...record, revision: 1, key: null })
+  await vi.waitFor(() => expect(input).toHaveBeenCalledWith(null))
+  expect(() => sdk.queryRecord('101', receive)).toThrow()
+  host.postMessage({ ...record, revision: 2 })
+  await vi.waitFor(() => expect(input).toHaveBeenCalledWith('101'))
+  expect(() => sdk.queryRecord('201', receive)).toThrow()
+  sdk.queryRecord('101', receive)
+  await vi.waitFor(() =>
+    expect(sent).toContainEqual({ ...record, type: 'queryRecord', revision: 2 }),
+  )
+  host.postMessage({ ...record, revision: 3 })
+  await vi.waitFor(() => expect(input).toHaveBeenCalledTimes(3))
+  sdk.queryRecord('101', receive)
+  host.postMessage({ v: 0, type: 'recordResult', revision: 2, record: null })
+  const detail = {
+    key: '101',
+    title: 'Fire safety',
+    durationSeconds: 28800,
+    startsOn: '2027-01-12',
+    employee: 'Ada Rossi',
+  }
+  host.postMessage({ v: 0, type: 'recordResult', revision: 3, record: detail })
+  await vi.waitFor(() => expect(receive).toHaveBeenCalledWith(detail))
+  expect(receive).toHaveBeenCalledTimes(1)
+  sdk.dispose()
+  host.close()
+})

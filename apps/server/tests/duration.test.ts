@@ -72,3 +72,28 @@ test('rejects invalid, stale, cross-scope and read-only writes without changing 
   expect((await app.inject('/api/fixtures/technical')).json()).toEqual(technical.json())
   expect((await app.inject({ method: 'PATCH', url, payload: update })).statusCode).toBe(204)
 })
+
+test('the Card reads a single Safety enrolment without edit permissions', async () => {
+  const app = createServer()
+  try {
+    const response = await app.inject(`${url}/102`)
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({
+      key: '102',
+      title: 'First aid',
+      employee: 'Ada Rossi',
+      startsOn: '2027-02-08',
+      durationSeconds: 30600,
+    })
+    for (const key of ['0', '101x', '-1', '0101', '1000000000']) {
+      expect((await app.inject(`${url}/${key}`)).statusCode).toBe(400)
+    }
+    for (const key of ['201', '999']) {
+      const denied = await app.inject(`${url}/${key}?group=technical`)
+      expect(denied.statusCode).toBe(404)
+      expect(denied.body).toBe('')
+    }
+  } finally {
+    await app.close()
+  }
+})

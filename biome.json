@@ -59,7 +59,11 @@
       }
     },
     {
-      "includes": ["packages/**/src/**/*.{ts,tsx}", "widgets/field/**/src/**/*.{ts,tsx}"],
+      "includes": [
+        "packages/**/src/**/*.{ts,tsx}",
+        "widgets/field/**/src/**/*.{ts,tsx}",
+        "widgets/application/card/src/**/*.ts"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -80,7 +84,7 @@
                   },
                   {
                     "group": ["react", "react-dom", "react/**", "react-dom/**", "@glideapps/**"],
-                    "message": "Keep contracts, SDK and fields independent of React and Glide."
+                    "message": "Keep contracts, SDK, Card and fields independent of React and Glide."
                   }
                 ]
               }

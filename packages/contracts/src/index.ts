@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 const v = z.literal(0)
 const session = z.uuid()
-const key = z.string().regex(/^[1-9]\d{0,8}$/)
+export const recordKey = z.string().regex(/^[1-9]\d{0,8}$/)
 const config = z.strictObject({ group: z.enum(['safety', 'technical']) })
 const i18n = z.strictObject({
   language: z.enum(['en', 'it']),
@@ -11,22 +11,24 @@ const i18n = z.strictObject({
 })
 const seconds = z.int().positive().multipleOf(60)
 export const durationUpdate = z.strictObject({
-  key,
+  key: recordKey,
   expectedSeconds: seconds,
   durationSeconds: seconds,
 })
 export type DurationUpdate = z.infer<typeof durationUpdate>
-const course = z.strictObject({
-  key,
+export const detail = z.strictObject({
+  key: recordKey,
   title: z.string().min(1).max(80),
   startsOn: z.iso.date(),
   employee: z.string().min(1).max(80),
   durationSeconds: seconds,
+})
+export type Detail = z.infer<typeof detail>
+const course = detail.extend({
   canEdit: z.boolean(),
 })
 const digest = z.string().regex(/^[A-Za-z0-9+/]{43}=$/)
-export const manifest = z.strictObject({
-  id: z.literal('org.nubbist.table'),
+const bundle = z.strictObject({
   revision: z.string().regex(/^[a-f0-9]{64}$/),
   v,
   script: digest,
@@ -40,17 +42,26 @@ export const manifest = z.strictObject({
       sdkVersion: z.literal('0'),
       entry: z.literal('index.js'),
       types: z.tuple([z.literal('duration')]),
-      contexts: z.tuple([z.literal('table')]),
+      contexts: z.tuple([z.literal('table'), z.literal('card')]),
       capabilities: z.tuple([]),
       hash: digest,
     })
     .nullable(),
-  capabilities: z.tuple([
-    z.literal('courses'),
-    z.literal('selectedRecord'),
-    z.literal('updateDuration'),
-  ]),
 })
+export const manifest = z.discriminatedUnion('id', [
+  bundle.extend({
+    id: z.literal('org.nubbist.card'),
+    capabilities: z.tuple([z.literal('record')]),
+  }),
+  bundle.extend({
+    id: z.literal('org.nubbist.table'),
+    capabilities: z.tuple([
+      z.literal('courses'),
+      z.literal('selectedRecord'),
+      z.literal('updateDuration'),
+    ]),
+  }),
+])
 export const assets = z.strictObject({
   script: z.string(),
   style: z.string(),
@@ -63,12 +74,30 @@ const dispose = z.strictObject({ v, type: z.literal('dispose') })
 export const fromWidget = z.discriminatedUnion('type', [
   z.strictObject({ v, type: z.literal('ready'), session }),
   z.strictObject({ v, type: z.literal('query'), query: z.literal('courses') }),
-  z.strictObject({ v, type: z.literal('selectedRecord'), key }),
+  z.strictObject({ v, type: z.literal('selectedRecord'), key: recordKey.nullable() }),
+  z.strictObject({
+    v,
+    type: z.literal('queryRecord'),
+    key: recordKey,
+    revision: z.int().positive(),
+  }),
   z.strictObject({ v, type: z.literal('updateDuration'), update: durationUpdate }),
   dispose,
 ])
 export const fromHost = z.discriminatedUnion('type', [
   init,
+  z.strictObject({
+    v,
+    type: z.literal('record'),
+    key: recordKey.nullable(),
+    revision: z.int().positive(),
+  }),
+  z.strictObject({
+    v,
+    type: z.literal('recordResult'),
+    record: detail.nullable(),
+    revision: z.int().positive(),
+  }),
   z.strictObject({ v, type: z.literal('locale'), i18n }),
   z.strictObject({ v, type: z.literal('records'), records }),
   z.strictObject({ v, type: z.literal('durationResult'), ok: z.boolean() }),

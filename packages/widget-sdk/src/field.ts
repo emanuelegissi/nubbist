@@ -27,7 +27,7 @@ export interface FieldPlugin<T> {
   }
 }
 
-// The Table starts synchronously. Its one approved module runs before DOMContentLoaded.
+// Each application widget starts synchronously. Its one approved module runs before DOMContentLoaded.
 const eventName = 'nubbist:training-duration'
 export function provideDuration(plugin: FieldPlugin<number>) {
   document.dispatchEvent(new CustomEvent(eventName, { detail: plugin }))

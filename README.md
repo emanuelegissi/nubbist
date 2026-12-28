@@ -2,7 +2,8 @@
 
 Phase 0 includes the Fastify service and SQLite adapter in `apps/server`
 and the React and Mantine shell in `apps/web`. Two sandboxed Table instances
-display synthetic SQLite enrolments with editable durations. See the
+display synthetic SQLite enrolments with editable durations. A read-only
+Card follows the Safety selection. See the
 [development plan](docs/Nubbist-development-plan.md) and [project instructions](AGENTS.md).
 
 ## Getting started
@@ -34,6 +35,39 @@ and Italian catalogs and default to English unless the browser uses Italian.
 The shell requests `GET /api/health` on load and on **Check again**.
 A response of `{"status":"ok"}` confirms the server is reachable. This
 check does not open a database.
+
+## Linked Safety Card
+
+Select a row in **Safety**. **Course details** shows its title, start date,
+employee and committed training duration. Escape in the grid clears the
+selection. The Technical Table has its own selection. On wide screens
+Safety and the Card occupy eight and four columns of a 12-column CSS grid,
+with Technical below. Below 56rem the widgets stack in the same order.
+Resizing keeps the frames, current selections and drafts mounted.
+
+### Phase 0.6 findings
+
+- The host binds Safety's `selectedRecord` output to the Card's `record`
+  input. Protocol v0 carries a nullable key and an input revision. A late
+  Card receives the current selection. Clearing or disposing of the source
+  clears the Card. There is one fixed link and no general routing system.
+- The SDK adds an optional `onRecord` callback to `initialize`,
+  `queryRecord(key, receive)` for the current input and `select(null)`.
+  The host checks the key and revision, cancels superseded reads and
+  ignores late results. The SDK drops callbacks for obsolete inputs.
+- The Card requests its own read-only projection. Fastify validates the
+  key on `GET /api/fixtures/safety/:key` and independently restricts the
+  enrolment to the Safety department and fixture employee. Missing and
+  out-of-scope keys both return 404. The fixture has no user identities.
+- A confirmed save to the selected Safety enrolment triggers a fresh
+  lookup through the same input with a new revision. Unchanged selections,
+  language changes, cancelled edits and failed saves issue no extra read.
+  Changes from other sessions are not pushed. Reselect after clearing
+  or reload to retry a failed lookup.
+- The Card uses plain DOM and the field plugin's existing `render()`
+  and cleanup callbacks. The Table, Card and editor share the eight-hour
+  rule in `@nubbist/contracts/training`. The Card bundles neither React
+  nor Glide. Its production JS is 95.44 kB (27.51 kB gzipped).
 
 ## Glide grid and training duration prototype
 
@@ -80,26 +114,27 @@ fixture. Vitest also checks reopening temporary SQLite files.
 ### Plugin loading and isolation
 
 `packages/contracts` validates messages with Zod. The React-independent SDK
-in `packages/widget-sdk` exposes the Table channel and a small DOM field
+in `packages/widget-sdk` exposes the widget channel and a small DOM field
 contract for non-null values. Each scripts-only iframe uses a dedicated
 MessageChannel after the host verifies its window, opaque origin, protocol
 version and random session ID.
 
-Fastify trusts the local Table and Training duration build directories.
+Fastify trusts the local Table, Card and Training duration build directories.
 It serves the assets by revision. The host checks the fixed manifest and
 allows only matching script and stylesheet hashes in the sandbox CSP.
-The independent `index.js` runs once as an inline ES module in each Table
-iframe. All duration cells share it. The field has the privileges of its
-containing Table and no separate channel. A missing or CSP-blocked module leaves the Table
-selectable with an editor-unavailable message. There is no installation
+The independent `index.js` runs once as an inline ES module in each widget
+iframe. All duration cells in a frame share it. The field has the privileges of its
+containing widget and no separate channel. A missing or CSP-blocked module leaves the Table
+selectable and marks the duration unavailable in the Card. There is no installation
 or administrative approval system.
 
-`npm run dev` builds both plugins once. After editing a plugin, rebuild it
+`npm run dev` builds all three plugins once. After editing a plugin, rebuild it
 and reload the page. These commands also work with the compiled server
-running. Rebuild both consumers after changing their shared SDK.
+running. Rebuild all consumers after changing their shared SDK or contracts.
 
 - `npm run build:field` builds `widgets/field/training-duration`.
 - `npm run build:widget` builds `widgets/application/table`.
+- `npm run build:card` builds `widgets/application/card`.
 
 ### Phase 0.5b findings
 
@@ -123,7 +158,8 @@ npm run test:e2e -- tests/grid.spec.ts -g virtualizes --repeat-each=3 --workers=
 ```
 
 Playwright substitutes 1,000 synthetic read-only records in one frame,
-leaving the other frame on its normal fixture. Protocol v0 accepts up to
+leaving the other Table on its normal fixture. These historical figures
+precede the addition of the Card. Protocol v0 accepts up to
 1,000 records. The SQLite route retains its ten-record limit. The grid
 virtualizes rendering while each frame holds its complete response.
 
@@ -156,7 +192,7 @@ GitHub Actions runs the same checks on pull requests and pushes to `main`.
 1. `npm run lint` checks formatting, lint rules and import boundaries with Biome.
 2. `npm run typecheck` checks the applications, packages, widget and tests.
 3. `npm test` runs SQLite, Fastify, protocol, SDK and field plugin tests with Vitest.
-4. `npm run build` compiles the service and builds the shell, Table and field separately.
+4. `npm run build` compiles the service and builds the shell, Table, Card and field separately.
 5. `npm run test:e2e` starts the compiled service and runs Chromium smoke tests.
 
 Use `npm run format` to apply formatting locally.

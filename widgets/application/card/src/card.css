@@ -1,0 +1,37 @@
+body {
+  margin: 0 1rem;
+  font:
+    0.9375rem / 1.5 system-ui,
+    sans-serif;
+  color: #301d29;
+}
+main {
+  padding: 1rem;
+  background: #fff8f4;
+  border-radius: 0.75rem;
+  overflow-wrap: anywhere;
+}
+h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  letter-spacing: -0.025em;
+}
+dl {
+  margin: 1rem 0 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.85rem;
+}
+dt {
+  color: #705f67;
+}
+dd {
+  margin: 0;
+  text-align: right;
+}
+.excess {
+  background: #fff2d8;
+}
+.excess dd:last-child {
+  font-weight: bold;
+}

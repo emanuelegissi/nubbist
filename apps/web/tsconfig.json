@@ -8,5 +8,11 @@
     "types": ["vite/client"],
     "resolveJsonModule": true
   },
-  "include": ["src", "vite.config.ts", "../../packages/**/*.ts", "../../widgets/field/**/*.ts"]
+  "include": [
+    "src",
+    "vite.config.ts",
+    "../../packages/**/*.ts",
+    "../../widgets/field/**/*.ts",
+    "../../widgets/application/card/**/*.ts"
+  ]
 }

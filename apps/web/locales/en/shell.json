@@ -10,6 +10,7 @@
   "safety": "Safety",
   "technical": "Technical",
   "selected": "Selected key",
-  "failed": "Could not load the table. Reload the page to retry.",
-  "loading": "Loading courses…"
+  "failed": "Could not load this widget. Reload the page to retry.",
+  "loading": "Loading courses…",
+  "card": "Course details"
 }

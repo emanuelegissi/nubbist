@@ -14,6 +14,7 @@ import {
   textCellRenderer,
 } from '@glideapps/glide-data-grid'
 import type { Course, LocaleContext } from '@nubbist/contracts'
+import { trainingExcess } from '@nubbist/contracts/training'
 import { type FieldPlugin, initialize, loadDuration, type WidgetContext } from '@nubbist/widget-sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -107,7 +108,12 @@ function Table({ sdk, rows: initialRows, plugin, locale }: Props) {
 
   function select(next: GridSelection) {
     const y = next.current?.cell[1] ?? next.rows.first()
-    if (y === undefined || !rows[y]) return
+    if (y === undefined) {
+      setSelected(undefined)
+      if (selected) sdk.select(null)
+      return
+    }
+    if (!rows[y]) return
     const key = rows[y].key
     setSelected({ key, column: next.current?.cell[0] })
     if (key !== selected?.key) sdk.select(key)
@@ -133,10 +139,9 @@ function Table({ sdk, rows: initialRows, plugin, locale }: Props) {
         readonly: !duration || !row.canEdit || !plugin,
         allowOverlay: false,
         contentAlign: duration && plugin ? 'right' : 'left',
-        themeOverride:
-          seconds > 28800
-            ? { bgCell: '#fff2d8', baseFontStyle: duration ? 'bold 14px' : '14px' }
-            : undefined,
+        themeOverride: trainingExcess(seconds)
+          ? { bgCell: '#fff2d8', baseFontStyle: duration ? 'bold 14px' : '14px' }
+          : undefined,
       }
     },
     [rows, plugin, dates, text, draft],

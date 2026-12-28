@@ -5,8 +5,8 @@ test('isolated Table instances preserve their own selection across language chan
   page,
 }) => {
   await page.goto('/')
-  const safety = page.frameLocator('iframe').first()
-  const technical = page.frameLocator('iframe').last()
+  const safety = page.frameLocator('[data-widget=safety] iframe')
+  const technical = page.frameLocator('[data-widget=technical] iframe')
   const keys = page.locator('output')
   await clickCell(page, safety, 1, 0)
   await expect(keys).toHaveText(['102', '—'])
@@ -27,7 +27,7 @@ test('sandbox blocks host DOM, session data and network access', async ({ page }
     sessionStorage.setItem('test', 'private')
     localStorage.setItem('test', 'private')
   })
-  const frame = page.frameLocator('iframe').first()
+  const frame = page.frameLocator('[data-widget=safety] iframe')
   await expect(frame.locator('canvas[tabindex]')).toBeVisible()
   const blocked = await frame.locator('body').evaluate(async () => {
     const attempts = [
@@ -58,7 +58,8 @@ test('a key from another scope closes only the offending channel', async ({ page
     window.addEventListener('message', (event) => {
       if (
         event.data?.type !== 'hello' ||
-        event.source !== document.querySelector('iframe')?.contentWindow
+        event.source !==
+          document.querySelector<HTMLIFrameElement>('[data-widget=safety] iframe')?.contentWindow
       )
         return
       const port = event.ports[0]
@@ -70,10 +71,10 @@ test('a key from another scope closes only the offending channel', async ({ page
     })
   })
   await page.goto('/')
-  await clickCell(page, page.frameLocator('iframe').first(), 1, 0)
+  await clickCell(page, page.frameLocator('[data-widget=safety] iframe'), 1, 0)
   await page.evaluate(() => window.dispatchEvent(new Event('invalid-selection')))
   await expect(page.getByText('Could not load', { exact: false })).toBeVisible()
-  await clickCell(page, page.frameLocator('iframe'), 1, 0)
+  await clickCell(page, page.frameLocator('[data-widget=technical] iframe'), 1, 0)
   await expect(page.locator('output')).toHaveText(['—', '202'])
 })
 
@@ -85,26 +86,26 @@ test('an altered bundle cannot initialize and times out', async ({ page }) => {
     await route.fulfill({ json: { ...files, script: `${files.script}\n// changed` } })
   })
   await page.goto('/')
-  await expect(page.locator('iframe[srcdoc]')).toHaveCount(2)
+  await expect(page.locator('[data-widget]:not([data-widget=card]) iframe[srcdoc]')).toHaveCount(2)
   await page.clock.fastForward(8000)
   await expect(page.getByText('Could not load', { exact: false })).toHaveCount(2)
-  await expect(page.locator('iframe')).toHaveCount(0)
+  await expect(page.locator('[data-widget]:not([data-widget=card]) iframe')).toHaveCount(0)
 })
 
 test('replacing a frame revokes its selection and leaves the other instance usable', async ({
   page,
 }) => {
   await page.goto('/')
-  await clickCell(page, page.frameLocator('iframe').first(), 1, 0)
-  await expect(page.locator('output').first()).toHaveText('102')
-  await page
-    .locator('iframe')
-    .first()
-    .evaluate((frame: HTMLIFrameElement) => {
-      frame.srcdoc = '<!doctype html><title>Replacement</title>'
-    })
-  await expect(page.locator('iframe')).toHaveCount(1)
-  await expect(page.locator('output').first()).toHaveText('—')
-  await clickCell(page, page.frameLocator('iframe'), 2, 0)
-  await expect(page.locator('output').last()).toHaveText('203')
+  await clickCell(page, page.frameLocator('[data-widget=safety] iframe'), 1, 0)
+  await expect(page.locator('[data-widget=safety] output')).toHaveText('102')
+  const card = page.frameLocator('[data-widget=card] iframe').locator('main')
+  await expect(card).toContainText('First aid')
+  await page.locator('[data-widget=safety] iframe').evaluate((frame: HTMLIFrameElement) => {
+    frame.srcdoc = '<!doctype html><title>Replacement</title>'
+  })
+  await expect(page.locator('[data-widget=safety] iframe')).toHaveCount(0)
+  await expect(page.locator('[data-widget=safety] output')).toHaveText('—')
+  await expect(card).toContainText('Select a course')
+  await clickCell(page, page.frameLocator('[data-widget=technical] iframe'), 2, 0)
+  await expect(page.locator('[data-widget=technical] output')).toHaveText('203')
 })

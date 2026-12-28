@@ -1,3 +1,4 @@
+import { trainingExcess } from '@nubbist/contracts/training'
 import type { FieldPlugin } from '@nubbist/widget-sdk/field'
 
 const messages = {
@@ -82,11 +83,8 @@ export const trainingDuration: FieldPlugin<number> = {
       try {
         const value = parse(input.value)
         input.setAttribute('aria-invalid', 'false')
-        hint.textContent = failed
-          ? text.failed
-          : value > 28800
-            ? `${text.excess}: ${format(value - 28800)}`
-            : ''
+        const excess = trainingExcess(value)
+        hint.textContent = failed ? text.failed : excess ? `${text.excess}: ${format(excess)}` : ''
         context.change(value)
         return value
       } catch (error) {

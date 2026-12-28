@@ -10,6 +10,7 @@
   "safety": "Sicurezza",
   "technical": "Tecnica",
   "selected": "Chiave selezionata",
-  "failed": "Impossibile caricare la tabella. Ricarica la pagina per riprovare.",
-  "loading": "Caricamento dei corsi…"
+  "failed": "Impossibile caricare il widget. Ricarica la pagina per riprovare.",
+  "loading": "Caricamento dei corsi…",
+  "card": "Dettagli del corso"
 }

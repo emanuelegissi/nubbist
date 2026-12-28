@@ -5,8 +5,8 @@ test('row markers, column resizing and keyboard navigation preserve the record i
   page,
 }) => {
   await page.goto('/')
-  const frame = page.frameLocator('iframe').first()
-  const key = page.locator('output').first()
+  const frame = page.frameLocator('[data-widget=safety] iframe')
+  const key = page.locator('[data-widget=safety] output')
   const marker = await point(frame, 18, 112)
   await page.mouse.click(marker.x, marker.y)
   await expect(key).toHaveText('102')
@@ -65,8 +65,8 @@ test('virtualizes a bounded 1000-record fixture and keeps selection while scroll
     }
   })
   await page.goto('/')
-  const frame = page.frameLocator('iframe').first()
-  const key = page.locator('output').first()
+  const frame = page.frameLocator('[data-widget=safety] iframe')
+  const key = page.locator('[data-widget=safety] output')
   await expect(cell(frame, 0, 0)).toHaveText('Course 1')
   const start = await page.evaluate(() => performance.timeOrigin)
   const firstPaint = Number(await frame.locator('html').getAttribute('data-first-paint'))

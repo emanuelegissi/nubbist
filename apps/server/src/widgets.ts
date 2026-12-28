@@ -18,11 +18,11 @@ async function readField() {
   }
 }
 
-// Only the local Table and Training duration builds are approved in this prototype.
-async function bundle() {
-  const root = new URL('../../../widgets/application/table/dist/', import.meta.url)
-  const script = await readFile(new URL('table.js', root), 'utf8')
-  const style = await readFile(new URL('table.css', root), 'utf8')
+// Only the local Table, Card and Training duration builds are approved in this prototype.
+async function bundle(kind: 'table' | 'card') {
+  const root = new URL(`../../../widgets/application/${kind}/dist/`, import.meta.url)
+  const script = await readFile(new URL(`${kind}.js`, root), 'utf8')
+  const style = await readFile(new URL(`${kind}.css`, root), 'utf8')
   const field = await readField()
   const hashes = {
     script: digest(script),
@@ -34,24 +34,25 @@ async function bundle() {
 }
 
 export function registerWidgets(app: FastifyInstance) {
-  app.get('/api/widgets/table', async (_, reply) => {
-    const { revision, hashes } = await bundle()
-    reply.header('Cache-Control', 'no-store')
-    return {
-      id: 'org.nubbist.table',
-      v: 0,
-      capabilities: ['courses', 'selectedRecord', 'updateDuration'],
-      revision,
-      ...hashes,
-    }
-  })
-  app.get<{ Params: { revision: string } }>(
-    '/api/widgets/table/:revision',
-    async (request, reply) => {
-      const { revision, assets } = await bundle()
+  for (const kind of ['table', 'card'] as const) {
+    const base = `/api/widgets/${kind}`
+    app.get(base, async (_, reply) => {
+      const { revision, hashes } = await bundle(kind)
+      reply.header('Cache-Control', 'no-store')
+      return {
+        id: `org.nubbist.${kind}`,
+        v: 0,
+        capabilities:
+          kind === 'card' ? ['record'] : ['courses', 'selectedRecord', 'updateDuration'],
+        revision,
+        ...hashes,
+      }
+    })
+    app.get<{ Params: { revision: string } }>(`${base}/:revision`, async (request, reply) => {
+      const { revision, assets } = await bundle(kind)
       if (revision !== request.params.revision) return reply.code(404).send()
       reply.header('Cache-Control', 'public, max-age=31536000, immutable')
       return assets
-    },
-  )
+    })
+  }
 }

@@ -127,12 +127,13 @@ main h1 {
   }
 }
 
-.tables {
+.widgets {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-  gap: 0 1.5rem;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: min(1.5vw, 1rem);
 }
 .widget {
+  grid-column: span 12;
   background: white;
   border-radius: 1rem;
   overflow: hidden;
@@ -161,6 +162,14 @@ main h1 {
   margin-left: 0.5rem;
   font-weight: bold;
   color: var(--brand-primary);
+}
+@media (min-width: 56rem) {
+  [data-widget="safety"] {
+    grid-column: span 8;
+  }
+  [data-widget="card"] {
+    grid-column: span 4;
+  }
 }
 @media (min-width: 52rem) {
   .connection {

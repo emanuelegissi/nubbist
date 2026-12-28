@@ -58,3 +58,20 @@ test('duration updates accept only the scoped key and two positive whole-minute 
     ).toBe(false)
   }
 })
+
+test('the record input carries only a nullable key and a positive revision', () => {
+  const input = { v: 0, type: 'record', revision: 1, key: '101' }
+  expect(fromHost.safeParse(input).success).toBe(true)
+  expect(fromHost.safeParse({ ...input, key: null }).success).toBe(true)
+  for (const extra of [
+    { key: '-1' },
+    { revision: 0 },
+    { group: 'technical' },
+    { title: 'Fire safety' },
+  ]) {
+    expect(fromHost.safeParse({ ...input, ...extra }).success).toBe(false)
+    expect(fromWidget.safeParse({ ...input, type: 'queryRecord', ...extra }).success).toBe(false)
+  }
+  expect(fromWidget.safeParse({ ...input, type: 'queryRecord', key: null }).success).toBe(false)
+  expect(fromWidget.safeParse({ v: 0, type: 'selectedRecord', key: null }).success).toBe(true)
+})

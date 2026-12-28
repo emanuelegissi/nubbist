@@ -19,8 +19,9 @@ test('the sandbox saves, reloads and copies elapsed durations', async ({ page })
     })
   })
   await page.goto('/')
-  const frame = page.frameLocator('iframe').first()
+  const frame = page.frameLocator('[data-widget=safety] iframe')
   const cell = gridCell(frame, 0, 2)
+  const card = page.frameLocator('[data-widget=card] iframe')
   const input = frame.getByRole('dialog').getByRole('textbox')
   for (const [text, seconds] of [
     ['08:30', 30600],
@@ -37,11 +38,13 @@ test('the sandbox saves, reloads and copies elapsed durations', async ({ page })
       await input.fill(text)
     }
     await expect(input).toHaveValue(text)
+    await expect(card.getByRole('heading')).toHaveText('Fire safety')
     const request = page.waitForRequest((r) => r.method() === 'PATCH')
     await input.press('Enter')
     expect((await request).postDataJSON().durationSeconds).toBe(seconds)
     await expect(frame.getByRole('dialog')).toHaveCount(0)
     await expect(cell).toBeFocused()
+    await expect(card.locator('dd').last()).toHaveText(text)
     await page.reload()
     await clickCell(page, frame, 0, 2)
     await expect(cell).toBeFocused()
@@ -56,7 +59,7 @@ test('the sandbox saves, reloads and copies elapsed durations', async ({ page })
       }),
     ).toBe(text)
   }
-  await expect(page.locator('iframe')).toHaveCount(2)
+  await expect(page.locator('[data-widget] iframe')).toHaveCount(3)
   await expect(frame.locator('html')).toHaveAttribute('data-duration-loads', '1')
   await page.keyboard.press('ControlOrMeta+c')
   await page.keyboard.press('Enter')
@@ -70,12 +73,18 @@ test('localized validation, presets, adjustment, failed save and cancellation pr
   page,
 }) => {
   await page.goto('/')
-  const frame = page.frameLocator('iframe').first()
+  const frame = page.frameLocator('[data-widget=safety] iframe')
+  const card = page.frameLocator('[data-widget=card] iframe')
+  let reads = 0
+  page.on('request', (request) => {
+    if (request.url().endsWith('/safety/102')) reads++
+  })
   const cell = gridCell(frame, 1, 2)
   const dialog = frame.getByRole('dialog')
   const input = dialog.getByRole('textbox')
   await clickCell(page, frame, 1, 2, 2)
   await expect(input).toHaveValue('08:30')
+  await expect(card.locator('dd').last()).toHaveText('08:30')
   await expect(dialog.getByRole('status')).toContainText('00:30')
   await dialog.getByText('08:00').click()
   await expect(dialog.getByRole('status')).toHaveText('')
@@ -104,6 +113,8 @@ test('localized validation, presets, adjustment, failed save and cancellation pr
   await page.keyboard.press('Enter')
   await dialog.getByText('10:00').click()
   await dialog.getByText('Annulla').click()
+  await expect(card.locator('dd').last()).toHaveText('08:30')
+  expect(reads).toBe(1)
   await page.reload()
   await expect(cell).toHaveText('08:30')
   await expect(gridCell(frame, 2, 2)).toHaveAttribute('aria-readonly', 'true')
@@ -111,10 +122,9 @@ test('localized validation, presets, adjustment, failed save and cancellation pr
 
 test('both final durations are read-only in both languages', async ({ page }) => {
   await page.goto('/')
-  const frames = page.frameLocator('iframe')
   for (const [frame, course, value] of [
-    [frames.first(), 'Risk assessment', '04:00'],
-    [frames.last(), 'Database design', '10:00'],
+    [page.frameLocator('[data-widget=safety] iframe'), 'Risk assessment', '04:00'],
+    [page.frameLocator('[data-widget=technical] iframe'), 'Database design', '10:00'],
   ] as const) {
     const duration = gridCell(frame, 2, 2)
     await expect(gridCell(frame, 2, 0)).toHaveText(course)
@@ -139,7 +149,7 @@ test('a modified field module stays blocked and leaves the Table read-only', asy
     await route.fulfill({ json: { ...files, field: `${files.field}\n// changed` } })
   })
   await page.goto('/')
-  const frame = page.frameLocator('iframe').first()
+  const frame = page.frameLocator('[data-widget=safety] iframe')
   await clickCell(page, frame, 0, 0)
   await expect(frame.getByRole('status')).toHaveText('Editor unavailable')
   await expect(
@@ -148,7 +158,7 @@ test('a modified field module stays blocked and leaves the Table read-only', asy
   await clickCell(page, frame, 0, 2, 2)
   await expect(gridCell(frame, 0, 2)).toHaveAttribute('aria-readonly', 'true')
   await expect(frame.getByRole('dialog')).toHaveCount(0)
-  await expect(page.locator('output').first()).toHaveText('101')
+  await expect(page.locator('[data-widget=safety] output')).toHaveText('101')
 })
 
 test('a missing field build leaves the grid selectable', async ({ page }) => {
@@ -157,9 +167,9 @@ test('a missing field build leaves the grid selectable', async ({ page }) => {
     await route.fulfill({ json: { ...data, field: null } })
   })
   await page.goto('/')
-  const frame = page.frameLocator('iframe').first()
+  const frame = page.frameLocator('[data-widget=safety] iframe')
   await expect(frame.getByRole('status')).toHaveText('Editor unavailable')
   await clickCell(page, frame, 1, 2, 2)
-  await expect(page.locator('output').first()).toHaveText('102')
+  await expect(page.locator('[data-widget=safety] output')).toHaveText('102')
   await expect(frame.getByRole('dialog')).toHaveCount(0)
 })

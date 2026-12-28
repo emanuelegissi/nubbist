@@ -22,10 +22,15 @@ in §2 is the reference application.
   then `npm start` for the compiled app. Keep shell translations in
   `apps/web/locales/{en,it}/` and API requests relative to `/api`.
 - Keep `packages/contracts` and `packages/widget-sdk` independent of React.
-  Table and Training duration use only public imports. Rebuild them with
-  `npm run build:widget` and `npm run build:field` respectively, then reload.
-  Rebuild both after shared SDK edits. Load the field module once per frame.
-  Keep Glide and its React 18 runtime inside Table. Use the field formatter
+  Table, Card and Training duration use only public imports. Rebuild them
+  with `npm run build:widget`, `npm run build:card` and `npm run build:field`
+  respectively, then reload. Rebuild all three after SDK or contract edits.
+  Load the field module once per frame. Use its DOM renderer in Card.
+- Keep the Safety selection link in the host. Pass nullable keys and input
+  revisions. Scope Card reads independently on the server and cancel stale
+  requests. Keep Technical independent. Use CSS for responsive stacking
+  and target frames by stable `data-widget` IDs in browser tests.
+- Keep Glide and its React 18 runtime inside Table. Use the field formatter
   for Canvas text and the independent DOM editor for edits. Keep the
   1,000-row scrolling fixture in Playwright and the SQLite query bounded.
   Preserve the scripts-only sandbox, per-instance channel and CSP in both modes.

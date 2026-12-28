@@ -1,6 +1,7 @@
 import {
   type Config,
   type Course,
+  type Detail,
   type DurationUpdate,
   fromHost,
   type LocaleContext,
@@ -12,7 +13,8 @@ export interface WidgetContext {
   readonly i18n: Readonly<LocaleContext>
   queryCourses(): Promise<Course[]>
   updateDuration(update: DurationUpdate): Promise<boolean>
-  select(key: string): void
+  select(key: string | null): void
+  queryRecord(key: string, receive: (record: Detail | null) => void): void
   dispose(): void
 }
 
@@ -21,10 +23,14 @@ export function connect(
   port: MessagePort,
   session: string,
   onLocale: (locale: LocaleContext) => void,
+  onRecord?: (key: string | null) => void,
 ) {
   const ready = Promise.withResolvers<WidgetContext>()
   let pending: PromiseWithResolvers<Course[]> | undefined
   let saving: PromiseWithResolvers<boolean> | undefined
+  let input: string | null = null
+  let revision = 0
+  let receiveRecord: ((record: Detail | null) => void) | undefined
   let locale: LocaleContext
   let phase: 'init' | 'ready' | 'reading' | 'active' | 'closed' = 'init'
   let timer = setTimeout(dispose, 5000)
@@ -40,6 +46,7 @@ export function connect(
     port.close()
     globalThis.removeEventListener?.('pagehide', dispose)
     const error = new Error('Widget session closed')
+    receiveRecord = undefined
     saving?.resolve(false)
     saving = undefined
     pending?.reject(error)
@@ -64,8 +71,14 @@ export function connect(
         get i18n() {
           return locale
         },
+        queryRecord(key, receive) {
+          if (phase !== 'ready' || input !== key || receiveRecord)
+            throw new Error('Record unavailable')
+          receiveRecord = receive
+          send({ v: 0, type: 'queryRecord', key, revision })
+        },
         queryCourses() {
-          if (phase !== 'ready') return Promise.reject(new Error('Query unavailable'))
+          if (onRecord || phase !== 'ready') return Promise.reject(new Error('Query unavailable'))
           phase = 'reading'
           pending = Promise.withResolvers<Course[]>()
           timer = setTimeout(dispose, 5000)
@@ -84,6 +97,24 @@ export function connect(
         },
         dispose,
       })
+    } else if (message.type === 'record' && onRecord && phase === 'ready') {
+      if (message.revision <= revision) return
+      revision = message.revision
+      input = message.key
+      receiveRecord = undefined
+      onRecord(input)
+    } else if (message.type === 'recordResult' && onRecord) {
+      if (message.revision < revision) return
+      if (
+        message.revision !== revision ||
+        !receiveRecord ||
+        (message.record && message.record.key !== input)
+      )
+        return dispose()
+      input = null
+      const receive = receiveRecord
+      receiveRecord = undefined
+      receive(message.record)
     } else if (message.type === 'locale') {
       locale = message.i18n
       onLocale(locale)
