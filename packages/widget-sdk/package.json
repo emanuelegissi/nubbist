@@ -1,0 +1,9 @@
+{
+  "name": "@nubbist/widget-sdk",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@nubbist/contracts": "*"
+  }
+}

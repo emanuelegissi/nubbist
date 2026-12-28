@@ -6,6 +6,7 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     strictPort: true,
+    headers: { 'Content-Security-Policy': "frame-src 'none'; frame-ancestors 'none'" },
     proxy: { '/api': 'http://127.0.0.1:3000' },
   },
 })

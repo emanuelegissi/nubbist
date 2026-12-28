@@ -2,8 +2,12 @@
   "files": {
     "includes": [
       "apps/**",
-      "!!apps/*/dist",
-      "!!apps/*/node_modules",
+      "packages/**",
+      "widgets/**",
+      "tests/**",
+      "playwright.config.ts",
+      "!!**/dist",
+      "!!**/node_modules",
       "biome.json",
       "package.json",
       "tsconfig.json"
@@ -25,5 +29,36 @@
     "rules": {
       "preset": "recommended"
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["widgets/**/src/**/*.ts", "packages/**/src/**/*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@nubbist/web",
+                      "@nubbist/server",
+                      "@nubbist/web/**",
+                      "@nubbist/server/**",
+                      "**/apps/**",
+                      "**/packages/**",
+                      "react",
+                      "react-dom"
+                    ],
+                    "message": "Use the public contracts and SDK, without host or React imports."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

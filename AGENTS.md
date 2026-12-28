@@ -21,10 +21,15 @@ in §2 is the reference application.
 - Run `npm run dev` from the root for Vite and Fastify. Use `npm run build`
   then `npm start` for the compiled app. Keep shell translations in
   `apps/web/locales/{en,it}/` and API requests relative to `/api`.
-- Use the Node.js version in `.nvmrc` and install with `npm ci`. Run
-  `npm run check` after changes, as CI does. It runs `npm run lint`
-  (Biome formatting and lint checks), `npm run typecheck`, `npm test` and
-  `npm run build` for the server and web workspaces.
+- Keep `packages/contracts` and `packages/widget-sdk` independent of React.
+  The Table in `widgets/application/table` uses only public imports.
+  Rebuild it with `npm run build:widget` and reload after SDK or widget edits.
+  Preserve the scripts-only sandbox, per-instance channel and CSP in both modes.
+- Use the Node.js version in `.nvmrc` and install with `npm ci`. Install Chromium
+  with `npx playwright install chromium --only-shell` before browser tests.
+  Run `npm run check` after changes with port 3000 free. It runs `npm run lint`
+  (Biome formatting and lint checks), `npm run typecheck`, `npm test`,
+  `npm run build` and `npm run test:e2e` against the compiled app.
   Use `npm run format` to apply formatting locally.
   Describe the changed files, actual results and anything still unverified.
   Keep these instructions current as commands change.

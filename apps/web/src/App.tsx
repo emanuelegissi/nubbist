@@ -1,7 +1,8 @@
-import { Button, Group, Paper, Stack, Title } from '@mantine/core'
+import { Button, Group, Paper, Title } from '@mantine/core'
 import { useEffect, useState } from 'react'
 import en from '../locales/en/shell.json'
 import it from '../locales/it/shell.json'
+import { WidgetHost } from './WidgetHost'
 
 const catalogs = { en, it }
 type Language = keyof typeof catalogs
@@ -45,6 +46,10 @@ export function App() {
   return (
     <>
       <header>
+        <Group gap="xs">
+          <img alt="" src="/favicon.svg" width="46" height="46" />
+          <strong>Nubbist</strong>
+        </Group>
         <Group gap={2} role="group" aria-label={messages.language} className="languages">
           {(['en', 'it'] as const).map((code) => (
             <button
@@ -60,10 +65,11 @@ export function App() {
         </Group>
       </header>
       <main>
-        <Stack align="center" gap={0}>
-          <img alt="" src="/favicon.svg" width="92" height="92" />
-          <Title order={1}>Nubbist</Title>
-        </Stack>
+        <Title order={1}>{messages.courses}</Title>
+        <div className="tables">
+          <WidgetHost group="safety" language={language} labels={messages} />
+          <WidgetHost group="technical" language={language} labels={messages} />
+        </div>
         <Paper className="connection" radius="lg">
           <Group className="summary" justify="space-between">
             <Title order={2} size="lg">

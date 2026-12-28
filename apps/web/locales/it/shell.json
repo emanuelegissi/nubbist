@@ -5,5 +5,11 @@
   "offline": "Non disponibile",
   "retry": "Verifica di nuovo",
   "checked": "Ultima verifica",
-  "language": "Lingua"
+  "language": "Lingua",
+  "courses": "Corsi di formazione",
+  "safety": "Sicurezza",
+  "technical": "Tecnica",
+  "selected": "Chiave selezionata",
+  "failed": "Impossibile caricare la tabella. Ricarica la pagina per riprovare.",
+  "loading": "Caricamento dei corsi…"
 }

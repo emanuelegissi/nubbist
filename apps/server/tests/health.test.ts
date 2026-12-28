@@ -9,3 +9,11 @@ test('GET /api/health reports server availability', async ({ onTestFinished }) =
   expect(response.headers['content-type']).toContain('application/json')
   expect(response.json()).toEqual({ status: 'ok' })
 })
+
+test('fixture routes only expose fixed course projections', async ({ onTestFinished }) => {
+  const app = createServer()
+  onTestFinished(() => app.close())
+  const response = await app.inject('/api/fixtures/safety?group=technical')
+  expect(response.json().map((row: { key: string }) => row.key)).toEqual(['101', '102', '103'])
+  expect((await app.inject('/api/fixtures/employees')).statusCode).toBe(404)
+})

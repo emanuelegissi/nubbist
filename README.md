@@ -1,7 +1,8 @@
 # Nubbist
 
 Phase 0 includes the Fastify service and SQLite adapter in `apps/server`
-and the React and Mantine shell in `apps/web`. See the
+and the React and Mantine shell in `apps/web`. Two sandboxed Table instances
+display synthetic training courses. See the
 [development plan](docs/Nubbist-development-plan.md) and [project instructions](AGENTS.md).
 
 ## Getting started
@@ -34,15 +35,51 @@ The shell requests `GET /api/health` on load and on **Check again**.
 A response of `{"status":"ok"}` confirms the server is reachable. This
 check does not open a database.
 
+## Table prototype and protocol v0
+
+Choose a course in either table. The shell displays its key below that
+instance. Switch between English and Italian to change headings and date
+formats. Course titles are fixture data and remain unchanged.
+
+- `packages/contracts` defines strict Zod messages. The React-independent
+  SDK in `packages/widget-sdk` exposes `initialize(onLocale)`, configuration,
+  locale, one `queryCourses()` call, `select(key)` and `dispose()`.
+- Each Table runs in a scripts-only sandbox with an opaque origin.
+  The SDK transfers one MessagePort to the explicit parent origin. The
+  host checks the frame window, opaque origin, protocol version and random
+  session ID before granting access. Further traffic uses only that port.
+- The host binds a fixture group to the instance and only accepts keys
+  in its response. Fastify exposes two fixed public synthetic projections.
+  There is no user identity or production authorization yet.
+- Fastify trusts the local `widgets/application/table/dist` build and
+  generates a fixed manifest from its two files. The host requests the
+  revision by digest and creates a sandboxed `srcdoc` document. CSP permits
+  only the matching script and stylesheet hashes. The host blocks frame
+  navigation and explicitly denies clipboard permissions. This assumes a
+  trusted build directory. Package approval and installation remain future work.
+
+`npm run dev` builds Table once before starting Vite and Fastify. After
+widget or SDK changes, run `npm run build:widget` and reload the page.
+This also works with a running compiled server. The host does not import
+the Table implementation. A changed widget produces a new asset revision.
+
 ## Local checks and continuous integration
 
-GitHub Actions runs `npm ci` and `npm run check` on pull requests and pushes to `main`.
-`npm run check` leaves source files unchanged and runs these steps in order.
+After `npm ci`, install the Playwright browser once and run the checks
+with port 3000 free. Repeat browser installation after Playwright upgrades.
 
-1. `npm run lint` checks formatting and lint rules with Biome.
-2. `npm run typecheck` runs strict TypeScript checks for both workspaces.
-3. `npm test` runs the SQLite and Fastify injection tests with Vitest.
-4. `npm run build` compiles the server and bundles the web app into their respective `dist/` directories.
+```sh
+npx playwright install chromium --only-shell
+npm run check
+```
+
+GitHub Actions runs the same checks on pull requests and pushes to `main`.
+
+1. `npm run lint` checks formatting, lint rules and import boundaries with Biome.
+2. `npm run typecheck` checks the applications, packages, widget and tests.
+3. `npm test` runs the SQLite, Fastify, protocol and SDK tests with Vitest.
+4. `npm run build` compiles the service and builds the shell and Table separately.
+5. `npm run test:e2e` starts the compiled service and runs Chromium smoke tests.
 
 Use `npm run format` to apply formatting locally.
 
@@ -66,7 +103,7 @@ The training tests use the unchanged schema in memory. A temporary file tests pe
 
 ## Next steps
 
-1. Build the first sandboxed Table and Training duration prototype.
+1. Prototype the Training duration field in the sandboxed Table.
    Enter 08:30, save 510 minutes, reopen and copy 08:30.
 2. Work through the remaining §12 Phase 0 experiments and exit tests before Phase 1.
 

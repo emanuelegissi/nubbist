@@ -5,5 +5,11 @@
   "offline": "Unavailable",
   "retry": "Check again",
   "checked": "Last checked",
-  "language": "Language"
+  "language": "Language",
+  "courses": "Training courses",
+  "safety": "Safety",
+  "technical": "Technical",
+  "selected": "Selected key",
+  "failed": "Could not load the table. Reload the page to retry.",
+  "loading": "Loading courses…"
 }

@@ -21,7 +21,13 @@ body {
 
 header {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-size: 1.5rem;
+  max-width: 74rem;
+  margin: auto;
   padding: clamp(1rem, 3vw, 2rem);
 }
 
@@ -56,17 +62,18 @@ button:focus-visible {
 }
 
 main {
-  width: min(30rem, 100% - 2rem);
-  margin: max(1rem, 36svh - 11rem) auto 3rem;
+  width: min(66rem, 100% - 2rem);
+  margin: clamp(1rem, 6vh, 4rem) auto 3rem;
 }
 
 main h1 {
-  font-size: 2.75rem;
+  font-size: clamp(2rem, 4vw, 2.75rem);
   letter-spacing: -0.055em;
 }
 
-.connection {
-  margin-top: 2.5rem;
+.connection,
+.widget {
+  margin-top: 1.5rem;
   border: 1px solid #ebdeda;
   box-shadow: 0 8px 32px #301d290a;
 }
@@ -117,5 +124,51 @@ main h1 {
 
   .details button {
     width: 100%;
+  }
+}
+
+.tables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 0 1.5rem;
+}
+.widget {
+  background: white;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+.widget h2,
+.widget p,
+.widget footer {
+  padding: 1rem;
+  margin: 0;
+}
+.widget h2 {
+  font-size: 1.125rem;
+}
+.widget iframe {
+  width: 100%;
+  height: 13rem;
+  border: 0;
+  vertical-align: middle;
+}
+.widget footer {
+  color: #705f67;
+  font-size: 0.875rem;
+  border-top: 1px solid #f1e8e5;
+}
+.widget output {
+  margin-left: 0.5rem;
+  font-weight: bold;
+  color: var(--brand-primary);
+}
+@media (min-width: 52rem) {
+  .connection {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .details {
+    border: none;
   }
 }
