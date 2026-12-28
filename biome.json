@@ -47,7 +47,10 @@
                       "@nubbist/web/**",
                       "@nubbist/server/**",
                       "**/apps/**",
-                      "**/packages/**"
+                      "**/packages/**",
+                      "**/widgets/**",
+                      "@nubbist/*-widget",
+                      "@nubbist/*-widget/**"
                     ],
                     "message": "Use public contracts and SDK imports."
                   }
@@ -60,7 +63,7 @@
     },
     {
       "includes": [
-        "packages/**/src/**/*.{ts,tsx}",
+        "packages/{contracts,widget-sdk}/src/**/*.{ts,tsx}",
         "widgets/field/**/src/**/*.{ts,tsx}",
         "widgets/application/card/src/**/*.ts"
       ],
@@ -78,7 +81,10 @@
                       "@nubbist/web/**",
                       "@nubbist/server/**",
                       "**/apps/**",
-                      "**/packages/**"
+                      "**/packages/**",
+                      "**/widgets/**",
+                      "@nubbist/*-widget",
+                      "@nubbist/*-widget/**"
                     ],
                     "message": "Use public contracts and SDK imports."
                   },

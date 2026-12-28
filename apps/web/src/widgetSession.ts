@@ -9,6 +9,9 @@ import {
   type LocaleContext,
   manifest,
   records,
+  type StaffUpdate,
+  unit,
+  unitResult,
 } from '@nubbist/contracts'
 
 async function read(path: string, signal: AbortSignal): Promise<unknown> {
@@ -17,16 +20,24 @@ async function read(path: string, signal: AbortSignal): Promise<unknown> {
   return response.json()
 }
 
-type Kind = 'table' | 'card'
+type Kind = 'table' | 'card' | 'tree-table'
 
-async function frameDocument(kind: Kind, session: string, signal: AbortSignal) {
+async function frameDocument(
+  kind: Kind,
+  group: Config['group'],
+  session: string,
+  signal: AbortSignal,
+) {
   const base = `/api/widgets/${kind}`
   const pkg = manifest.parse(await read(base, signal))
   if (pkg.id !== `org.nubbist.${kind}`) throw new Error('Unexpected widget')
   const files = assets.parse(await read(`${base}/${pkg.revision}`, signal))
   if (/<\/script/i.test(files.script) || /<\/style/i.test(files.style))
     throw new Error('Invalid asset')
-  const field = pkg.field && files.field && !/<\/script/i.test(files.field) ? files.field : null
+  const field =
+    group !== 'units' && pkg.field && files.field && !/<\/script/i.test(files.field)
+      ? files.field
+      : null
   const hash = field && pkg.field ? ` 'sha256-${pkg.field.hash}'` : ''
   const moduleTag = field ? `<script type="module">${field}</script>` : ''
   const policy = `default-src 'none'; script-src 'sha256-${pkg.script}'${hash}; style-src 'sha256-${pkg.style}'; base-uri 'none'; form-action 'none'`
@@ -65,7 +76,7 @@ export function mountWidget(
   function dispose() {
     if (signal.aborted) return
     controller.abort()
-    if (kind === 'table') onSelect(null)
+    if (kind !== 'card') onSelect(null)
     clearTimeout(timer)
     send({ v: 0, type: 'dispose' })
     port?.close()
@@ -88,7 +99,9 @@ export function mountWidget(
     const request = AbortSignal.any([signal, lookup.signal, AbortSignal.timeout(5000)])
     let result = null
     try {
-      const row = detail.parse(await read(`/api/fixtures/safety/${key}`, request))
+      const row = (config.group === 'units' ? unit : detail).parse(
+        await read(`/api/fixtures/${config.group}/${key}`, request),
+      )
       if (row.key === key) result = row
     } catch {
       // Unavailable records never leave the previous record visible.
@@ -98,18 +111,29 @@ export function mountWidget(
   }
   async function query() {
     phase = 'loading'
-    const rows = records.parse(await read(`/api/fixtures/${config.group}`, signal))
+    const data = await read(`/api/fixtures/${config.group}`, signal)
     if (signal.aborted) return
-    for (const row of rows) {
-      allowed.add(row.key)
-      if (row.canEdit) editable.add(row.key)
+    if (kind === 'tree-table') {
+      const result = unitResult.parse(data)
+      if (result.complete)
+        for (const row of result.rows) {
+          allowed.add(row.key)
+          editable.add(row.key)
+        }
+      send({ v: 0, type: 'units', result })
+    } else {
+      const rows = records.parse(data)
+      for (const row of rows) {
+        allowed.add(row.key)
+        if (row.canEdit) editable.add(row.key)
+      }
+      send({ v: 0, type: 'records', records: rows })
     }
     phase = 'active'
-    send({ v: 0, type: 'records', records: rows })
     clearTimeout(timer)
     onReady()
   }
-  async function save(update: DurationUpdate) {
+  async function save(update: DurationUpdate | StaffUpdate) {
     saving = true
     let ok = false
     try {
@@ -126,7 +150,7 @@ export function mountWidget(
       // A network failure cannot confirm whether the server committed.
     } finally {
       saving = false
-      send({ v: 0, type: 'durationResult', ok })
+      send({ v: 0, type: kind === 'tree-table' ? 'staffResult' : 'durationResult', ok })
       if (ok && !signal.aborted) onSaved(update.key)
     }
   }
@@ -136,7 +160,7 @@ export function mountWidget(
     if (!result.success || event.ports.length) return fail()
     const message = result.data
     if (phase === 'ready' && message.type === 'ready' && message.session === session) {
-      if (kind === 'table') phase = 'query'
+      if (kind !== 'card') phase = 'query'
       else {
         phase = 'active'
         clearTimeout(timer)
@@ -149,8 +173,12 @@ export function mountWidget(
       if (message.revision !== revision || message.key !== record || lookup) return fail()
       void queryRecord(message.key, message.revision)
     } else if (phase === 'query' && message.type === 'query') {
+      if (message.query !== (kind === 'tree-table' ? 'units' : 'courses')) return fail()
       void query().catch(fail)
-    } else if (phase === 'active' && message.type === 'updateDuration') {
+    } else if (
+      phase === 'active' &&
+      message.type === (kind === 'tree-table' ? 'updateStaff' : 'updateDuration')
+    ) {
       if (saving || !editable.has(message.update.key)) return fail()
       void save(message.update)
     } else if (
@@ -186,7 +214,7 @@ export function mountWidget(
     { signal },
   )
   window.addEventListener('pagehide', dispose, { signal })
-  void frameDocument(kind, session, signal)
+  void frameDocument(kind, config.group, session, signal)
     .then((html) => {
       if (signal.aborted) return
       let loaded = false

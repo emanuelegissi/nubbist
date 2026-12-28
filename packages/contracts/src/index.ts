@@ -3,7 +3,7 @@ import { z } from 'zod'
 const v = z.literal(0)
 const session = z.uuid()
 export const recordKey = z.string().regex(/^[1-9]\d{0,8}$/)
-const config = z.strictObject({ group: z.enum(['safety', 'technical']) })
+const config = z.strictObject({ group: z.enum(['safety', 'technical', 'units']) })
 const i18n = z.strictObject({
   language: z.enum(['en', 'it']),
   locale: z.enum(['en-US', 'it-IT']),
@@ -23,7 +23,28 @@ export const detail = z.strictObject({
   employee: z.string().min(1).max(80),
   durationSeconds: seconds,
 })
-export type Detail = z.infer<typeof detail>
+export const unitLimit = 100
+export const unit = z.strictObject({
+  key: recordKey,
+  parentId: recordKey.nullable(),
+  name: z.string().min(1).max(80),
+  type: z.string().min(1).max(80),
+  staff: z.int().nonnegative(),
+})
+export type Unit = z.infer<typeof unit>
+export const unitResult = z.strictObject({
+  rows: z.array(unit).max(unitLimit),
+  complete: z.boolean(),
+})
+export type UnitResult = z.infer<typeof unitResult>
+export const staffUpdate = z.strictObject({
+  key: recordKey,
+  expectedStaff: unit.shape.staff,
+  staff: unit.shape.staff,
+})
+export type StaffUpdate = z.infer<typeof staffUpdate>
+const recordDetail = z.union([detail, unit])
+export type Detail = z.infer<typeof recordDetail>
 const course = detail.extend({
   canEdit: z.boolean(),
 })
@@ -50,6 +71,15 @@ const bundle = z.strictObject({
 })
 export const manifest = z.discriminatedUnion('id', [
   bundle.extend({
+    id: z.literal('org.nubbist.tree-table'),
+    field: z.null(),
+    capabilities: z.tuple([
+      z.literal('units'),
+      z.literal('selectedRecord'),
+      z.literal('updateStaff'),
+    ]),
+  }),
+  bundle.extend({
     id: z.literal('org.nubbist.card'),
     capabilities: z.tuple([z.literal('record')]),
   }),
@@ -73,7 +103,7 @@ export const init = z.strictObject({ v, type: z.literal('init'), session, config
 const dispose = z.strictObject({ v, type: z.literal('dispose') })
 export const fromWidget = z.discriminatedUnion('type', [
   z.strictObject({ v, type: z.literal('ready'), session }),
-  z.strictObject({ v, type: z.literal('query'), query: z.literal('courses') }),
+  z.strictObject({ v, type: z.literal('query'), query: z.enum(['courses', 'units']) }),
   z.strictObject({ v, type: z.literal('selectedRecord'), key: recordKey.nullable() }),
   z.strictObject({
     v,
@@ -81,6 +111,7 @@ export const fromWidget = z.discriminatedUnion('type', [
     key: recordKey,
     revision: z.int().positive(),
   }),
+  z.strictObject({ v, type: z.literal('updateStaff'), update: staffUpdate }),
   z.strictObject({ v, type: z.literal('updateDuration'), update: durationUpdate }),
   dispose,
 ])
@@ -95,11 +126,13 @@ export const fromHost = z.discriminatedUnion('type', [
   z.strictObject({
     v,
     type: z.literal('recordResult'),
-    record: detail.nullable(),
+    record: recordDetail.nullable(),
     revision: z.int().positive(),
   }),
   z.strictObject({ v, type: z.literal('locale'), i18n }),
   z.strictObject({ v, type: z.literal('records'), records }),
+  z.strictObject({ v, type: z.literal('units'), result: unitResult }),
+  z.strictObject({ v, type: z.literal('staffResult'), ok: z.boolean() }),
   z.strictObject({ v, type: z.literal('durationResult'), ok: z.boolean() }),
   dispose,
 ])

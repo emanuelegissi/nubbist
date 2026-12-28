@@ -31,6 +31,26 @@ header {
   padding: clamp(1rem, 3vw, 2rem);
 }
 
+nav {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+nav button {
+  font: inherit;
+  font-size: 0.925rem;
+  color: #705f67;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  padding: 0.35rem 0.5rem;
+  cursor: pointer;
+}
+nav [aria-pressed="true"] {
+  color: var(--brand-primary);
+  border-color: currentColor;
+  font-weight: 600;
+}
 .languages {
   padding: 3px;
   border: 1px solid #ebdeda;
@@ -63,7 +83,7 @@ button:focus-visible {
 
 main {
   width: min(66rem, 100% - 2rem);
-  margin: clamp(1rem, 6vh, 4rem) auto 3rem;
+  margin: 1rem auto 3rem;
 }
 
 main h1 {
@@ -164,10 +184,12 @@ main h1 {
   color: var(--brand-primary);
 }
 @media (min-width: 56rem) {
-  [data-widget="safety"] {
+  [data-widget="safety"],
+  [data-widget="units"] {
     grid-column: span 8;
   }
-  [data-widget="card"] {
+  [data-widget="card"],
+  [data-widget="unitCard"] {
     grid-column: span 4;
   }
 }
@@ -180,4 +202,8 @@ main h1 {
   .details {
     border: none;
   }
+}
+
+[data-widget="units"] iframe {
+  height: min(36rem, 75vh);
 }

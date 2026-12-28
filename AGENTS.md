@@ -22,18 +22,24 @@ in §2 is the reference application.
   then `npm start` for the compiled app. Keep shell translations in
   `apps/web/locales/{en,it}/` and API requests relative to `/api`.
 - Keep `packages/contracts` and `packages/widget-sdk` independent of React.
-  Table, Card and Training duration use only public imports. Rebuild them
-  with `npm run build:widget`, `npm run build:card` and `npm run build:field`
-  respectively, then reload. Rebuild all three after SDK or contract edits.
-  Load the field module once per frame. Use its DOM renderer in Card.
-- Keep the Safety selection link in the host. Pass nullable keys and input
+  Widgets import public packages only. Build Table, Tree Table, Card and
+  Training duration with `npm run build:widget`, `npm run build:tree`,
+  `npm run build:card` and `npm run build:field` respectively, then reload.
+  Rebuild all consumers after SDK or contract edits.
+- Keep Glide inside `packages/table`. Both React 18 grid widgets compose
+  `@nubbist/table` and bundle it separately. Rebuild both after grid edits.
+  Keep duration rules and hierarchy traversal outside the library.
+  Use the field formatter for Canvas, its DOM editor for training edits
+  and its DOM renderer in the training Card.
+- Keep Safety and unit links in the host. Pass nullable keys and input
   revisions. Scope Card reads independently on the server and cancel stale
   requests. Keep Technical independent. Use CSS for responsive stacking
   and target frames by stable `data-widget` IDs in browser tests.
-- Keep Glide and its React 18 runtime inside Table. Use the field formatter
-  for Canvas text and the independent DOM editor for edits. Keep the
-  1,000-row scrolling fixture in Playwright and the SQLite query bounded.
   Preserve the scripts-only sandbox, per-instance channel and CSP in both modes.
+- Seed `.nubbist/units.sqlite` separately from `examples/units/fixture.sql`.
+  Require one complete result of up to 100 units. Expand locally, keep
+  parents read-only and allow only checked staff updates. The 1,000-row
+  Table scrolling fixture is Playwright-only.
 - Keep the synthetic fixture in ignored `.nubbist/training.sqlite`. Tests use
   in-memory or temporary files. Convert whole SDK seconds to whole minutes
   only at the server storage boundary. Keep typing and paste on one parser.

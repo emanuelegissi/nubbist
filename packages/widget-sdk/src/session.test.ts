@@ -121,3 +121,28 @@ test('Card initializes without a Table and ignores superseded replies even for t
   sdk.dispose()
   host.close()
 })
+
+test('the units scope permits one bounded read and a staff save, excluding training operations', async () => {
+  const { host, ready } = open()
+  const sent: unknown[] = []
+  host.onmessage = (event) => sent.push(event.data)
+  host.postMessage({ ...init, config: { group: 'units' } })
+  const sdk = await ready
+  await expect(sdk.queryCourses()).rejects.toThrow()
+  const result = sdk.queryUnits()
+  await expect(sdk.queryUnits()).rejects.toThrow()
+  const row = { key: '1', name: 'Root', type: 'National', parentId: null, staff: 10 }
+  host.postMessage({ v: 0, type: 'units', result: { complete: true, rows: [row] } })
+  await expect(result).resolves.toEqual({ complete: true, rows: [row] })
+  expect(await sdk.updateDuration({ key: '1', expectedSeconds: 60, durationSeconds: 120 })).toBe(
+    false,
+  )
+  const update = { key: '1', staff: 15, expectedStaff: 10 }
+  const save = sdk.updateStaff(update)
+  host.postMessage({ v: 0, type: 'staffResult', ok: true })
+  expect(await save).toBe(true)
+  await vi.waitFor(() => expect(sent).toContainEqual({ v: 0, type: 'updateStaff', update }))
+  expect(sent).toContainEqual({ v: 0, type: 'query', query: 'units' })
+  sdk.dispose()
+  host.close()
+})

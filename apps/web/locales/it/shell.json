@@ -11,6 +11,11 @@
   "technical": "Tecnica",
   "selected": "Chiave selezionata",
   "failed": "Impossibile caricare il widget. Ricarica la pagina per riprovare.",
-  "loading": "Caricamento dei corsi…",
-  "card": "Dettagli del corso"
+  "loading": "Caricamento…",
+  "card": "Dettagli del corso",
+  "examples": "Esempi",
+  "training": "Formazione",
+  "organization": "Struttura organizzativa",
+  "units": "Unità",
+  "unitCard": "Dettagli unità"
 }

@@ -1,0 +1,40 @@
+#root {
+  display: flex;
+  flex-direction: column;
+}
+.grid {
+  flex: 1;
+  min-height: 0;
+}
+.toolbar {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.6rem;
+  flex-wrap: wrap;
+}
+.toolbar button {
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid #dfcfca;
+  border-radius: 0.5rem;
+  padding: 0.35rem 0.65rem;
+  cursor: pointer;
+}
+.toolbar button[aria-pressed="true"] {
+  color: #b52d42;
+  background: #fce8eb;
+  border-color: currentColor;
+  font-weight: 600;
+}
+.toolbar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.toolbar button:focus-visible {
+  outline: 2px solid #2563b8;
+  outline-offset: 2px;
+}
+p {
+  margin: 1rem;
+}

@@ -11,6 +11,11 @@
   "technical": "Technical",
   "selected": "Selected key",
   "failed": "Could not load this widget. Reload the page to retry.",
-  "loading": "Loading courses…",
-  "card": "Course details"
+  "loading": "Loading…",
+  "card": "Course details",
+  "examples": "Examples",
+  "training": "Training",
+  "organization": "Organizational structure",
+  "units": "Units",
+  "unitCard": "Unit details"
 }

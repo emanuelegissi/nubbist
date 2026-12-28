@@ -1,0 +1,19 @@
+{
+  "name": "@nubbist/table",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.tsx",
+  "dependencies": {
+    "@glideapps/glide-data-grid": "6.0.3",
+    "lodash": "4.18.1",
+    "marked": "4.3.0",
+    "react-responsive-carousel": "3.2.23",
+    "@nubbist/contracts": "*",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.33",
+    "@types/react-dom": "18.3.7"
+  }
+}

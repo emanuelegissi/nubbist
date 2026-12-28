@@ -8,6 +8,10 @@ const webRoot = process.argv.includes('--dev')
 const directory = resolve(import.meta.dirname, '../../../.nubbist')
 const memory = process.argv.includes('--memory')
 if (!memory) mkdirSync(directory, { recursive: true })
-const server = createServer(webRoot, memory ? ':memory:' : resolve(directory, 'training.sqlite'))
+const server = createServer(
+  webRoot,
+  memory ? ':memory:' : resolve(directory, 'training.sqlite'),
+  memory ? ':memory:' : resolve(directory, 'units.sqlite'),
+)
 const address = await server.listen({ host: '127.0.0.1', port: 3000 })
 console.log(`Nubbist: ${address}`)

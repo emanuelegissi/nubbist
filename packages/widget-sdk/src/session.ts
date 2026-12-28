@@ -5,12 +5,16 @@ import {
   type DurationUpdate,
   fromHost,
   type LocaleContext,
+  type StaffUpdate,
+  type UnitResult,
   type WidgetMessage,
 } from '@nubbist/contracts'
 
 export interface WidgetContext {
   readonly config: Readonly<Config>
   readonly i18n: Readonly<LocaleContext>
+  queryUnits(): Promise<UnitResult>
+  updateStaff(update: StaffUpdate): Promise<boolean>
   queryCourses(): Promise<Course[]>
   updateDuration(update: DurationUpdate): Promise<boolean>
   select(key: string | null): void
@@ -27,7 +31,9 @@ export function connect(
 ) {
   const ready = Promise.withResolvers<WidgetContext>()
   let pending: PromiseWithResolvers<Course[]> | undefined
+  let units: PromiseWithResolvers<UnitResult> | undefined
   let saving: PromiseWithResolvers<boolean> | undefined
+  let organization = false
   let input: string | null = null
   let revision = 0
   let receiveRecord: ((record: Detail | null) => void) | undefined
@@ -37,6 +43,13 @@ export function connect(
 
   function send(message: WidgetMessage) {
     port.postMessage(message)
+  }
+  function save(message: Extract<WidgetMessage, { type: 'updateDuration' | 'updateStaff' }>) {
+    if (phase !== 'active' || saving) return Promise.resolve(false)
+    saving = Promise.withResolvers<boolean>()
+    timer = setTimeout(dispose, 7000)
+    send(message)
+    return saving.promise
   }
   function dispose() {
     if (phase === 'closed') return
@@ -49,6 +62,8 @@ export function connect(
     receiveRecord = undefined
     saving?.resolve(false)
     saving = undefined
+    units?.reject(error)
+    units = undefined
     pending?.reject(error)
     pending = undefined
     ready.reject(error)
@@ -66,6 +81,7 @@ export function connect(
       phase = 'ready'
       locale = message.i18n
       send({ v: 0, type: 'ready', session })
+      organization = message.config.group === 'units'
       ready.resolve({
         config: Object.freeze(message.config),
         get i18n() {
@@ -77,8 +93,18 @@ export function connect(
           receiveRecord = receive
           send({ v: 0, type: 'queryRecord', key, revision })
         },
+        queryUnits() {
+          if (!organization || onRecord || phase !== 'ready')
+            return Promise.reject(new Error('Query unavailable'))
+          phase = 'reading'
+          units = Promise.withResolvers<UnitResult>()
+          timer = setTimeout(dispose, 5000)
+          send({ v: 0, type: 'query', query: 'units' })
+          return units.promise
+        },
         queryCourses() {
-          if (onRecord || phase !== 'ready') return Promise.reject(new Error('Query unavailable'))
+          if (organization || onRecord || phase !== 'ready')
+            return Promise.reject(new Error('Query unavailable'))
           phase = 'reading'
           pending = Promise.withResolvers<Course[]>()
           timer = setTimeout(dispose, 5000)
@@ -86,11 +112,12 @@ export function connect(
           return pending.promise
         },
         updateDuration(update) {
-          if (phase !== 'active' || saving) return Promise.resolve(false)
-          saving = Promise.withResolvers<boolean>()
-          timer = setTimeout(dispose, 7000)
-          send({ v: 0, type: 'updateDuration', update })
-          return saving.promise
+          return organization
+            ? Promise.resolve(false)
+            : save({ v: 0, type: 'updateDuration', update })
+        },
+        updateStaff(update) {
+          return organization ? save({ v: 0, type: 'updateStaff', update }) : Promise.resolve(false)
         },
         select(key) {
           if (phase === 'active') send({ v: 0, type: 'selectedRecord', key })
@@ -118,7 +145,12 @@ export function connect(
     } else if (message.type === 'locale') {
       locale = message.i18n
       onLocale(locale)
-    } else if (message.type === 'durationResult' && saving) {
+    } else if (message.type === 'units' && units) {
+      clearTimeout(timer)
+      phase = 'active'
+      units.resolve(message.result)
+      units = undefined
+    } else if (saving && message.type === (organization ? 'staffResult' : 'durationResult')) {
       clearTimeout(timer)
       saving.resolve(message.ok)
       saving = undefined

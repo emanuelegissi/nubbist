@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from 'react'
 import { mountWidget } from './widgetSession'
 
 type Props = {
-  id: Config['group'] | 'card'
+  id: Config['group'] | 'card' | 'unitCard'
   record?: { key: string | null }
   onSelection?: (key: string | null) => void
   onSaved?: (key: string) => void
   language: LocaleContext['language']
-  labels: Record<'card' | 'safety' | 'technical' | 'selected' | 'failed' | 'loading', string>
+  labels: Record<Props['id'] | 'selected' | 'failed' | 'loading', string>
 }
 
 function snapshot(language: Props['language']): LocaleContext {
@@ -36,8 +36,8 @@ function WidgetInstance({ id, language, labels, record, onSelection, onSaved }: 
     if (!frame.current) return
     const instance = mountWidget(
       frame.current,
-      id === 'card' ? 'card' : 'table',
-      { group: id === 'card' ? 'safety' : id },
+      id === 'units' ? 'tree-table' : id === 'card' || id === 'unitCard' ? 'card' : 'table',
+      { group: id === 'card' ? 'safety' : id === 'unitCard' ? 'units' : id },
       locale.current,
       () => setStatus('ready'),
       (value) => {
@@ -71,7 +71,7 @@ function WidgetInstance({ id, language, labels, record, onSelection, onSaved }: 
           allow="clipboard-read 'none'; clipboard-write 'none'; camera 'none'; microphone 'none'; geolocation 'none'"
         />
       )}
-      {id !== 'card' && (
+      {id !== 'card' && id !== 'unitCard' && (
         <footer>
           {labels.selected} <output>{key ?? '—'}</output>
         </footer>

@@ -5,6 +5,10 @@
     "moduleResolution": "Bundler",
     "types": ["vite/client"],
     "jsx": "react-jsx",
+    "paths": {
+      "react": ["./node_modules/@types/react/index.d.ts"],
+      "react/*": ["./node_modules/@types/react/*"]
+    },
     "lib": ["ES2025", "DOM", "DOM.Iterable"]
   },
   "include": ["src", "vite.config.ts"]

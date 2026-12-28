@@ -14,14 +14,7 @@ export function App() {
   )
   const messages = catalogs[language]
   const [status, setStatus] = useState<Status>('checking')
-  // The only link is Safety.selectedRecord → Card.record.
-  const [record, setRecord] = useState<{ key: string | null }>({ key: null })
-  const select = useCallback((key: string | null) => {
-    setRecord((current) => (current.key === key ? current : { key }))
-  }, [])
-  const refresh = useCallback((key: string) => {
-    setRecord((current) => (current.key === key ? { key } : current))
-  }, [])
+  const [organization, setOrganization] = useState(false)
   const [checked, setChecked] = useState<Date>()
 
   useEffect(() => {
@@ -58,6 +51,14 @@ export function App() {
           <img alt="" src="/favicon.svg" width="46" height="46" />
           <strong>Nubbist</strong>
         </Group>
+        <nav aria-label={messages.examples}>
+          <button type="button" aria-pressed={!organization} onClick={() => setOrganization(false)}>
+            {messages.training}
+          </button>
+          <button type="button" aria-pressed={organization} onClick={() => setOrganization(true)}>
+            {messages.organization}
+          </button>
+        </nav>
         <Group gap={2} role="group" aria-label={messages.language} className="languages">
           {(['en', 'it'] as const).map((code) => (
             <button
@@ -73,18 +74,8 @@ export function App() {
         </Group>
       </header>
       <main>
-        <Title order={1}>{messages.courses}</Title>
-        <div className="widgets">
-          <WidgetHost
-            id="safety"
-            onSelection={select}
-            onSaved={refresh}
-            language={language}
-            labels={messages}
-          />
-          <WidgetHost id="card" record={record} language={language} labels={messages} />
-          <WidgetHost id="technical" language={language} labels={messages} />
-        </div>
+        <Title order={1}>{organization ? messages.organization : messages.courses}</Title>
+        <Examples key={String(organization)} organization={organization} language={language} />
         <Paper className="connection" radius="lg">
           <Group className="summary" justify="space-between">
             <Title order={2} size="lg">
@@ -113,5 +104,35 @@ export function App() {
         </Paper>
       </main>
     </>
+  )
+}
+
+function Examples({ organization, language }: { organization: boolean; language: Language }) {
+  const messages = catalogs[language]
+  const [record, setRecord] = useState<{ key: string | null }>({ key: null })
+  const select = useCallback((key: string | null) => {
+    setRecord((current) => (current.key === key ? current : { key }))
+  }, [])
+  const refresh = useCallback((key: string) => {
+    setRecord((current) => (current.key === key ? { key } : current))
+  }, [])
+
+  return (
+    <div className="widgets">
+      <WidgetHost
+        id={organization ? 'units' : 'safety'}
+        onSelection={select}
+        onSaved={refresh}
+        language={language}
+        labels={messages}
+      />
+      <WidgetHost
+        id={organization ? 'unitCard' : 'card'}
+        record={record}
+        language={language}
+        labels={messages}
+      />
+      {!organization && <WidgetHost id="technical" language={language} labels={messages} />}
+    </div>
   )
 }

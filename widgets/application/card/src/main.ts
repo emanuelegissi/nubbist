@@ -5,6 +5,11 @@ import './card.css'
 
 const messages = {
   en: {
+    unitEmpty: 'Select a unit to see its details.',
+    unitLoading: 'Loading unit…',
+    unitFailed: 'Unit unavailable.',
+    type: 'Type',
+    staff: 'Staff',
     empty: 'Select a course to see its details.',
     loading: 'Loading course…',
     failed: 'Course unavailable.',
@@ -14,6 +19,11 @@ const messages = {
     unavailable: 'Duration unavailable',
   },
   it: {
+    unitEmpty: 'Seleziona un’unità per visualizzarne i dettagli.',
+    unitLoading: 'Caricamento unità…',
+    unitFailed: 'Unità non disponibile.',
+    type: 'Tipo',
+    staff: 'Personale',
     empty: 'Seleziona un corso per visualizzarne i dettagli.',
     loading: 'Caricamento del corso…',
     failed: 'Corso non disponibile.',
@@ -50,14 +60,19 @@ async function start() {
     document.documentElement.lang = i18n.language
     main.classList.toggle(
       'excess',
-      typeof state === 'object' && trainingExcess(state.durationSeconds) > 0,
+      typeof state === 'object' &&
+        'durationSeconds' in state &&
+        trainingExcess(state.durationSeconds) > 0,
     )
     if (typeof state === 'string') {
-      main.textContent = text[state]
+      main.textContent =
+        sdk.config.group === 'units'
+          ? { empty: text.unitEmpty, loading: text.unitLoading, failed: text.unitFailed }[state]
+          : text[state]
       return
     }
     const title = document.createElement('h1')
-    title.textContent = state.title
+    title.textContent = 'name' in state ? state.name : state.title
     const fields = document.createElement('dl')
     function add(label: string, value: string) {
       const term = document.createElement('dt')
@@ -66,6 +81,12 @@ async function start() {
       data.textContent = value
       fields.append(term, data)
       return data
+    }
+    if ('name' in state) {
+      add(text.type, state.type)
+      add(text.staff, state.staff.toLocaleString(i18n.locale))
+      main.replaceChildren(title, fields)
+      return
     }
     add(
       text.date,

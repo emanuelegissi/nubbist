@@ -75,3 +75,20 @@ test('the record input carries only a nullable key and a positive revision', () 
   expect(fromWidget.safeParse({ ...input, type: 'queryRecord', key: null }).success).toBe(false)
   expect(fromWidget.safeParse({ v: 0, type: 'selectedRecord', key: null }).success).toBe(true)
 })
+
+test('unit replies require explicit completeness and cap the number of records', () => {
+  const row = { key: '1', parentId: null, name: 'Root', type: 'National', staff: 10 }
+  const reply = { v: 0, type: 'units' }
+  expect(fromHost.safeParse({ ...reply, result: { rows: [row] } }).success).toBe(false)
+  expect(
+    fromHost.safeParse({ ...reply, result: { rows: Array(101).fill(row), complete: true } })
+      .success,
+  ).toBe(false)
+  expect(
+    fromWidget.safeParse({
+      v: 0,
+      type: 'updateStaff',
+      update: { key: '1', expectedStaff: 10, staff: 5, parentId: '2' },
+    }).success,
+  ).toBe(false)
+})

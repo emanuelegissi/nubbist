@@ -18,12 +18,12 @@ async function readField() {
   }
 }
 
-// Only the local Table, Card and Training duration builds are approved in this prototype.
-async function bundle(kind: 'table' | 'card') {
+// Only the local Table, Tree Table, Card and Training duration builds are approved in this prototype.
+async function bundle(kind: 'table' | 'card' | 'tree-table') {
   const root = new URL(`../../../widgets/application/${kind}/dist/`, import.meta.url)
   const script = await readFile(new URL(`${kind}.js`, root), 'utf8')
   const style = await readFile(new URL(`${kind}.css`, root), 'utf8')
-  const field = await readField()
+  const field = kind === 'tree-table' ? null : await readField()
   const hashes = {
     script: digest(script),
     style: digest(style),
@@ -34,7 +34,7 @@ async function bundle(kind: 'table' | 'card') {
 }
 
 export function registerWidgets(app: FastifyInstance) {
-  for (const kind of ['table', 'card'] as const) {
+  for (const kind of ['table', 'card', 'tree-table'] as const) {
     const base = `/api/widgets/${kind}`
     app.get(base, async (_, reply) => {
       const { revision, hashes } = await bundle(kind)
@@ -43,7 +43,11 @@ export function registerWidgets(app: FastifyInstance) {
         id: `org.nubbist.${kind}`,
         v: 0,
         capabilities:
-          kind === 'card' ? ['record'] : ['courses', 'selectedRecord', 'updateDuration'],
+          kind === 'card'
+            ? ['record']
+            : kind === 'tree-table'
+              ? ['units', 'selectedRecord', 'updateStaff']
+              : ['courses', 'selectedRecord', 'updateDuration'],
         revision,
         ...hashes,
       }
