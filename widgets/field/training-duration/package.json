@@ -1,0 +1,14 @@
+{
+  "name": "@nubbist/training-duration",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@nubbist/widget-sdk": "*"
+  },
+  "devDependencies": {
+    "vite": "8.4.6"
+  }
+}

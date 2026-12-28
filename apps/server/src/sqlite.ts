@@ -22,6 +22,11 @@ export function openDatabase(path: string) {
     exec: db.exec.bind(db),
     setAuthorizer: db.setAuthorizer.bind(db),
 
+    all(sql: string, ...values: SQLInputValue[]) {
+      validateBindings(values)
+      return db.prepare(sql).all(...values)
+    },
+
     get(sql: string, ...values: SQLInputValue[]) {
       validateBindings(values)
       return db.prepare(sql).get(...values)

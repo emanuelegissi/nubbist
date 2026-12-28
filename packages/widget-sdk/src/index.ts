@@ -11,3 +11,11 @@ export function initialize(onLocale: (locale: LocaleContext) => void): Promise<W
   window.parent.postMessage({ v: 0, type: 'hello', session }, origin, [port2])
   return ready
 }
+
+export {
+  type EditorContext,
+  type FieldContext,
+  type FieldPlugin,
+  loadDuration,
+  provideDuration,
+} from './field'

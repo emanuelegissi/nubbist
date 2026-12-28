@@ -1,9 +1,13 @@
+import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createServer } from './server.ts'
 
 const webRoot = process.argv.includes('--dev')
   ? undefined
   : resolve(import.meta.dirname, '../../web/dist')
-const server = createServer(webRoot)
+const directory = resolve(import.meta.dirname, '../../../.nubbist')
+const memory = process.argv.includes('--memory')
+if (!memory) mkdirSync(directory, { recursive: true })
+const server = createServer(webRoot, memory ? ':memory:' : resolve(directory, 'training.sqlite'))
 const address = await server.listen({ host: '127.0.0.1', port: 3000 })
 console.log(`Nubbist: ${address}`)

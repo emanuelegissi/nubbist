@@ -63,3 +63,22 @@ test('initialization times out without a reply', async () => {
     vi.useRealTimers()
   }
 })
+
+test('allows one duration update at a time and settles an interrupted save', async () => {
+  const { host, ready } = open()
+  host.postMessage(init)
+  const sdk = await ready
+  const update = { key: '101', expectedSeconds: 28800, durationSeconds: 30600 }
+  expect(await sdk.updateDuration(update)).toBe(false)
+  const rows = sdk.queryCourses()
+  host.postMessage({ v: 0, type: 'records', records: [] })
+  await rows
+  const first = sdk.updateDuration(update)
+  expect(await sdk.updateDuration(update)).toBe(false)
+  host.postMessage({ v: 0, type: 'durationResult', ok: true })
+  expect(await first).toBe(true)
+  const interrupted = sdk.updateDuration(update)
+  sdk.dispose()
+  expect(await interrupted).toBe(false)
+  host.close()
+})

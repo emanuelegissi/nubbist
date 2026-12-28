@@ -44,8 +44,101 @@ button:focus-visible {
   outline: 2px solid #2563b8;
   outline-offset: 3px;
 }
+tbody tr.excess {
+  background: #fff2d8;
+}
 tbody tr:has([aria-pressed="true"]) {
   background: #fce8eb;
   color: #b52d42;
   box-shadow: inset 3px 0 #b52d42;
+}
+small {
+  display: block;
+  color: #705f67;
+  margin-top: 0.2rem;
+}
+
+.excess td:last-child {
+  font-weight: bold;
+}
+.read-only {
+  display: inline-block;
+  cursor: text;
+}
+.read-only::before {
+  content: "";
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.5rem;
+  margin-right: 0.35rem;
+  border-radius: 2px;
+  background: currentColor;
+  box-shadow:
+    0 -4px 0 -2px white,
+    0 -5px 0 -1px currentColor;
+}
+.read-only,
+dialog[open] button,
+td:last-child button {
+  background: white;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid #dfcfca;
+  border-radius: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+dialog {
+  border: 1px solid #dfcfca;
+  color: inherit;
+  border-radius: 0.8rem;
+  padding: 0.9rem;
+  text-align: center;
+  width: min(20rem, 95%);
+  box-sizing: border-box;
+}
+dialog::backdrop {
+  background: #301d2955;
+}
+dialog fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+dialog fieldset > div {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: center;
+  margin-top: 0.65rem;
+}
+dialog fieldset > div:last-child button:last-child {
+  background: #301d29;
+  color: white;
+}
+dialog input {
+  font: bold 1.15rem system-ui;
+  text-align: center;
+  width: 7rem;
+  border: 1px solid #705f67;
+  border-radius: 0.4rem;
+}
+dialog [aria-invalid="true"] {
+  border-color: #b21c1a;
+}
+dialog [role="status"] {
+  min-height: 1.15rem;
+  color: #925200;
+  font-size: 0.85rem;
+}
+dialog fieldset:has([aria-invalid="true"]) [role="status"] {
+  color: #b21c1a;
+}
+@media (max-width: 400px) {
+  th,
+  td {
+    padding: 0.65rem 0.35rem;
+    font-size: 0.8rem;
+  }
+  dialog[open] button {
+    padding: 0.4rem;
+  }
 }

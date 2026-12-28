@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@fastify/static": "11.0.0",
+    "@nubbist/contracts": "*",
     "fastify": "5.12.10"
   },
   "scripts": {

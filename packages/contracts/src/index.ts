@@ -9,10 +9,20 @@ const i18n = z.strictObject({
   locale: z.enum(['en-US', 'it-IT']),
   timeZone: z.literal('Europe/Rome'),
 })
+const seconds = z.int().positive().multipleOf(60)
+export const durationUpdate = z.strictObject({
+  key,
+  expectedSeconds: seconds,
+  durationSeconds: seconds,
+})
+export type DurationUpdate = z.infer<typeof durationUpdate>
 const course = z.strictObject({
   key,
   title: z.string().min(1).max(80),
   startsOn: z.iso.date(),
+  employee: z.string().min(1).max(80),
+  durationSeconds: seconds,
+  canEdit: z.boolean(),
 })
 const digest = z.string().regex(/^[A-Za-z0-9+/]{43}=$/)
 export const manifest = z.strictObject({
@@ -21,9 +31,25 @@ export const manifest = z.strictObject({
   v,
   script: digest,
   style: digest,
-  capabilities: z.tuple([z.literal('courses'), z.literal('selectedRecord')]),
+  field: z.strictObject({
+    id: z.literal('org.example.training-duration'),
+    name: z.literal('Training duration'),
+    version: z.literal('0.1.0'),
+    kind: z.literal('field'),
+    sdkVersion: z.literal('0'),
+    entry: z.literal('index.js'),
+    types: z.tuple([z.literal('duration')]),
+    contexts: z.tuple([z.literal('table')]),
+    capabilities: z.tuple([]),
+    hash: digest,
+  }),
+  capabilities: z.tuple([
+    z.literal('courses'),
+    z.literal('selectedRecord'),
+    z.literal('updateDuration'),
+  ]),
 })
-export const assets = z.strictObject({ script: z.string(), style: z.string() })
+export const assets = z.strictObject({ script: z.string(), style: z.string(), field: z.string() })
 export const records = z.array(course).max(10)
 export const hello = z.strictObject({ v, type: z.literal('hello'), session })
 export const init = z.strictObject({ v, type: z.literal('init'), session, config, i18n })
@@ -32,12 +58,14 @@ export const fromWidget = z.discriminatedUnion('type', [
   z.strictObject({ v, type: z.literal('ready'), session }),
   z.strictObject({ v, type: z.literal('query'), query: z.literal('courses') }),
   z.strictObject({ v, type: z.literal('selectedRecord'), key }),
+  z.strictObject({ v, type: z.literal('updateDuration'), update: durationUpdate }),
   dispose,
 ])
 export const fromHost = z.discriminatedUnion('type', [
   init,
   z.strictObject({ v, type: z.literal('locale'), i18n }),
   z.strictObject({ v, type: z.literal('records'), records }),
+  z.strictObject({ v, type: z.literal('durationResult'), ok: z.boolean() }),
   dispose,
 ])
 export type Config = z.infer<typeof config>

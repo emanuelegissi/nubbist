@@ -1,0 +1,74 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, test } from 'vitest'
+import { createServer } from '../src/server.js'
+import { openDatabase } from '../src/sqlite.js'
+
+const url = '/api/fixtures/safety'
+const update = { key: '101', expectedSeconds: 28800, durationSeconds: 30600 }
+
+test.each([
+  [30600, 510n],
+  [33300, 555n],
+  [99000, 1650n],
+] as const)('saves %s seconds in SQLite and reopens', async (durationSeconds, minutes) => {
+  const dir = mkdtempSync(join(tmpdir(), 'nubbist-training-'))
+  const path = join(dir, 'fixture.sqlite')
+  try {
+    const app = createServer(undefined, path)
+    try {
+      const result = await app.inject({
+        method: 'PATCH',
+        url,
+        payload: { ...update, durationSeconds },
+      })
+      expect(result.statusCode).toBe(204)
+    } finally {
+      await app.close()
+    }
+    const db = openDatabase(path)
+    try {
+      expect(
+        db.get('SELECT minutes FROM enrolments WHERE course_id=101 AND employee_id=11')?.minutes,
+      ).toBe(minutes)
+    } finally {
+      db.close()
+    }
+    const reopened = createServer(undefined, path)
+    try {
+      expect((await reopened.inject(url)).json()[0].durationSeconds).toBe(durationSeconds)
+    } finally {
+      await reopened.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true })
+  }
+})
+
+test('rejects invalid, stale, cross-scope and read-only writes without changing any record', async ({
+  onTestFinished,
+}) => {
+  const app = createServer()
+  onTestFinished(() => app.close())
+  const before = await app.inject(url)
+  const technical = await app.inject('/api/fixtures/technical')
+  for (const [payload, status] of [
+    [{ key: '101', expectedSeconds: 28800 }, 400],
+    [{ ...update, employee: 22 }, 400],
+    [{ ...update, key: '201', expectedSeconds: 21600 }, 403],
+    [{ ...update, key: '103', expectedSeconds: 14400 }, 403],
+    [{ ...update, expectedSeconds: 60 }, 409],
+  ] as const) {
+    expect((await app.inject({ method: 'PATCH', url, payload })).statusCode).toBe(status)
+  }
+  for (const durationSeconds of [0, -60, 61, 60.5, '60', null, 1e20]) {
+    expect(
+      (await app.inject({ method: 'PATCH', url, payload: { ...update, durationSeconds } }))
+        .statusCode,
+    ).toBe(400)
+  }
+  expect((await app.inject(url)).json()).toEqual(before.json())
+  expect((await app.inject('/api/fixtures/technical')).json()).toEqual(technical.json())
+  expect((await app.inject({ method: 'PATCH', url, payload: update })).statusCode).toBe(204)
+})

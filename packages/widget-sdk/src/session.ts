@@ -1,6 +1,7 @@
 import {
   type Config,
   type Course,
+  type DurationUpdate,
   fromHost,
   type LocaleContext,
   type WidgetMessage,
@@ -10,11 +11,12 @@ export interface WidgetContext {
   readonly config: Readonly<Config>
   readonly i18n: Readonly<LocaleContext>
   queryCourses(): Promise<Course[]>
+  updateDuration(update: DurationUpdate): Promise<boolean>
   select(key: string): void
   dispose(): void
 }
 
-// v0 permits a single read, so a reply can only match one pending request.
+// Only one write can be pending in a Table instance.
 export function connect(
   port: MessagePort,
   session: string,
@@ -22,6 +24,7 @@ export function connect(
 ) {
   const ready = Promise.withResolvers<WidgetContext>()
   let pending: PromiseWithResolvers<Course[]> | undefined
+  let saving: PromiseWithResolvers<boolean> | undefined
   let locale: LocaleContext
   let phase: 'init' | 'ready' | 'reading' | 'active' | 'closed' = 'init'
   let timer = setTimeout(dispose, 5000)
@@ -37,6 +40,8 @@ export function connect(
     port.close()
     globalThis.removeEventListener?.('pagehide', dispose)
     const error = new Error('Widget session closed')
+    saving?.resolve(false)
+    saving = undefined
     pending?.reject(error)
     pending = undefined
     ready.reject(error)
@@ -67,6 +72,13 @@ export function connect(
           send({ v: 0, type: 'query', query: 'courses' })
           return pending.promise
         },
+        updateDuration(update) {
+          if (phase !== 'active' || saving) return Promise.resolve(false)
+          saving = Promise.withResolvers<boolean>()
+          timer = setTimeout(dispose, 7000)
+          send({ v: 0, type: 'updateDuration', update })
+          return saving.promise
+        },
         select(key) {
           if (phase === 'active') send({ v: 0, type: 'selectedRecord', key })
         },
@@ -75,6 +87,10 @@ export function connect(
     } else if (message.type === 'locale') {
       locale = message.i18n
       onLocale(locale)
+    } else if (message.type === 'durationResult' && saving) {
+      clearTimeout(timer)
+      saving.resolve(message.ok)
+      saving = undefined
     } else if (message.type === 'records' && pending) {
       clearTimeout(timer)
       phase = 'active'

@@ -1,6 +1,7 @@
 import {
   assets,
   type Config,
+  type DurationUpdate,
   fromWidget,
   type HostMessage,
   hello,
@@ -19,12 +20,16 @@ async function frameDocument(session: string, signal: AbortSignal) {
   const base = '/api/widgets/table'
   const pkg = manifest.parse(await read(base, signal))
   const files = assets.parse(await read(`${base}/${pkg.revision}`, signal))
-  if (/<\/script/i.test(files.script) || /<\/style/i.test(files.style))
+  if (
+    /<\/script/i.test(files.script) ||
+    /<\/script/i.test(files.field) ||
+    /<\/style/i.test(files.style)
+  )
     throw new Error('Invalid asset')
-  const policy = `default-src 'none'; script-src 'sha256-${pkg.script}'; style-src 'sha256-${pkg.style}'; base-uri 'none'; form-action 'none'`
+  const policy = `default-src 'none'; script-src 'sha256-${pkg.script}' 'sha256-${pkg.field.hash}'; style-src 'sha256-${pkg.style}'; base-uri 'none'; form-action 'none'`
   return `<!doctype html><html data-session="${session}" data-origin="${location.origin}">
     <head><meta http-equiv="Content-Security-Policy" content="${policy}">
-    <style>${files.style}</style></head><body><script>${files.script}</script></body></html>`
+    <style>${files.style}</style></head><body><script>${files.script}</script><script type="module">${files.field}</script></body></html>`
 }
 
 export function mountWidget(
@@ -42,6 +47,8 @@ export function mountWidget(
   let port: MessagePort | undefined
   let phase: 'hello' | 'ready' | 'query' | 'loading' | 'active' = 'hello'
   const allowed = new Set<string>()
+  const editable = new Set<string>()
+  let saving = false
   const timer = setTimeout(fail, 7000)
 
   function send(message: HostMessage) {
@@ -55,6 +62,7 @@ export function mountWidget(
     port?.close()
     port = undefined
     allowed.clear()
+    editable.clear()
   }
   function fail() {
     if (signal.aborted) return
@@ -65,11 +73,34 @@ export function mountWidget(
     phase = 'loading'
     const rows = records.parse(await read(`/api/fixtures/${config.group}`, signal))
     if (signal.aborted) return
-    for (const row of rows) allowed.add(row.key)
+    for (const row of rows) {
+      allowed.add(row.key)
+      if (row.canEdit) editable.add(row.key)
+    }
     phase = 'active'
     send({ v: 0, type: 'records', records: rows })
     clearTimeout(timer)
     onReady()
+  }
+  async function save(update: DurationUpdate) {
+    saving = true
+    let ok = false
+    try {
+      const response = await fetch(`/api/fixtures/${config.group}`, {
+        method: 'PATCH',
+        credentials: 'omit',
+        redirect: 'error',
+        signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(update),
+      })
+      ok = response.status === 204
+    } catch {
+      // A network failure cannot confirm whether the server committed.
+    } finally {
+      saving = false
+      send({ v: 0, type: 'durationResult', ok })
+    }
   }
   function receive(event: MessageEvent) {
     if (signal.aborted) return
@@ -80,6 +111,9 @@ export function mountWidget(
       phase = 'query'
     } else if (phase === 'query' && message.type === 'query') {
       void query().catch(fail)
+    } else if (phase === 'active' && message.type === 'updateDuration') {
+      if (saving || !editable.has(message.update.key)) return fail()
+      void save(message.update)
     } else if (
       phase === 'active' &&
       message.type === 'selectedRecord' &&

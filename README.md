@@ -2,7 +2,7 @@
 
 Phase 0 includes the Fastify service and SQLite adapter in `apps/server`
 and the React and Mantine shell in `apps/web`. Two sandboxed Table instances
-display synthetic training courses. See the
+display synthetic SQLite enrolments with editable durations. See the
 [development plan](docs/Nubbist-development-plan.md) and [project instructions](AGENTS.md).
 
 ## Getting started
@@ -35,33 +35,69 @@ The shell requests `GET /api/health` on load and on **Check again**.
 A response of `{"status":"ok"}` confirms the server is reachable. This
 check does not open a database.
 
-## Table prototype and protocol v0
+## Training duration prototype
 
-Choose a course in either table. The shell displays its key below that
-instance. Switch between English and Italian to change headings and date
-formats. Course titles are fixture data and remain unchanged.
+Click a duration button in either HTML table. Type or paste `08:30`, then
+press Enter or **Save**. Reopen the cell or reload the page to check the
+stored value. Escape and **Cancel** discard the draft. Copy a focused cell
+using the keyboard. Paste into a focused cell or its editor, then confirm
+the proposed value. Copy and paste use browser events without granting
+programmatic clipboard access.
 
-- `packages/contracts` defines strict Zod messages. The React-independent
-  SDK in `packages/widget-sdk` exposes `initialize(onLocale)`, configuration,
-  locale, one `queryCourses()` call, `select(key)` and `dispose()`.
-- Each Table runs in a scripts-only sandbox with an opaque origin.
-  The SDK transfers one MessagePort to the explicit parent origin. The
-  host checks the frame window, opaque origin, protocol version and random
-  session ID before granting access. Further traffic uses only that port.
-- The host binds a fixture group to the instance and only accepts keys
-  in its response. Fastify exposes two fixed public synthetic projections.
-  There is no user identity or production authorization yet.
-- Fastify trusts the local `widgets/application/table/dist` build and
-  generates a fixed manifest from its two files. The host requests the
-  revision by digest and creates a sandboxed `srcdoc` document. CSP permits
-  only the matching script and stylesheet hashes. The host blocks frame
-  navigation and explicitly denies clipboard permissions. This assumes a
-  trusted build directory. Package approval and installation remain future work.
+| Display and plain text | SDK seconds | SQLite minutes |
+| --- | ---: | ---: |
+| `08:30` | 30600 | 510 |
+| `09:15` | 33300 | 555 |
+| `27:30` | 99000 | 1650 |
 
-`npm run dev` builds Table once before starting Vite and Fastify. After
-widget or SDK changes, run `npm run build:widget` and reload the page.
-This also works with a running compiled server. The host does not import
-the Table implementation. A changed widget produces a new asset revision.
+The field accepts positive elapsed times in whole minutes. It has ±15 minute
+buttons and 4, 6, 8 and 10 hour presets. Durations above eight hours have an
+amber row, bold value and an excess indicator in the editor. Switching between
+English and Italian keeps the selection and draft. Course titles and employee
+names are fixture data.
+
+Development and compiled startup use the same ignored synthetic database
+at `.nubbist/training.sqlite`. It is seeded once from the unchanged training
+schema. Use only synthetic data. Playwright starts a separate in-memory
+fixture. Vitest also checks reopening temporary SQLite files.
+
+### Permissions and save path
+
+- Each Table instance gets one bounded projection for a department and one
+  employee. The first two enrolments in each table allow edits. The last
+  shows a lock. Its duration can still be copied.
+  There is no authentication. These are local demo routes.
+- The host binds the group and checks the editable keys. Fastify independently
+  checks the allowlist, department, employee and expected stored minutes.
+  A single transactional update changes only `enrolments.minutes`.
+- Protocol v0 supports one outstanding save per frame. A stale value or an
+  unconfirmed save leaves the draft visible. Reload to check the stored value
+  before retrying. Comparing the previous duration cannot detect a change
+  followed by a return to the original value.
+
+### Plugin loading and isolation
+
+`packages/contracts` validates messages with Zod. The React-independent SDK
+in `packages/widget-sdk` exposes the Table channel and a small DOM field
+contract for non-null values. Each scripts-only iframe uses a dedicated
+MessageChannel after the host verifies its window, opaque origin, protocol
+version and random session ID.
+
+Fastify trusts the local Table and Training duration build directories.
+It serves the assets by revision. The host checks the fixed manifest and
+allows only matching script and stylesheet hashes in the sandbox CSP.
+The independent `index.js` runs once as an inline ES module in each Table
+iframe. All duration cells share it. The field has the privileges of its
+containing Table and no separate channel. A blocked module leaves the Table
+selectable with an editor-unavailable message. There is no installation
+or administrative approval system.
+
+`npm run dev` builds both plugins once. After editing a plugin, rebuild it
+and reload the page. These commands also work with the compiled server
+running. Rebuild both consumers after changing their shared SDK.
+
+- `npm run build:field` builds `widgets/field/training-duration`.
+- `npm run build:widget` builds `widgets/application/table`.
 
 ## Local checks and continuous integration
 
@@ -77,13 +113,11 @@ GitHub Actions runs the same checks on pull requests and pushes to `main`.
 
 1. `npm run lint` checks formatting, lint rules and import boundaries with Biome.
 2. `npm run typecheck` checks the applications, packages, widget and tests.
-3. `npm test` runs the SQLite, Fastify, protocol and SDK tests with Vitest.
-4. `npm run build` compiles the service and builds the shell and Table separately.
+3. `npm test` runs SQLite, Fastify, protocol, SDK and field plugin tests with Vitest.
+4. `npm run build` compiles the service and builds the shell, Table and field separately.
 5. `npm run test:e2e` starts the compiled service and runs Chromium smoke tests.
 
 Use `npm run format` to apply formatting locally.
-
-The training tests use the unchanged schema in memory. A temporary file tests persistence.
 
 ## Phase 0 SQLite findings on Node.js 24.24.0
 
@@ -103,9 +137,7 @@ The training tests use the unchanged schema in memory. A temporary file tests pe
 
 ## Next steps
 
-1. Prototype the Training duration field in the sandboxed Table.
-   Enter 08:30, save 510 minutes, reopen and copy 08:30.
-2. Work through the remaining §12 Phase 0 experiments and exit tests before Phase 1.
+Work through the remaining §12 Phase 0 experiments and exit tests before Phase 1.
 
 Review the changes after each task. Keep the plan and project instructions
 with the repository so new Codex conversations can read them.

@@ -22,9 +22,13 @@ in §2 is the reference application.
   then `npm start` for the compiled app. Keep shell translations in
   `apps/web/locales/{en,it}/` and API requests relative to `/api`.
 - Keep `packages/contracts` and `packages/widget-sdk` independent of React.
-  The Table in `widgets/application/table` uses only public imports.
-  Rebuild it with `npm run build:widget` and reload after SDK or widget edits.
+  Table and Training duration use only public imports. Rebuild them with
+  `npm run build:widget` and `npm run build:field` respectively, then reload.
+  Rebuild both after shared SDK edits. Load the field module once per frame.
   Preserve the scripts-only sandbox, per-instance channel and CSP in both modes.
+- Keep the synthetic fixture in ignored `.nubbist/training.sqlite`. Tests use
+  in-memory or temporary files. Convert whole SDK seconds to whole minutes
+  only at the server storage boundary. Keep typing and paste on one parser.
 - Use the Node.js version in `.nvmrc` and install with `npm ci`. Install Chromium
   with `npx playwright install chromium --only-shell` before browser tests.
   Run `npm run check` after changes with port 3000 free. It runs `npm run lint`

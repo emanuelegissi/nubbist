@@ -24,11 +24,37 @@ test.each([
 })
 
 test('host replies have a bounded, strict record projection', () => {
-  const row = { key: '1', title: 'Fire safety', startsOn: '2027-01-12' }
+  const row = {
+    key: '1',
+    title: 'Fire safety',
+    startsOn: '2027-01-12',
+    employee: 'Ada',
+    durationSeconds: 30600,
+    canEdit: true,
+  }
   const reply = { v: 0, type: 'records', records: [row] }
   expect(fromHost.safeParse(reply).success).toBe(true)
   expect(fromHost.safeParse({ ...reply, records: [{ ...row, notes: 'private' }] }).success).toBe(
     false,
   )
   expect(fromHost.safeParse({ ...reply, records: Array(11).fill(row) }).success).toBe(false)
+})
+
+test('duration updates accept only the scoped key and two positive whole-minute values', () => {
+  const message = {
+    v: 0,
+    type: 'updateDuration',
+    update: { key: '101', expectedSeconds: 28800, durationSeconds: 30600 },
+  }
+  expect(fromWidget.safeParse(message).success).toBe(true)
+  for (const extra of [
+    { group: 'technical' },
+    { durationSeconds: 61 },
+    { expectedSeconds: 0 },
+    { minutes: 510 },
+  ]) {
+    expect(
+      fromWidget.safeParse({ ...message, update: { ...message.update, ...extra } }).success,
+    ).toBe(false)
+  }
 })

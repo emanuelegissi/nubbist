@@ -1,0 +1,11 @@
+{
+  "id": "org.example.training-duration",
+  "name": "Training duration",
+  "version": "0.1.0",
+  "kind": "field",
+  "sdkVersion": "0",
+  "entry": "index.js",
+  "types": ["duration"],
+  "contexts": ["table"],
+  "capabilities": []
+}
