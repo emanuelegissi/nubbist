@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { constants, openDatabase } from '../src/sqlite.js'
 
-const schema = readFileSync(new URL('../../../examples/training/schema.sql', import.meta.url), 'utf8')
+const schema = readFileSync(
+  new URL('../../../examples/training/schema.sql', import.meta.url),
+  'utf8',
+)
 const addCourse = `
   INSERT INTO courses VALUES (1, 1, 'Training course', '2027-01-12', '2027-01-12');
 `
@@ -32,25 +35,30 @@ test('a valid enrolment commits 510 minutes', () => {
   expect(db.get('SELECT minutes FROM enrolments')?.minutes).toBe(510n)
 })
 
-test.each([false, true])('a missing employee rolls back the entire course (deferred = %s)', (deferred) => {
-  let finishedWrites = false
-  expect(() => db.transaction(() => {
-    if (deferred) db.exec('PRAGMA defer_foreign_keys = ON')
-    db.exec(addCourse)
-    db.run(enrol, 1n)
-    db.run(enrol, 999n)
-    finishedWrites = true
-  })).toThrowError(expect.objectContaining({ errcode: 787 }))
+test.each([false, true])(
+  'a missing employee rolls back the entire course (deferred = %s)',
+  (deferred) => {
+    let finishedWrites = false
+    expect(() =>
+      db.transaction(() => {
+        if (deferred) db.exec('PRAGMA defer_foreign_keys = ON')
+        db.exec(addCourse)
+        db.run(enrol, 1n)
+        db.run(enrol, 999n)
+        finishedWrites = true
+      }),
+    ).toThrowError(expect.objectContaining({ errcode: 787 }))
 
-  expect(finishedWrites).toBe(deferred)
-  expect(db.get('SELECT count(*) AS n FROM courses')?.n).toBe(0n)
-  expect(db.get('SELECT count(*) AS n FROM enrolments')?.n).toBe(0n)
-  db.transaction(() => {
-    db.exec(addCourse)
-    db.run(enrol, 1n)
-  })
-  expect(db.get('SELECT minutes FROM enrolments')?.minutes).toBe(510n)
-})
+    expect(finishedWrites).toBe(deferred)
+    expect(db.get('SELECT count(*) AS n FROM courses')?.n).toBe(0n)
+    expect(db.get('SELECT count(*) AS n FROM enrolments')?.n).toBe(0n)
+    db.transaction(() => {
+      db.exec(addCourse)
+      db.run(enrol, 1n)
+    })
+    expect(db.get('SELECT minutes FROM enrolments')?.minutes).toBe(510n)
+  },
+)
 
 test.each([
   ["INSERT INTO departments VALUES (2, 'Training')", 2067],
@@ -91,7 +99,9 @@ test('the authorizer can deny metadata reads from views and writes from triggers
     return constants.SQLITE_OK
   })
 
-  expect(() => db.get('SELECT * FROM exposed')).toThrowError(expect.objectContaining({ errcode: 23 }))
+  expect(() => db.get('SELECT * FROM exposed')).toThrowError(
+    expect.objectContaining({ errcode: 23 }),
+  )
   expect(() => db.exec(addCourse)).toThrowError(expect.objectContaining({ errcode: 23 }))
   expect(denied).toEqual([
     [constants.SQLITE_READ, 'exposed'],

@@ -18,6 +18,9 @@ in §2 is the reference application.
 - Keep widgets on public contracts. Keep UI messages localizable in English and
   Italian and formula names invariant.
 - Avoid speculative abstractions. Document prototype findings before expanding them.
-- Run npm run check after changes. It runs npm run typecheck and npm test.
+- Use the Node.js version in `.nvmrc` and install with `npm ci`. Run
+  `npm run check` after changes, as CI does. It runs `npm run lint`
+  (Biome formatting and lint checks), `npm run typecheck` and `npm test`.
+  Use `npm run format` to apply formatting locally.
   Describe the changed files, actual results and anything still unverified.
   Keep these instructions current as commands change.

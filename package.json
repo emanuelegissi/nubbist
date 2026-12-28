@@ -6,12 +6,15 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run lint && npm run typecheck && npm test",
+    "format": "biome format --write .",
+    "lint": "biome ci --error-on-warnings ."
   },
   "workspaces": [
     "apps/server"
   ],
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@types/node": "24.19.5",
     "typescript": "6.0.3",
     "vitest": "4.1.12"
