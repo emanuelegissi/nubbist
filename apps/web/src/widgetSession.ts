@@ -20,16 +20,15 @@ async function frameDocument(session: string, signal: AbortSignal) {
   const base = '/api/widgets/table'
   const pkg = manifest.parse(await read(base, signal))
   const files = assets.parse(await read(`${base}/${pkg.revision}`, signal))
-  if (
-    /<\/script/i.test(files.script) ||
-    /<\/script/i.test(files.field) ||
-    /<\/style/i.test(files.style)
-  )
+  if (/<\/script/i.test(files.script) || /<\/style/i.test(files.style))
     throw new Error('Invalid asset')
-  const policy = `default-src 'none'; script-src 'sha256-${pkg.script}' 'sha256-${pkg.field.hash}'; style-src 'sha256-${pkg.style}'; base-uri 'none'; form-action 'none'`
+  const field = pkg.field && files.field && !/<\/script/i.test(files.field) ? files.field : null
+  const hash = field && pkg.field ? ` 'sha256-${pkg.field.hash}'` : ''
+  const moduleTag = field ? `<script type="module">${field}</script>` : ''
+  const policy = `default-src 'none'; script-src 'sha256-${pkg.script}'${hash}; style-src 'sha256-${pkg.style}'; base-uri 'none'; form-action 'none'`
   return `<!doctype html><html data-session="${session}" data-origin="${location.origin}">
     <head><meta http-equiv="Content-Security-Policy" content="${policy}">
-    <style>${files.style}</style></head><body><script>${files.script}</script><script type="module">${files.field}</script></body></html>`
+    <style>${files.style}</style></head><body><script>${files.script}</script>${moduleTag}</body></html>`
 }
 
 export function mountWidget(

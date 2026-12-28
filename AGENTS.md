@@ -25,6 +25,9 @@ in §2 is the reference application.
   Table and Training duration use only public imports. Rebuild them with
   `npm run build:widget` and `npm run build:field` respectively, then reload.
   Rebuild both after shared SDK edits. Load the field module once per frame.
+  Keep Glide and its React 18 runtime inside Table. Use the field formatter
+  for Canvas text and the independent DOM editor for edits. Keep the
+  1,000-row scrolling fixture in Playwright and the SQLite query bounded.
   Preserve the scripts-only sandbox, per-instance channel and CSP in both modes.
 - Keep the synthetic fixture in ignored `.nubbist/training.sqlite`. Tests use
   in-memory or temporary files. Convert whole SDK seconds to whole minutes

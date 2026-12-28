@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "vitest run apps packages widgets",
-    "typecheck": "tsc --noEmit && tsc -p apps/web --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p apps/web --noEmit && tsc -p widgets/application/table --noEmit",
     "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run test:e2e",
     "format": "biome format --write .",
     "lint": "biome ci --error-on-warnings .",
@@ -31,5 +31,13 @@
     "concurrently": "10.1.0",
     "typescript": "6.0.3",
     "vitest": "4.1.12"
+  },
+  "overrides": {
+    "@linaria/react": {
+      "minimatch": "11.0.28"
+    },
+    "@linaria/utils": {
+      "minimatch": "11.0.28"
+    }
   }
 }

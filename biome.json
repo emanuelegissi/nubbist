@@ -32,7 +32,7 @@
   },
   "overrides": [
     {
-      "includes": ["widgets/**/src/**/*.ts", "packages/**/src/**/*.ts"],
+      "includes": ["widgets/**/src/**/*.{ts,tsx}", "packages/**/src/**/*.{ts,tsx}"],
       "linter": {
         "rules": {
           "style": {
@@ -47,11 +47,40 @@
                       "@nubbist/web/**",
                       "@nubbist/server/**",
                       "**/apps/**",
-                      "**/packages/**",
-                      "react",
-                      "react-dom"
+                      "**/packages/**"
                     ],
-                    "message": "Use the public contracts and SDK, without host or React imports."
+                    "message": "Use public contracts and SDK imports."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/**/src/**/*.{ts,tsx}", "widgets/field/**/src/**/*.{ts,tsx}"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@nubbist/web",
+                      "@nubbist/server",
+                      "@nubbist/web/**",
+                      "@nubbist/server/**",
+                      "**/apps/**",
+                      "**/packages/**"
+                    ],
+                    "message": "Use public contracts and SDK imports."
+                  },
+                  {
+                    "group": ["react", "react-dom", "react/**", "react-dom/**", "@glideapps/**"],
+                    "message": "Keep contracts, SDK and fields independent of React and Glide."
                   }
                 ]
               }

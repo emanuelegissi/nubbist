@@ -1,85 +1,28 @@
-body {
+@import "@glideapps/glide-data-grid/dist/index.css";
+
+html,
+body,
+#root {
+  height: 100%;
   margin: 0;
+}
+body {
+  color: #301d29;
   font:
     14px system-ui,
     sans-serif;
-  color: #301d29;
+  overflow: hidden;
 }
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-th,
-td {
-  padding: 0.8rem 1rem;
-  text-align: left;
-}
-th {
-  background: #fff8f4;
-  font-size: 0.8rem;
-  color: #705f67;
-}
-th:last-child,
-td:last-child {
-  text-align: right;
-  white-space: nowrap;
-}
-tbody tr {
-  cursor: pointer;
-  border-bottom: 1px solid #f1e8e5;
-}
-tbody tr:hover {
-  background: #fff8f4;
-}
-button {
-  font: inherit;
-  background: none;
-  border: 0;
-  color: inherit;
-  cursor: pointer;
-  padding: 0;
-  text-align: left;
-}
-button:focus-visible {
+#root:focus-within {
   outline: 2px solid #2563b8;
-  outline-offset: 3px;
+  outline-offset: -2px;
 }
-tbody tr.excess {
-  background: #fff2d8;
+dialog button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
-tbody tr:has([aria-pressed="true"]) {
-  background: #fce8eb;
-  color: #b52d42;
-  box-shadow: inset 3px 0 #b52d42;
-}
-small {
-  display: block;
-  color: #705f67;
-  margin-top: 0.2rem;
-}
-
-.excess td:last-child {
-  font-weight: bold;
-}
-.read-only {
-  display: inline-block;
-  cursor: text;
-}
-.read-only::before {
-  content: "";
-  display: inline-block;
-  width: 0.65rem;
-  height: 0.5rem;
-  margin-right: 0.35rem;
-  border-radius: 2px;
-  background: currentColor;
-  box-shadow:
-    0 -4px 0 -2px white,
-    0 -5px 0 -1px currentColor;
-}
-.read-only,
-dialog[open] button,
-td:last-child button {
+dialog[open] button {
   background: white;
   padding: 0.4rem 0.65rem;
   border: 1px solid #dfcfca;
@@ -133,12 +76,18 @@ dialog fieldset:has([aria-invalid="true"]) [role="status"] {
   color: #b21c1a;
 }
 @media (max-width: 400px) {
-  th,
-  td {
-    padding: 0.65rem 0.35rem;
-    font-size: 0.8rem;
-  }
   dialog[open] button {
     padding: 0.4rem;
   }
+}
+dialog :focus-visible {
+  outline: 2px solid #2563b8;
+  outline-offset: 2px;
+}
+
+.hint {
+  color: #705f67;
+  padding: 6px 12px;
+  font-size: 12px;
+  border-top: 1px solid #efe3df;
 }

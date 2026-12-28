@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { cell, clickCell } from './grid.js'
 
 test('isolated Table instances preserve their own selection across language changes', async ({
   page,
@@ -7,15 +8,15 @@ test('isolated Table instances preserve their own selection across language chan
   const safety = page.frameLocator('iframe').first()
   const technical = page.frameLocator('iframe').last()
   const keys = page.locator('output')
-  await safety.getByText('First aid').click()
+  await clickCell(page, safety, 1, 0)
   await expect(keys).toHaveText(['102', '—'])
-  await technical.getByText('Database design').click()
+  await clickCell(page, technical, 2, 0)
   await expect(keys).toHaveText(['102', '203'])
   await page.getByText('Italiano').click()
-  await expect(safety.getByText('Data di inizio')).toBeVisible()
-  await expect(technical.getByText('Data di inizio')).toBeVisible()
-  await expect(safety.getByText('First aid')).toHaveAttribute('aria-pressed', 'true')
-  await expect(technical.getByText('Database design')).toHaveAttribute('aria-pressed', 'true')
+  await expect(safety.locator('[role=columnheader]').last()).toHaveText('Data di inizio')
+  await expect(technical.locator('[role=columnheader]').last()).toHaveText('Data di inizio')
+  await expect(cell(safety, 1, 0)).toHaveAttribute('aria-selected', 'true')
+  await expect(cell(technical, 2, 0)).toHaveAttribute('aria-selected', 'true')
   await expect(keys).toHaveText(['102', '203'])
 })
 
@@ -27,7 +28,7 @@ test('sandbox blocks host DOM, session data and network access', async ({ page }
     localStorage.setItem('test', 'private')
   })
   const frame = page.frameLocator('iframe').first()
-  await expect(frame.getByRole('table')).toBeVisible()
+  await expect(frame.locator('canvas[tabindex]')).toBeVisible()
   const blocked = await frame.locator('body').evaluate(async () => {
     const attempts = [
       () => parent.document.title,
@@ -69,10 +70,10 @@ test('a key from another scope closes only the offending channel', async ({ page
     })
   })
   await page.goto('/')
-  await page.frameLocator('iframe').first().getByText('First aid').click()
+  await clickCell(page, page.frameLocator('iframe').first(), 1, 0)
   await page.evaluate(() => window.dispatchEvent(new Event('invalid-selection')))
   await expect(page.getByText('Could not load', { exact: false })).toBeVisible()
-  await page.frameLocator('iframe').getByText('Network basics').click()
+  await clickCell(page, page.frameLocator('iframe'), 1, 0)
   await expect(page.locator('output')).toHaveText(['—', '202'])
 })
 
@@ -94,7 +95,7 @@ test('replacing a frame revokes its selection and leaves the other instance usab
   page,
 }) => {
   await page.goto('/')
-  await page.frameLocator('iframe').first().getByText('First aid').click()
+  await clickCell(page, page.frameLocator('iframe').first(), 1, 0)
   await expect(page.locator('output').first()).toHaveText('102')
   await page
     .locator('iframe')
@@ -104,6 +105,6 @@ test('replacing a frame revokes its selection and leaves the other instance usab
     })
   await expect(page.locator('iframe')).toHaveCount(1)
   await expect(page.locator('output').first()).toHaveText('—')
-  await page.frameLocator('iframe').getByText('Database design').click()
+  await clickCell(page, page.frameLocator('iframe'), 2, 0)
   await expect(page.locator('output').last()).toHaveText('203')
 })

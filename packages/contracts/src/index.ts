@@ -31,26 +31,32 @@ export const manifest = z.strictObject({
   v,
   script: digest,
   style: digest,
-  field: z.strictObject({
-    id: z.literal('org.example.training-duration'),
-    name: z.literal('Training duration'),
-    version: z.literal('0.1.0'),
-    kind: z.literal('field'),
-    sdkVersion: z.literal('0'),
-    entry: z.literal('index.js'),
-    types: z.tuple([z.literal('duration')]),
-    contexts: z.tuple([z.literal('table')]),
-    capabilities: z.tuple([]),
-    hash: digest,
-  }),
+  field: z
+    .strictObject({
+      id: z.literal('org.example.training-duration'),
+      name: z.literal('Training duration'),
+      version: z.literal('0.1.0'),
+      kind: z.literal('field'),
+      sdkVersion: z.literal('0'),
+      entry: z.literal('index.js'),
+      types: z.tuple([z.literal('duration')]),
+      contexts: z.tuple([z.literal('table')]),
+      capabilities: z.tuple([]),
+      hash: digest,
+    })
+    .nullable(),
   capabilities: z.tuple([
     z.literal('courses'),
     z.literal('selectedRecord'),
     z.literal('updateDuration'),
   ]),
 })
-export const assets = z.strictObject({ script: z.string(), style: z.string(), field: z.string() })
-export const records = z.array(course).max(10)
+export const assets = z.strictObject({
+  script: z.string(),
+  style: z.string(),
+  field: z.string().nullable(),
+})
+export const records = z.array(course).max(1000)
 export const hello = z.strictObject({ v, type: z.literal('hello'), session })
 export const init = z.strictObject({ v, type: z.literal('init'), session, config, i18n })
 const dispose = z.strictObject({ v, type: z.literal('dispose') })

@@ -37,7 +37,7 @@ test('host replies have a bounded, strict record projection', () => {
   expect(fromHost.safeParse({ ...reply, records: [{ ...row, notes: 'private' }] }).success).toBe(
     false,
   )
-  expect(fromHost.safeParse({ ...reply, records: Array(11).fill(row) }).success).toBe(false)
+  expect(fromHost.safeParse({ ...reply, records: Array(1001).fill(row) }).success).toBe(false)
 })
 
 test('duration updates accept only the scoped key and two positive whole-minute values', () => {

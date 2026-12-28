@@ -35,11 +35,13 @@ The shell requests `GET /api/health` on load and on **Check again**.
 A response of `{"status":"ok"}` confirms the server is reachable. This
 check does not open a database.
 
-## Training duration prototype
+## Glide grid and training duration prototype
 
-Click a duration button in either HTML table. Type or paste `08:30`, then
+Select a cell and use the arrow keys to navigate. Click a row number to
+select the record or drag a column header edge to resize it. Double-click
+an editable duration or press Enter on it. Type or paste `08:30`, then
 press Enter or **Save**. Reopen the cell or reload the page to check the
-stored value. Escape and **Cancel** discard the draft. Copy a focused cell
+stored value. Escape and **Cancel** discard the draft. Saving and cancelling return focus to the cell. Copy a focused cell
 using the keyboard. Paste into a focused cell or its editor, then confirm
 the proposed value. Copy and paste use browser events without granting
 programmatic clipboard access.
@@ -88,7 +90,7 @@ It serves the assets by revision. The host checks the fixed manifest and
 allows only matching script and stylesheet hashes in the sandbox CSP.
 The independent `index.js` runs once as an inline ES module in each Table
 iframe. All duration cells share it. The field has the privileges of its
-containing Table and no separate channel. A blocked module leaves the Table
+containing Table and no separate channel. A missing or CSP-blocked module leaves the Table
 selectable with an editor-unavailable message. There is no installation
 or administrative approval system.
 
@@ -98,6 +100,46 @@ running. Rebuild both consumers after changing their shared SDK.
 
 - `npm run build:field` builds `widgets/field/training-duration`.
 - `npm run build:widget` builds `widgets/application/table`.
+
+### Phase 0.5b findings
+
+Glide Data Grid 6.0.3 runs in the existing scripts-only sandbox with the
+same hash-based CSP. Its peer requirements keep React 18 in the Table
+bundle while the host uses React 19. The Table uses Glide's Canvas text
+renderer with the field's `format()`, then opens the existing DOM editor
+in a native dialog. It handles single-cell clipboard events directly.
+Neither the SDK nor the field interface needed changes. The asset manifest
+and bundle allow a null field when the build is missing.
+
+The production Table build grew from 95.91 to 419.70 kB of JavaScript
+(27.73 to 136.10 kB gzipped) and from 1.94 to 9.38 kB of CSS
+(0.84 to 2.44 kB gzipped). These are Vite file sizes, excluding the
+separate field module and host. Each iframe runs its own copy.
+
+To repeat the local headless Chromium measurements after a build, run
+
+```sh
+npm run test:e2e -- tests/grid.spec.ts -g virtualizes --repeat-each=3 --workers=1
+```
+
+Playwright substitutes 1,000 synthetic read-only records in one frame,
+leaving the other frame on its normal fixture. Protocol v0 accepts up to
+1,000 records. The SQLite route retains its ten-record limit. The grid
+virtualizes rendering while each frame holds its complete response.
+
+- Navigation to the first Canvas course text draw took 393–450 ms across
+  three runs (median 394 ms). This includes shell and iframe startup.
+- Scrolling from top to bottom in 60 steps gave median and 95th percentile
+  animation frame intervals of 17 ms in each run. These intervals measure
+  callback timing, not GPU presentation. The last course was drawn, five
+  accessibility rows remained including the header, and the selected
+  record stayed selected after scrolling back.
+- Chromium reported 18.0–21.1 MiB of used page JS heap before scrolling
+  and 17.3–20.5 MiB afterward. Garbage collection was uncontrolled.
+  These samples exclude native Canvas and GPU memory.
+
+Timings are observations on one machine. CI checks rendering and selection
+without a speed threshold. Screen reader behavior still needs manual review.
 
 ## Local checks and continuous integration
 
