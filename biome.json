@@ -1,6 +1,13 @@
 {
   "files": {
-    "includes": ["apps/**", "biome.json", "package.json", "tsconfig.json"]
+    "includes": [
+      "apps/**",
+      "!!apps/*/dist",
+      "!!apps/*/node_modules",
+      "biome.json",
+      "package.json",
+      "tsconfig.json"
+    ]
   },
   "formatter": {
     "enabled": true,

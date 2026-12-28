@@ -1,5 +1,13 @@
 {
   "name": "@nubbist/server",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@fastify/static": "11.0.0",
+    "fastify": "5.12.10"
+  },
+  "scripts": {
+    "dev": "node --watch src/main.ts --dev",
+    "build": "tsc -p tsconfig.build.json"
+  }
 }

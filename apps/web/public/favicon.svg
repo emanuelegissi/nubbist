@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Nubbist</title>
+  <rect width="100" height="100" rx="20" fill="#FFF8F4"/>
+  <path fill="#301D29" d="M20 84V16Q20 12 24 12H36L62 55V16Q62 12 66 12H76Q80 12 80 16V84Q80 88 76 88H64L38 45V84Q38 88 34 88H24Q20 88 20 84Z"/>
+  <path transform="rotate(-22 50 50)" fill="#C42D46" stroke="#FFF8F4" stroke-width="3" stroke-linejoin="round" d="M1 41L18 46H77V39L102 50L77 61V54H18L1 59L7 50Z"/>
+</svg>

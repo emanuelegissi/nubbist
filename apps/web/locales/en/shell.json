@@ -1,0 +1,9 @@
+{
+  "server": "Server connection",
+  "checking": "Checking…",
+  "connected": "Connected",
+  "offline": "Unavailable",
+  "retry": "Check again",
+  "checked": "Last checked",
+  "language": "Language"
+}

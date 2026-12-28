@@ -5,17 +5,22 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "check": "npm run lint && npm run typecheck && npm test",
+    "typecheck": "tsc --noEmit && tsc -p apps/web --noEmit",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "format": "biome format --write .",
-    "lint": "biome ci --error-on-warnings ."
+    "lint": "biome ci --error-on-warnings .",
+    "dev": "concurrently --kill-others \"npm run dev -w apps/server\" \"npm run dev -w apps/web\"",
+    "build": "npm run build --workspaces",
+    "start": "node apps/server/dist/main.js"
   },
   "workspaces": [
-    "apps/server"
+    "apps/server",
+    "apps/web"
   ],
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@types/node": "24.19.5",
+    "concurrently": "10.1.0",
     "typescript": "6.0.3",
     "vitest": "4.1.12"
   }

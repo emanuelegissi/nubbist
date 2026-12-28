@@ -1,0 +1,9 @@
+{
+  "server": "Connessione al server",
+  "checking": "Verifica in corso…",
+  "connected": "Connesso",
+  "offline": "Non disponibile",
+  "retry": "Verifica di nuovo",
+  "checked": "Ultima verifica",
+  "language": "Lingua"
+}
