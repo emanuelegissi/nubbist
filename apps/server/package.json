@@ -1,0 +1,5 @@
+{
+  "name": "@nubbist/server",
+  "private": true,
+  "type": "module"
+}

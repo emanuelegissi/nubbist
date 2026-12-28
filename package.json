@@ -4,6 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/training.test.ts"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm test"
+  },
+  "workspaces": [
+    "apps/server"
+  ],
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
   }
 }
