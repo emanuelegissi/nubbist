@@ -118,6 +118,17 @@ export const migrations: readonly string[] = [
     DELETE FROM sessions WHERE user_id = OLD.user_id;
   END;
   `,
+  `
+  -- Keep stable target IDs even after an empty group is deleted.
+  CREATE TABLE admin_audit (
+    id INTEGER PRIMARY KEY,
+    actor_id TEXT NOT NULL REFERENCES users(id),
+    action TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    member_id TEXT REFERENCES users(id),
+    created_at INTEGER NOT NULL
+  ) STRICT;
+  `,
 ]
 
 export function migrateHome(db: ReturnType<typeof openDatabase>, steps: readonly string[]) {

@@ -1,5 +1,6 @@
 import { preferenceUpdate } from '@nubbist/contracts'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { registerAdmin } from './admin.ts'
 import { type Home, lifetimeSeconds, login, resolveUser, revokeSession } from './sessions.ts'
 
 const failure = { error: 'authentication_failed' }
@@ -11,7 +12,7 @@ function loopback(request: FastifyRequest) {
   )
 }
 
-export async function registerAuth(
+export async function registerSessionApi(
   app: FastifyInstance,
   { db, loopbackHttp }: { db: Home; loopbackHttp: boolean },
 ) {
@@ -28,7 +29,7 @@ export async function registerAuth(
     if (
       !host ||
       (loopbackHttp && !loopback(request)) ||
-      ((request.method === 'POST' || origin !== undefined) && origin !== expected)
+      ((!['GET', 'HEAD'].includes(request.method) || origin !== undefined) && origin !== expected)
     ) {
       return reply.code(403).send({ error: 'forbidden' })
     }
@@ -39,11 +40,13 @@ export async function registerAuth(
     reply.code(status && status >= 400 && status < 500 ? status : 500).send(failure)
   })
 
+  app.register(registerAdmin, { prefix: '/admin', db, readToken })
+
   const attempts = new Map<string, number>()
   let reset = Date.now() + 60_000
   let pending = 0
   app.post<{ Body: { username?: unknown; password?: unknown } }>(
-    '/login',
+    '/auth/login',
     { bodyLimit: 16 * 1024 },
     async (request, reply) => {
       const now = Date.now()
@@ -75,11 +78,11 @@ export async function registerAuth(
     },
   )
 
-  app.get('/defaults', async () =>
+  app.get('/auth/defaults', async () =>
     db.get('SELECT language, locale FROM instance_settings WHERE id = 1'),
   )
 
-  app.post('/preferences', async (request, reply) => {
+  app.post('/auth/preferences', async (request, reply) => {
     const token = readToken(request)
     if (!token) return reply.code(401).send(failure)
     const change = preferenceUpdate.safeParse(request.body)
@@ -108,13 +111,13 @@ export async function registerAuth(
     return user ?? reply.code(401).send(failure)
   })
 
-  app.get('/me', async (request, reply) => {
+  app.get('/auth/me', async (request, reply) => {
     const token = readToken(request)
     const user = token && resolveUser(db, token)
     return user || reply.code(401).send(failure)
   })
 
-  app.post('/logout', async (request, reply) => {
+  app.post('/auth/logout', async (request, reply) => {
     const token = readToken(request)
     if (token) revokeSession(db, token)
     return reply.header('Set-Cookie', cookie('', 0)).code(204).send()

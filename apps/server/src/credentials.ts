@@ -17,6 +17,36 @@ function derive(password: string, salt: Uint8Array) {
   })
 }
 
+export async function hashPassword(password: string) {
+  if (!password) throw new Error('Password is required')
+  const salt = randomBytes(saltBytes)
+  return { salt, key: await derive(password, salt) }
+}
+
+// Called inside the account transaction. UPDATE fires the session revocation trigger.
+export function storeCredential(
+  db: Home,
+  id: string,
+  credential: Awaited<ReturnType<typeof hashPassword>>,
+) {
+  db.run(
+    `INSERT INTO local_credentials (user_id, algorithm, version, n, r, p, salt, derived_key)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET
+       algorithm = excluded.algorithm, version = excluded.version,
+       n = excluded.n, r = excluded.r, p = excluded.p,
+       salt = excluded.salt, derived_key = excluded.derived_key`,
+    id,
+    profile.algorithm,
+    profile.version,
+    profile.N,
+    profile.r,
+    profile.p,
+    credential.salt,
+    credential.key,
+  )
+}
+
 export async function verifyPassword(db: Home, userId: string, password: string) {
   const row = db.get('SELECT * FROM local_credentials WHERE user_id = ?', userId)
   // Only derive with a known profile. Never use arbitrary work factors from storage.
@@ -49,8 +79,7 @@ export async function createFirstOwner(db: Home, username: string, password: str
   if (hasOwner(db)) throw new Error('Owner already configured')
 
   const id = randomUUID()
-  const salt = randomBytes(saltBytes)
-  const key = await derive(password, salt)
+  const credential = await hashPassword(password)
   db.transaction(() => {
     // The first statement takes SQLite's writer lock before checking membership.
     const result = db.run(
@@ -60,18 +89,7 @@ export async function createFirstOwner(db: Home, username: string, password: str
       name,
     )
     if (!result.changes) throw new Error('Owner already configured')
-    db.run(
-      `INSERT INTO local_credentials (user_id, algorithm, version, n, r, p, salt, derived_key)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      id,
-      profile.algorithm,
-      profile.version,
-      profile.N,
-      profile.r,
-      profile.p,
-      salt,
-      key,
-    )
+    storeCredential(db, id, credential)
     db.run("INSERT INTO memberships (group_id, user_id) VALUES ('owner', ?)", id)
   })
   return id

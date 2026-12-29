@@ -159,7 +159,8 @@ updates return 400. The shell sends the URL-encoded current ID in
 `X-Nubbist-User` to detect a changed account in another tab. A mismatch
 returns 409. Only the server session determines which user can be updated.
 
-All POSTs require an exact matching `Origin` including scheme and port.
+Authentication and administration writes require an exact matching
+`Origin` including scheme and port.
 The Vite proxy preserves Host so Origin checks work in development.
 Missing or foreign origins return 403. Authentication failures return a
 generic 401. Authentication responses use `Cache-Control: no-store`.
@@ -185,6 +186,55 @@ and the expiry in Unix milliseconds. Login replaces the presented session
 and removes expired rows. Expiry is enforced on every lookup. Deactivation
 and credential changes revoke all sessions for that user. Identity lookup
 does not confer document permissions.
+
+## User and group administration API
+
+These endpoints require a valid session and current membership in the
+protected `owner` group. The server checks active ownership on every
+request and checks again inside each write transaction. Membership changes
+apply to existing sessions immediately. The shell has no administration
+screen yet.
+
+Use the same cookie and Origin rules as the authentication API. The paths
+below are relative to `/api/admin`. Path parameters are stable IDs. Send
+the listed fields as JSON, without additional properties.
+
+| Method and path | Request and result |
+|---|---|
+| `GET /users` | Returns an array of users with `id`, `username` and boolean `active` |
+| `POST /users` | Supply `username` and `password` to create an active user with no memberships |
+| `PATCH /users/:id` | Supply either `username` to rename or boolean `active` to activate or deactivate |
+| `POST /users/:id/password` | Supply `password` to set a fresh local credential and revoke existing sessions |
+| `DELETE /users/:id/sessions` | Revoke every session for this user |
+| `GET /groups` | Returns `groups` with `id` and `name`, and `memberships` with `groupId` and `userId` |
+| `POST /groups` | Supply `name` to create an empty group |
+| `PATCH /groups/:id` | Supply `name` to rename a group |
+| `DELETE /groups/:id` | Delete an empty, unprotected group |
+| `PUT /groups/:id/members/:memberId` | Add a user by ID |
+| `DELETE /groups/:id/members/:memberId` | Remove a user by ID |
+
+Reads return 200. Creation returns 201 with the new user or group. Other
+successful writes return 204. Repeating a membership addition or removal
+has no further effect. Names are trimmed and unique within their respective
+tables. Passwords must be nonempty and are never trimmed. Keep passwords
+in JSON bodies and out of logs. Deactivation revokes all sessions.
+Reactivation requires a fresh login. Users cannot be deleted. Groups
+contain users only.
+
+Failures use a stable `error` code. A missing or expired session returns
+401 (`authentication_failed`). An authenticated non-owner receives 403
+(`owner_required`), as does a failed origin check (`forbidden`). Invalid
+input returns `invalid_request`. Missing targets return 404
+(`user_not_found` or `group_not_found`). Conflicts return 409 with
+`username_taken`, `group_name_taken`, `protected_group`, `group_not_empty`
+or `last_active_owner`. Unexpected failures return 500 (`admin_failed`).
+
+Home schema version 4 adds `admin_audit`. Each administration change
+and its audit row commit together. The row contains the actor ID, action,
+target ID, member ID for membership changes and Unix time in milliseconds.
+Only actual changes produce entries. Reads, rejected requests and
+unchanged values do not. Audit rows retain group IDs after deletion.
+Passwords, credential material, cookies and request bodies are excluded.
 
 ## Organizational structure and Tree Table
 

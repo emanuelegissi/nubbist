@@ -1,6 +1,6 @@
 import fastifyStatic from '@fastify/static'
 import Fastify from 'fastify'
-import { registerAuth } from './auth.ts'
+import { registerSessionApi } from './auth.ts'
 import { openHome } from './home.ts'
 import { registerTraining } from './training.ts'
 import { registerUnits } from './units.ts'
@@ -15,7 +15,7 @@ export function createServer(
   const app = Fastify()
   const db = openHome(home)
   app.addHook('onClose', async () => db.close())
-  app.register(registerAuth, { prefix: '/api/auth', db, loopbackHttp })
+  app.register(registerSessionApi, { prefix: '/api', db, loopbackHttp })
   registerWidgets(app)
   registerTraining(app, fixture)
   registerUnits(app, units)

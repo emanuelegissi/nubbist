@@ -47,7 +47,7 @@ function fixture(loopbackHttp = false) {
 
 test('v2 upgrades, issues only an opaque cookie and resolves identity after restart', async () => {
   const { app, db, start } = fixture()
-  expect(db.get('PRAGMA user_version')?.user_version).toBe(3n)
+  expect(db.get('PRAGMA user_version')?.user_version).toBe(4n)
   const response = await app.inject(login)
   expect(response.statusCode).toBe(200)
   expect(response.json()).toEqual({ id, username: 'alice', language: null, locale: null })

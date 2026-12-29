@@ -55,6 +55,11 @@ in §2 is the reference application.
   endpoints for host sessions. Require HTTPS in deployment. Allow HTTP
   only on loopback with `npm run dev` or `npm start -- --loopback-http`.
   Never log cookies, passwords or tokens. Keep demo routes independent.
+- Register administration routes under `/api/admin` with the shared session
+  and Origin checks. Require live active ownership and recheck inside the
+  transaction after asynchronous hashing. Commit each change and its
+  ID-only audit record together. Keep credentials and session data out of
+  administration responses and audit rows.
 - Keep the account shell at `/` and the public synthetic demo at `/?demo`.
   Preserve Host in the Vite proxy for same-origin auth POSTs. Keep identity
   in React state and session tokens exclusively in HttpOnly cookies.
