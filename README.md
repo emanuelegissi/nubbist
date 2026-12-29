@@ -1,10 +1,9 @@
 # Nubbist
 
-Phase 0 includes the Fastify service and SQLite adapter in `apps/server`
-and the React and Mantine shell in `apps/web`. Two sandboxed Table instances
-display synthetic SQLite enrolments with editable durations. A read-only
-Card follows the Safety selection. Switch to **Organizational structure**
-to try Tree Table with a linked unit Card. See the
+The React and Mantine shell in `apps/web` supports local sign-in and
+sign-out through the Fastify service in `apps/server`. Choose **Open the demo**
+to explore the public synthetic training and organizational examples.
+See the
 [development plan](docs/Nubbist-development-plan.md) and [project instructions](AGENTS.md).
 
 ## Getting started
@@ -29,11 +28,34 @@ npm run build
 npm start
 ```
 
-Open [the compiled shell](http://127.0.0.1:3000). Fastify serves the built
-assets and API from one local process. Both modes use bundled English
-and Italian catalogs and default to English unless the browser uses Italian.
+Use HTTPS for deployment. To try the compiled shell locally over HTTP,
+use `npm start -- --loopback-http` instead of `npm start` and open
+[the compiled shell](http://127.0.0.1:3000). Fastify serves the built assets
+and API from one local process.
 
-The shell requests `GET /api/health` on load and on **Check again**.
+## Sign in or open the demo
+
+At `/`, the shell checks `GET /api/auth/me` before showing the sign-in form
+or the signed-in username and **Sign out**. For a new instance, run
+[`npm run setup-owner`](#one-time-local-setup) once from a local terminal.
+Enter your credentials and press Enter or **Sign in**. The language switch
+offers English and Italian. The initial language follows the browser,
+with English as fallback.
+
+The shell restores the session on refresh using the HttpOnly cookie.
+It keeps identity in React state and writes neither passwords nor session
+data to browser storage. While signed in it checks the session every 30
+seconds in a visible tab and on focus, page restoration or return to the tab.
+An expired or revoked session returns to sign-in. Connection failures offer
+a retry. Too many login attempts disable submission for the server's
+`Retry-After` interval. A failed sign-out leaves the action available to retry.
+
+Choose **Open the demo** from either screen or visit `/?demo` directly.
+The demo is public and independent of the session. Opening it does not
+sign you out. Select the Nubbist logo to return to the account screen.
+There is no document registry yet.
+
+The demo requests `GET /api/health` on load and on **Check again**.
 A response of `{"status":"ok"}` confirms the server is reachable. This
 check does not open a database.
 
@@ -90,7 +112,7 @@ the synthetic demo.
 
 ### Authentication API
 
-Home schema version 3 adds server-side sessions. There is no login screen yet.
+Home schema version 3 adds server-side sessions.
 Use the same origin as the shell. Send credentials only in the JSON request
 body. Never put passwords or tokens in URLs or logs.
 
@@ -101,6 +123,7 @@ body. Never put passwords or tokens in URLs or logs.
 | `POST /api/auth/logout` without a body | 204, revokes the presented session and clears the cookie |
 
 Both POSTs require an exact matching `Origin` including scheme and port.
+The Vite proxy preserves Host so Origin checks work in development.
 Missing or foreign origins return 403. Authentication failures return a
 generic 401. Authentication responses use `Cache-Control: no-store`.
 The server allows five login attempts per peer IP per fixed minute and two

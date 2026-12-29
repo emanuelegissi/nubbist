@@ -7,6 +7,7 @@ export default defineConfig({
     host: '127.0.0.1',
     strictPort: true,
     headers: { 'Content-Security-Policy': "frame-src 'none'; frame-ancestors 'none'" },
-    proxy: { '/api': 'http://127.0.0.1:3000' },
+    // Preserve the browser's Host so Fastify can verify the Origin on auth POSTs.
+    proxy: { '/api': { target: 'http://127.0.0.1:3000', changeOrigin: false } },
   },
 })

@@ -4,7 +4,7 @@ import { cell, clickCell } from './grid.js'
 test('isolated Table instances preserve their own selection across language changes', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/?demo')
   const safety = page.frameLocator('[data-widget=safety] iframe')
   const technical = page.frameLocator('[data-widget=technical] iframe')
   const keys = page.locator('output')
@@ -21,7 +21,7 @@ test('isolated Table instances preserve their own selection across language chan
 })
 
 test('sandbox blocks host DOM, session data and network access', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?demo')
   await page.context().addCookies([{ name: 'test', value: 'private', url: page.url() }])
   await page.evaluate(() => {
     sessionStorage.setItem('test', 'private')
@@ -70,7 +70,7 @@ test('a key from another scope closes only the offending channel', async ({ page
       })
     })
   })
-  await page.goto('/')
+  await page.goto('/?demo')
   await clickCell(page, page.frameLocator('[data-widget=safety] iframe'), 1, 0)
   await page.evaluate(() => window.dispatchEvent(new Event('invalid-selection')))
   await expect(page.getByText('Could not load', { exact: false })).toBeVisible()
@@ -85,7 +85,7 @@ test('an altered bundle cannot initialize and times out', async ({ page }) => {
     const files = await response.json()
     await route.fulfill({ json: { ...files, script: `${files.script}\n// changed` } })
   })
-  await page.goto('/')
+  await page.goto('/?demo')
   await expect(page.locator('[data-widget]:not([data-widget=card]) iframe[srcdoc]')).toHaveCount(2)
   await page.clock.fastForward(8000)
   await expect(page.getByText('Could not load', { exact: false })).toHaveCount(2)
@@ -95,7 +95,7 @@ test('an altered bundle cannot initialize and times out', async ({ page }) => {
 test('replacing a frame revokes its selection and leaves the other instance usable', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/?demo')
   await clickCell(page, page.frameLocator('[data-widget=safety] iframe'), 1, 0)
   await expect(page.locator('[data-widget=safety] output')).toHaveText('102')
   const card = page.frameLocator('[data-widget=card] iframe').locator('main')

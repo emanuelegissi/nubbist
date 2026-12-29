@@ -18,5 +18,22 @@
   "training": "Formazione",
   "organization": "Struttura organizzativa",
   "units": "Unità",
-  "unitCard": "Dettagli unità"
+  "unitCard": "Dettagli unità",
+  "home": "Torna a Nubbist",
+  "signIn": "Accedi",
+  "username": "Nome utente",
+  "password": "Password",
+  "showPassword": "Mostra password",
+  "hidePassword": "Nascondi password",
+  "signOut": "Esci",
+  "signedIn": "Accesso effettuato come",
+  "demo": "Apri la demo",
+  "demoHint": "La demo usa dati di esempio.",
+  "checkingSession": "Verifica della sessione…",
+  "invalid": "Nome utente o password non corretti.",
+  "network": "Impossibile raggiungere il server. Controlla la connessione e riprova.",
+  "unavailable": "Il server non ha completato la richiesta. Riprova.",
+  "limited": "Troppi tentativi. Riprova tra {seconds} s.",
+  "expired": "La sessione è terminata. Accedi di nuovo.",
+  "logoutFailed": "Disconnessione non riuscita. Riprova."
 }

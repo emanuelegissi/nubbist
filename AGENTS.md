@@ -49,6 +49,9 @@ in §2 is the reference application.
   endpoints for host sessions. Require HTTPS in deployment. Allow HTTP
   only on loopback with `npm run dev` or `npm start -- --loopback-http`.
   Never log cookies, passwords or tokens. Keep demo routes independent.
+- Keep the account shell at `/` and the public synthetic demo at `/?demo`.
+  Preserve Host in the Vite proxy for same-origin auth POSTs. Keep identity
+  in React state and session tokens exclusively in HttpOnly cookies.
 - Seed `.nubbist/units.sqlite` separately from `examples/units/fixture.sql`.
   Require one complete result of up to 100 units. Expand locally, keep
   parents read-only and allow only checked staff updates. The 1,000-row

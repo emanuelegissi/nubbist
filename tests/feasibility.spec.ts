@@ -20,7 +20,7 @@ async function paste(target: Locator, text: string) {
 test('sample typing and paste use the opening locale and refresh both displays', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/?demo')
   const grid = page.frameLocator('[data-widget=safety] iframe')
   const sample = cell(grid, 0, 4)
   const input = grid.getByRole('textbox')
@@ -78,7 +78,7 @@ test('sample typing and paste use the opening locale and refresh both displays',
 })
 
 test('Staff stays integral and shares grouping with the unit Card', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?demo')
   await page.getByRole('button', { name: 'Organizational structure' }).click()
   const tree = page.frameLocator('[data-widget=units] iframe')
   const pointOnGenova = await point(tree, 500, 160)
@@ -100,7 +100,7 @@ test('Staff stays integral and shares grouping with the unit Card', async ({ pag
 test('dragging over both frames and using the keyboard preserves the live Safety link', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/?demo')
   const grid = page.frameLocator('[data-widget=safety] iframe')
   const card = page.frameLocator('[data-widget=card] iframe')
   const divider = page.getByRole('separator', { name: 'Resize Safety and course details' })
@@ -178,7 +178,7 @@ test('only the signed-in host can reach the session API', async ({ page }) => {
   })
   try {
     const origin = await app.listen({ host: '127.0.0.1', port: 0 })
-    await page.goto(origin)
+    await page.goto(`${origin}/?demo`)
     const host = () => page.evaluate(async (url) => (await fetch(url)).status, endpoint)
     expect(await host()).toBe(401)
     const status = await page.evaluate(async (password) => {

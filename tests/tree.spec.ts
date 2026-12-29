@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { cell, point } from './grid.js'
 
 async function openTree(page: Page) {
-  await page.goto('/')
+  await page.goto('/?demo')
   await page.getByRole('button', { name: 'Organizational structure' }).click()
   return {
     tree: page.frameLocator('[data-widget=units] iframe'),

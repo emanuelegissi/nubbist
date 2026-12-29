@@ -245,3 +245,50 @@ main h1 {
 [data-widget="units"] iframe {
   height: min(36rem, 75vh);
 }
+
+.brand-link {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.account {
+  width: min(24rem, 100% - 2rem);
+  margin: 0 auto;
+  padding-block: clamp(1.25rem, 8vh, 6rem) 2rem;
+  display: grid;
+  justify-items: center;
+  gap: 1.5rem;
+}
+
+.wordmark {
+  display: grid;
+  justify-items: center;
+  font-size: 1.75rem;
+  font-weight: 750;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+}
+
+.account-panel {
+  width: 100%;
+  min-width: 0;
+  padding: clamp(1.25rem, 6vw, 2rem);
+  border: 1px solid #ebdeda;
+  box-shadow: 0 8px 32px #301d290a;
+}
+
+.account h1 {
+  font-size: 1.5rem;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.demo-link {
+  margin-top: 1.5rem;
+  border-top: 1px solid #f1e8e5;
+  padding-top: 1rem;
+  text-align: center;
+}

@@ -4,7 +4,7 @@ import { cell, clickCell, point } from './grid.js'
 test('row markers, column resizing and keyboard navigation preserve the record identity', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/?demo')
   const frame = page.frameLocator('[data-widget=safety] iframe')
   const key = page.locator('[data-widget=safety] output')
   const marker = await point(frame, 18, 112)
@@ -65,7 +65,7 @@ test('virtualizes a bounded 1000-record fixture and keeps selection while scroll
       }
     }
   })
-  await page.goto('/')
+  await page.goto('/?demo')
   const frame = page.frameLocator('[data-widget=safety] iframe')
   const key = page.locator('[data-widget=safety] output')
   await expect(cell(frame, 0, 0)).toHaveText('Course 1')

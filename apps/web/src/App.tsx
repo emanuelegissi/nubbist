@@ -1,7 +1,8 @@
 import { Button, Group, Paper, Title } from '@mantine/core'
-import { type CSSProperties, useCallback, useEffect, useState } from 'react'
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from 'react'
 import en from '../locales/en/shell.json'
 import it from '../locales/it/shell.json'
+import { Account } from './Account'
 import { WidgetHost } from './WidgetHost'
 
 const catalogs = { en, it }
@@ -13,13 +14,36 @@ export function App() {
     navigator.language.split('-')[0] === 'it' ? 'it' : 'en',
   )
   const messages = catalogs[language]
-  const [status, setStatus] = useState<Status>('checking')
-  const [organization, setOrganization] = useState(false)
-  const [checked, setChecked] = useState<Date>()
-
   useEffect(() => {
     document.documentElement.lang = language
   }, [language])
+
+  const languages = (
+    <Group gap={2} role="group" aria-label={messages.language} className="languages">
+      {(['en', 'it'] as const).map((code) => (
+        <button
+          type="button"
+          key={code}
+          lang={code}
+          aria-pressed={language === code}
+          onClick={() => setLanguage(code)}
+        >
+          {code === 'en' ? 'English' : 'Italiano'}
+        </button>
+      ))}
+    </Group>
+  )
+  if (new URLSearchParams(location.search).has('demo')) {
+    return <Demo language={language} languages={languages} />
+  }
+  return <Account messages={messages}>{languages}</Account>
+}
+
+function Demo({ language, languages }: { language: Language; languages: ReactNode }) {
+  const messages = catalogs[language]
+  const [status, setStatus] = useState<Status>('checking')
+  const [organization, setOrganization] = useState(false)
+  const [checked, setChecked] = useState<Date>()
 
   useEffect(() => {
     if (status !== 'checking') return
@@ -47,10 +71,10 @@ export function App() {
   return (
     <>
       <header>
-        <Group gap="xs">
+        <a href="/" aria-label={messages.home} className="brand-link">
           <img alt="" src="/favicon.svg" width="46" height="46" />
           <strong>Nubbist</strong>
-        </Group>
+        </a>
         <nav aria-label={messages.examples}>
           <button type="button" aria-pressed={!organization} onClick={() => setOrganization(false)}>
             {messages.training}
@@ -59,19 +83,7 @@ export function App() {
             {messages.organization}
           </button>
         </nav>
-        <Group gap={2} role="group" aria-label={messages.language} className="languages">
-          {(['en', 'it'] as const).map((code) => (
-            <button
-              type="button"
-              key={code}
-              lang={code}
-              aria-pressed={language === code}
-              onClick={() => setLanguage(code)}
-            >
-              {code === 'en' ? 'English' : 'Italiano'}
-            </button>
-          ))}
-        </Group>
+        {languages}
       </header>
       <main>
         <Title order={1}>{organization ? messages.organization : messages.courses}</Title>

@@ -18,7 +18,7 @@ test('the sandbox saves, reloads and copies elapsed durations', async ({ page })
       data.durationLoads = String(Number(data.durationLoads ?? 0) + 1)
     })
   })
-  await page.goto('/')
+  await page.goto('/?demo')
   const frame = page.frameLocator('[data-widget=safety] iframe')
   const cell = gridCell(frame, 0, 2)
   const card = page.frameLocator('[data-widget=card] iframe')
@@ -74,7 +74,7 @@ test('the sandbox saves, reloads and copies elapsed durations', async ({ page })
 test('localized validation, presets, adjustment, failed save and cancellation preserve the original', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/?demo')
   const frame = page.frameLocator('[data-widget=safety] iframe')
   const card = page.frameLocator('[data-widget=card] iframe')
   let reads = 0
@@ -123,7 +123,7 @@ test('localized validation, presets, adjustment, failed save and cancellation pr
 })
 
 test('both final durations are read-only in both languages', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?demo')
   for (const [frame, course, value] of [
     [page.frameLocator('[data-widget=safety] iframe'), 'Risk assessment', '04:00'],
     [page.frameLocator('[data-widget=technical] iframe'), 'Database design', '10:00'],
@@ -150,7 +150,7 @@ test('a modified field module stays blocked and leaves the Table read-only', asy
     const files = await (await route.fetch()).json()
     await route.fulfill({ json: { ...files, field: `${files.field}\n// changed` } })
   })
-  await page.goto('/')
+  await page.goto('/?demo')
   const frame = page.frameLocator('[data-widget=safety] iframe')
   await clickCell(page, frame, 0, 0)
   await expect(frame.getByRole('status')).toHaveText('Editor unavailable')
@@ -168,7 +168,7 @@ test('a missing field build leaves the grid selectable', async ({ page }) => {
     const data = await (await route.fetch()).json()
     await route.fulfill({ json: { ...data, field: null } })
   })
-  await page.goto('/')
+  await page.goto('/?demo')
   const frame = page.frameLocator('[data-widget=safety] iframe')
   await expect(frame.getByRole('status')).toHaveText('Editor unavailable')
   await clickCell(page, frame, 1, 2, 2)

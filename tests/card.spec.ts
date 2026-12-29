@@ -26,7 +26,7 @@ test('the Card initializes empty and uses the field DOM renderer for Safety only
       }
     })
   })
-  await page.goto('/')
+  await page.goto('/?demo')
   const { safety, technical, card } = widgets(page)
   const main = card.locator('main')
   await expect(main).toContainText('Select a course')
@@ -60,7 +60,7 @@ test('a late Card receives the current key and rapid changes supersede pending r
   }
   const manifest = hold('**/api/widgets/card')
   const lookup = hold('**/api/fixtures/safety/101')
-  await page.goto('/')
+  await page.goto('/?demo')
   const { safety, card } = widgets(page)
   await clickCell(page, safety, 0, 0)
   await expect(page.locator('[data-widget=safety] output')).toHaveText('101')
@@ -82,7 +82,7 @@ test('the 8/4 layout stacks without replacing frames, selection or an open draft
   page,
 }) => {
   await page.setViewportSize({ width: 1200, height: 940 })
-  await page.goto('/')
+  await page.goto('/?demo')
   const { safety, card } = widgets(page)
   const layout = () =>
     page.locator('[data-widget]').evaluateAll((nodes) =>
@@ -127,7 +127,7 @@ test('an incorrect Card manifest fails independently of both Tables', async ({ p
     const pkg = await (await route.fetch()).json()
     await route.fulfill({ json: { ...pkg, capabilities: ['updateDuration'] } })
   })
-  await page.goto('/')
+  await page.goto('/?demo')
   await expect(page.locator('[data-widget=card] [role=alert]')).toContainText('Could not load')
   const { safety, technical } = widgets(page)
   await clickCell(page, safety, 0, 0)
@@ -162,7 +162,7 @@ test('the Card channel cannot request a different key from its current input', a
   page.on('request', (request) => {
     if (request.url().includes('/fixtures/safety/')) reads.push(request.url())
   })
-  await page.goto('/')
+  await page.goto('/?demo')
   const { safety, card } = widgets(page)
   await expect(card.locator('main')).toContainText('Select a course')
   await clickCell(page, safety, 1, 0)
