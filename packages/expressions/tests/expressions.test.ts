@@ -1,0 +1,195 @@
+import { ExpressionError, failed, prepare, type Row } from '@nubbist/expressions'
+import { expect, test, vi } from 'vitest'
+import { context, errors, examples, outcome, schema } from './examples.ts'
+
+test.each(examples)('%s', (source, expected) => {
+  expect(outcome(source)).toEqual(expected)
+})
+test.each(errors)('reports %s as %s', (source, code) => {
+  expect(outcome(source)).toEqual({ error: code })
+})
+
+test.each([
+  'record',
+  'unknown',
+  'this',
+  'globalThis',
+  'window.document',
+  'process.env',
+  'Math.random()',
+  'record.constructor',
+  'record.__proto__',
+  'draft.department?.prototype',
+  'record.toString()',
+  'record["id"]',
+  'record?.["id"]',
+  'record[value]',
+  'record.id = 1',
+  'record.id++',
+  '--value',
+  'record.id += 1',
+  'value == 1',
+  'true & false',
+  '2 ** 3',
+  '1;',
+  '1, 2',
+  '1()',
+  'true ?? false || true',
+  'true && false ?? true',
+  '1e-900',
+  '1.00000000000000001',
+  '(1,2)',
+  'ROUND(1 2)',
+  'DURATION(1,,2)',
+  'DURATION(1,2)',
+  'SUM()',
+  'ARROTONDA(1, 2)',
+  'round(1, 2)',
+  'ROUND?.(1, 2)',
+  'record.full_name.trim(1)',
+  'record.full_name.toLowerCase()',
+  'record.id.trim()',
+  'value()',
+  'new Date()',
+  'import("x")',
+  'await value',
+  '() => 5',
+  'while(true) {}',
+  'for(;;){}',
+  'class A {}',
+  '[1,2]',
+  '({id: 1})',
+  'record.id + "1"',
+  'true + 1',
+  '"2" * 1',
+  'record.id === "101"',
+  'false < true',
+  '!1',
+  '"a" && true',
+  'value ? 1 : 2',
+  'false ? 1 : "x"',
+  'true ? record.id : unknown',
+  'record.private_notes',
+  'missing.lookupOne({id:1}).name',
+  'employees.lookupOne({}).full_name',
+  'employees.lookupOne({id: "11"}).full_name',
+  'employees.lookupOne({id:11 id:12}).full_name',
+  'employees.lookupOne({id:11,id:12}).full_name',
+  'employees.lookupOne({[value]:1}).full_name',
+  'employees.lookupOne({id}).full_name',
+  'employees.lookupOne({id: record.id+1}).full_name',
+  'employees.lookupOne({id:employees.lookupOne({id:11}).id}).full_name',
+  'employees.lookupOne({secret:1}).full_name',
+  'employees.lookupOne({id:11}).secret',
+  'employees.lookupOne({id:11})',
+  'employees.lookupRecords({id:11})',
+  'COUNT(employees.lookupRecords({id:11}),1)',
+  'SUM(draft.enrolments,record.full_name)',
+  'SUM(draft.enrolments,"secret")',
+  'SUM(employees.lookupRecords({id:11}),"full_name")',
+  'COUNT(enrolments.lookupRecords({course_id:record.id}).map(x=>x))',
+  'COUNT(enrolments.lookupRecords({course_id:record.id}).filter(record))',
+  'COUNT(enrolments.lookupRecords({course_id:record.id}, "SELECT * FROM units"))',
+])('rejects before evaluation, including in an inactive branch: %s', (source) => {
+  expect(() => prepare(source, schema)).toThrow(ExpressionError)
+  expect(() => prepare(`true ? null : (${source})`, schema)).toThrow(ExpressionError)
+})
+
+test('only evaluates selected branches, with no reads while binding', () => {
+  const provider = vi.fn(() => [])
+  const count = 'COUNT(employees.lookupRecords({id:11}))'
+  for (const source of [
+    `true || ${count}>0`,
+    `false && ${count}>0`,
+    `1 ?? ${count}`,
+    `null ? ${count} : ${count}`,
+    `true ? 1 : ${count}`,
+  ]) {
+    prepare(source, schema)({ ...context, provider })
+  }
+  expect(provider).not.toHaveBeenCalled()
+  const expression = prepare(count, schema)
+  expect(provider).not.toHaveBeenCalled()
+  expect(expression({ ...context, provider })).toBe(0)
+  expect(provider).toHaveBeenCalledExactlyOnceWith('employees')
+})
+
+test('only declared own data properties can provide values', () => {
+  const read = prepare('record.id ?? 7', schema)
+  const getter = vi.fn(() => 5)
+  for (const record of [
+    {},
+    Object.create({ id: 2 }),
+    Object.defineProperty({}, 'id', { get: getter }),
+  ]) {
+    expect(() => read({ values: { record } })).toThrow('unavailable')
+  }
+  expect(getter).not.toHaveBeenCalled()
+  expect(read({ values: { record: { id: null } } })).toBe(7)
+  for (const id of [Infinity, NaN, Number.MAX_SAFE_INTEGER + 1, '1', false, failed] as const) {
+    expect(() => read({ values: { record: { id } } })).toThrow(ExpressionError)
+  }
+  const ref = prepare('draft.department?.name ?? "Missing"', schema)
+  expect(ref({ values: { draft: { department: { name: 'Liguria' } } } })).toBe('Liguria')
+  expect(() => ref({ values: { draft: {} } })).toThrow('unavailable')
+  expect(() => ref({ values: { draft: { department: {} } } })).toThrow('unavailable')
+})
+
+test('rejects excessive nesting, AST size, intermediate text and lookup work', () => {
+  const balanced = (depth: number): string =>
+    depth ? `(${balanced(depth - 1)}+${balanced(depth - 1)})` : '1'
+  for (const source of [
+    `${'('.repeat(25)}1${')'.repeat(25)}`,
+    `${'!'.repeat(24)}true`,
+    balanced(7),
+  ]) {
+    expect(() => prepare(source, schema)).toThrow('limit')
+  }
+  const expand = prepare('record.full_name.toUpperCase().trim()', schema)
+  expect(() => expand({ values: { record: { full_name: 'ß'.repeat(513) } } })).toThrow('limit')
+  const count = 'COUNT(employees.lookupRecords({department_id:1}))'
+  const provider = () => Array(100).fill({ department_id: 1 })
+  expect(prepare(count, schema)({ values: {}, provider })).toBe(100)
+  expect(() => prepare(count, schema)({ values: {}, provider: () => Array(101).fill({}) })).toThrow(
+    'limit',
+  )
+  expect(() => prepare(Array(6).fill(count).join('+'), schema)({ values: {}, provider })).toThrow(
+    'limit',
+  )
+})
+
+test('SUM checks every matching value and intermediate total, COUNT includes invalid values', () => {
+  const sum = prepare('SUM(draft.enrolments,"durationSeconds")', schema)
+  const count = prepare('COUNT(draft.enrolments)', schema)
+  function draft(...items: Row['field'][]) {
+    return {
+      values: { draft: { enrolments: items.map<Row>((durationSeconds) => ({ durationSeconds })) } },
+    }
+  }
+  expect(sum(draft())).toBeNull()
+  expect(sum(draft(30600))).toBe(510 * 60)
+  expect(count(draft(60, 120, 'N/A', 180, null))).toBe(5)
+  expect(() => sum(draft(60, 120, 'N/A', 180, null))).toThrow('invalid')
+  expect(() => sum(draft(60, failed))).toThrow('calculation')
+  expect(() => sum(draft(Number.MAX_SAFE_INTEGER, 1, -1))).toThrow('calculation')
+})
+
+test('optional access and fallbacks distinguish explicit NULL from unavailable input', () => {
+  const read = prepare('record?.id ?? 5', schema)
+  expect(read({ values: { record: null } })).toBe(5)
+  expect(() => read({ values: {} })).toThrow('unavailable')
+  const lookup = prepare('employees.lookupOne({id:11}).full_name ?? "Missing"', schema)
+  expect(() => lookup({ values: {} })).toThrow('unavailable')
+  expect(() =>
+    lookup({
+      values: {},
+      provider: () => {
+        throw new Error('private data')
+      },
+    }),
+  ).toThrow('unavailable')
+  expect(() => lookup({ values: {}, provider: () => [{ id: 11 }] })).toThrow('unavailable')
+  expect(() => lookup({ values: {}, provider: () => [{ full_name: 'secret' }] })).toThrow(
+    'unavailable',
+  )
+})

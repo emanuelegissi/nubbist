@@ -234,6 +234,114 @@ virtualizes rendering while each frame holds its complete response.
 Timings are observations on one machine. CI checks rendering and selection
 without a speed threshold. Screen reader behavior still needs manual review.
 
+## Phase 0.8 restricted expressions
+
+`@nubbist/expressions` is a standalone feasibility prototype. The widgets
+still use their existing behavior. Prepare a formula against a trusted
+schema, then supply a fresh context for each evaluation.
+
+```ts
+import { prepare } from '@nubbist/expressions'
+
+const overLimit = prepare('record.durationSeconds > DURATION(8, 0, 0)', {
+  variables: { record: { durationSeconds: 'number' } },
+})
+overLimit({ values: { record: { durationSeconds: 30600 } } }) // true
+```
+
+[Training examples](packages/expressions/tests/examples.ts) include the
+schema, a synthetic provider, expected values and error codes.
+
+### Language and values
+
+- Use numbers, quoted strings, `true`, `false`, `null`, parentheses,
+  `+ - * / %`, unary signs, `=== !== < <= > >=`, `! && ||`, `?:`, `??`
+  and declared field access with `.` or `?.`. Group `??` explicitly when
+  mixing it with Boolean operators. Text supports concatenation, ordinal
+  comparison, `trim()` and locale-independent Unicode `toUpperCase()`.
+  Numeric conversion is explicit at the caller boundary. Non-NULL operand
+  types must agree, including alternatives in conditionals and fallbacks.
+- Declare only the needed roots among `record`, `draft`, `newRecord`,
+  `user` and `value`. A field can declare one related row with `one`
+  or a complete child collection with `many`. Only scalar results escape.
+- Names stay invariant in English and Italian. `ISNULL(x)` recognizes NULL.
+  `ISBLANK(x)` also accepts exactly empty text. `DURATION(h,m,s)` accepts
+  non-negative whole components, minutes and seconds below 60 and hours
+  beyond 24. `TOTALHOURS(s)` and `TOTALMINUTES(s)` convert whole seconds.
+  `ROUND(x,scale)` rounds the canonical decimal spelling to 0–12 places
+  with ties away from zero. Arithmetic uses binary floating point. Unsafe
+  magnitudes, literals that lose significant digits, non-finite results
+  and division or remainder by zero fail. Exact financial arithmetic is deferred.
+- NULL equals only NULL. Arithmetic, concatenation, ordered comparisons,
+  negation and ordinary scalar functions propagate NULL. False decides
+  AND and true decides OR, even with NULL on the other side. Otherwise
+  a NULL operand yields NULL. A NULL condition evaluates neither branch.
+  `??` evaluates its fallback only for NULL. Only true passes a check.
+- `ExpressionError.code` distinguishes malformed syntax, undeclared bindings,
+  incompatible types, missing inputs, invalid stored values, calculation
+  failures, ambiguous matches and limits. Omit inaccessible fields from
+  the schema. Missing own data properties fail as `unavailable`. Incorrect
+  runtime types fail as `invalid`. The exported `failed` symbol represents
+  a failed calculation. Optional chaining and fallback cannot mask these errors.
+
+### Lookups and trust boundary
+
+The trusted caller supplies passive data records and an optional synchronous
+`provider(entity)` returning complete, already readable synthetic rows.
+Filters use one nonempty object of fixed identifier keys and literal or
+declared input values. All keys must match. A NULL key from a field yields
+no matches. An explicit `{ employee_id: null }` matches NULL.
+
+- `employees.lookupOne({id: record.employee_id}).full_name` projects one
+  declared field. No match yields NULL. Multiple matches fail.
+- `COUNT(enrolments.lookupRecords({course_id: record.id}))` counts all
+  matches including rows with NULL fields. Empty sets count as zero.
+- `SUM(draft.enrolments, "durationSeconds") / 60` previews minutes.
+  `SUM` also accepts a lookup set. It requires a literal numeric field
+  name, skips NULL, preserves zero and returns NULL for empty or all-NULL
+  sets. Invalid or failed inputs abort the total.
+
+jsep 1.6.0 handles optional chaining, null fallback and ternaries.
+`@jsep-plugin/object` 1.3.0 adds lookup objects. jsep accepts some
+non-TypeScript forms and drops grouping details. Small source checks
+reject semicolons, missing separators, empty groups, increments,
+unsupported escapes and ambiguous nullish grouping. Identifiers use
+ASCII letters, digits, underscore and dollar signs. The interpreter
+validates the entire tree, including inactive branches, before reading
+values. It dispatches only approved operations. No formula text becomes
+executable code. Dynamic indexing, arbitrary calls, prototype members,
+assignments, callbacks, imports, nested lookups and globals are unavailable.
+
+Each formula allows 1,024 UTF-16 code units of source, 24 levels of
+grouping or AST depth, 128 AST nodes, 1,024 code units per text value,
+100 rows per collection and 1,024 work steps per evaluation. Terms,
+lookup row scans, filter comparisons and summed rows consume steps.
+The caller owns provider cost and completeness. The interpreter cannot
+authorize data, detect an incomplete array or isolate hostile provider code.
+SQL, database access, production policies, assignment rules, dependency
+tracking, a formula editor and extensible functions remain deferred.
+
+### Verification and performance
+
+`npm run check` compares 77 values and 21 error outcomes in Node and
+headless Chromium using a standalone test bundle. jsep's declarations
+use a CommonJS export assignment. The package checks its implementation
+with TypeScript's Preserve module mode and exposes a parser-independent
+type declaration for NodeNext and ESNext consumers.
+
+Run `node packages/expressions/tests/measure.ts` for local timing. On
+Node 24.24.0, median microseconds per call across five 10,000-call batches
+after warm-up were as follows.
+
+| Formula | Prepare and run | Reuse prepared expression |
+| --- | ---: | ---: |
+| Eight-hour threshold | 6.04 | 0.12 |
+| Saved participant minutes, six synthetic rows | 9.83 | 0.48 |
+
+These are single-machine observations with no I/O or CI speed threshold.
+Keep jsep and reuse a prepared expression while its schema and permissions
+remain valid. Prepare again whenever those bindings change.
+
 ## Local checks and continuous integration
 
 After `npm ci`, install the Playwright browser once and run the checks
@@ -248,7 +356,7 @@ GitHub Actions runs the same checks on pull requests and pushes to `main`.
 
 1. `npm run lint` checks formatting, lint rules and import boundaries with Biome.
 2. `npm run typecheck` checks the applications, packages, widget and tests.
-3. `npm test` runs SQLite, Fastify, protocol, SDK, hierarchy and field plugin tests with Vitest.
+3. `npm test` runs SQLite, Fastify, protocol, SDK, hierarchy, expression and field plugin tests with Vitest.
 4. `npm run build` compiles the service and builds the shell, Table, Tree Table, Card and field separately.
 5. `npm run test:e2e` starts the compiled service and runs Chromium smoke tests.
 

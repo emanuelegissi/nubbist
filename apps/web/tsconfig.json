@@ -11,7 +11,8 @@
   "include": [
     "src",
     "vite.config.ts",
-    "../../packages/**/*.ts",
+    "../../packages/contracts/**/*.ts",
+    "../../packages/widget-sdk/**/*.ts",
     "../../widgets/field/**/*.ts",
     "../../widgets/application/card/**/*.ts"
   ]

@@ -63,7 +63,7 @@
     },
     {
       "includes": [
-        "packages/{contracts,widget-sdk}/src/**/*.{ts,tsx}",
+        "packages/{contracts,widget-sdk,expressions}/src/**/*.{ts,tsx}",
         "widgets/field/**/src/**/*.{ts,tsx}",
         "widgets/application/card/src/**/*.ts"
       ],

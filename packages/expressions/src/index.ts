@@ -1,0 +1,245 @@
+import type { ObjectExpression } from '@jsep-plugin/object'
+import type jsep from 'jsep'
+import { binary, method, scalarCall, unary } from './operations.ts'
+import { decimal, member, type Node, name, parse } from './parse.ts'
+import type { prepare as publicPrepare } from './public.d.ts'
+import {
+  checked,
+  type Fields,
+  failed,
+  own,
+  type Row,
+  type Run,
+  read,
+  reject,
+  row,
+  same,
+  scalar,
+  type Term,
+  term,
+} from './values.ts'
+
+export {
+  type Context,
+  ExpressionError,
+  failed,
+  type Row,
+  type Scalar,
+  type Schema,
+} from './values.ts'
+
+type Source = { fields: Fields; rows(run: Run): readonly Row[] }
+
+function bounded(value: unknown): readonly Row[] {
+  if (value === failed) reject('calculation')
+  if (!Array.isArray(value)) reject('invalid')
+  if (value.length > 100) reject('limit')
+  return value
+}
+
+// Bind the complete tree before any context value or provider is read.
+// Each term pairs a static type with a fixed interpreter operation.
+export const prepare: typeof publicPrepare = (source, schema) => {
+  function variable(key: string) {
+    if (!['record', 'draft', 'newRecord', 'user', 'value'].includes(key)) reject('binding')
+    return own(schema.variables, key)
+  }
+
+  function field(node: Node) {
+    const { object, key } = member(node)
+    const root = name(object)
+    const scope = variable(root)
+    if (typeof scope === 'string') reject('type')
+    const type = own(scope, key)
+    return {
+      type,
+      get(run: Run) {
+        const record = own(run.values, root, 'unavailable')
+        if (record === null && node.optional) return null
+        return own(row(record), key, 'unavailable')
+      },
+    }
+  }
+
+  function lookup(node: Node, operation: 'lookupOne' | 'lookupRecords'): Source {
+    if (node.type !== 'CallExpression' || node.optional) reject('syntax')
+    const call = node as jsep.CallExpression
+    const { object, key } = member(call.callee)
+    if (key !== operation || call.callee.optional || call.arguments.length !== 1) reject('syntax')
+    const entity = name(object)
+    const fields = own(schema.entities, entity)
+    const filter = call.arguments[0] as ObjectExpression
+    if (filter.type !== 'ObjectExpression' || !filter.properties.length) reject('syntax')
+    const used = new Set<string>()
+    const filters = filter.properties.map((prop) => {
+      const value = prop.value
+      if (prop.type !== 'Property' || prop.computed || prop.shorthand || !value) reject('syntax')
+      const key = name(prop.key)
+      if (used.has(key)) reject('syntax')
+      used.add(key)
+      const kind = own(fields, key)
+      if (
+        value.type !== 'Literal' &&
+        value.type !== 'Identifier' &&
+        value.type !== 'MemberExpression'
+      )
+        reject('syntax')
+      const operand = bind(value, true)
+      same(kind, operand.type)
+      return { key, kind, operand, literal: value.type === 'Literal' }
+    })
+    return {
+      fields,
+      rows(run) {
+        const conditions = filters.map((f) => ({ ...f, value: f.operand.get(run) }))
+        if (conditions.some((f) => !f.literal && f.value === null)) return []
+        if (!run.provider) reject('unavailable')
+        let supplied: readonly Row[]
+        try {
+          supplied = run.provider(entity)
+        } catch {
+          reject('unavailable')
+        }
+        const rows = bounded(supplied)
+        const matches: Row[] = []
+        for (const item of rows) {
+          run.step()
+          if (
+            conditions.every((f) => {
+              run.step()
+              return read(row(item), f.key, f.kind) === f.value
+            })
+          )
+            matches.push(item)
+        }
+        return matches
+      },
+    }
+  }
+
+  function access(node: Node, filter: boolean): Term {
+    const { object, key } = member(node)
+    if (object.type === 'Identifier') {
+      const { type, get } = field(node)
+      if (typeof type !== 'string') reject('type')
+      return term(type, (run) => scalar(get(run), type))
+    }
+    if (object.type === 'CallExpression' && !filter) {
+      const query = lookup(object, 'lookupOne')
+      const type = own(query.fields, key)
+      return term(type, (run) => {
+        const rows = query.rows(run)
+        if (rows.length > 1) reject('ambiguous')
+        return rows.length ? read(rows[0], key, type) : null
+      })
+    }
+    const ref = field(object)
+    if (typeof ref.type === 'string' || !('one' in ref.type)) reject('type')
+    const kind = own(ref.type.one, key)
+    return term(kind, (run) => {
+      const related = ref.get(run)
+      return related === null ? null : read(row(related), key, kind)
+    })
+  }
+
+  function collection(node: Node): Source {
+    if (node.type === 'CallExpression') return lookup(node, 'lookupRecords')
+    const list = field(node)
+    if (typeof list.type === 'string' || !('many' in list.type)) reject('type')
+    return { fields: list.type.many, rows: (run) => bounded(list.get(run)) }
+  }
+
+  function aggregate(id: string, args: Node[]) {
+    if (args.length !== (id === 'COUNT' ? 1 : 2)) reject('type')
+    const set = collection(args[0])
+    if (id === 'COUNT') return term('number', (run) => set.rows(run).length)
+    const column = args[1]
+    if (column.type !== 'Literal' || typeof column.value !== 'string') reject('syntax')
+    const key = column.value
+    if (
+      Object.hasOwn(Object.prototype, key) ||
+      key === 'prototype' ||
+      own(set.fields, key) !== 'number'
+    )
+      reject('type')
+    return term('number', (run) => {
+      let total: number | null = null
+      for (const item of set.rows(run)) {
+        run.step()
+        const value = read(row(item), key, 'number')
+        if (typeof value === 'number') {
+          total = (total ?? 0) + value
+          checked(total)
+        }
+      }
+      return total
+    })
+  }
+
+  function bind(node: Node, filter = false): Term {
+    const n = node as jsep.CoreExpression
+    switch (n.type) {
+      case 'Literal': {
+        const v = n.value
+        if (v === null) return term('null', () => null)
+        if (typeof v !== 'number' && typeof v !== 'boolean' && typeof v !== 'string')
+          reject('syntax')
+        checked(v)
+        if (typeof v === 'number' && decimal(n.raw) !== decimal(String(v))) reject('calculation')
+        return term(
+          typeof v === 'number' ? 'number' : typeof v === 'string' ? 'string' : 'boolean',
+          () => v,
+        )
+      }
+      case 'Identifier': {
+        const key = name(n)
+        const kind = variable(key)
+        if (typeof kind !== 'string') reject('type')
+        return term(kind, (run) => read(run.values, key, kind))
+      }
+      case 'MemberExpression':
+        return access(n, filter)
+      case 'UnaryExpression':
+        return unary(n.operator, bind(n.argument))
+      case 'BinaryExpression':
+        return binary(n.operator, bind(n.left), bind(n.right))
+      case 'ConditionalExpression': {
+        const test = bind(n.test),
+          yes = bind(n.consequent),
+          no = bind(n.alternate)
+        same('boolean', test.type)
+        return term(same(yes.type, no.type), (run) => {
+          const condition = test.get(run)
+          return condition === null ? null : (condition ? yes : no).get(run)
+        })
+      }
+      case 'CallExpression': {
+        if (n.optional) reject('syntax')
+        if (n.callee.type === 'Identifier') {
+          const id = name(n.callee)
+          if (id === 'COUNT' || id === 'SUM') return aggregate(id, n.arguments)
+          return scalarCall(
+            id,
+            n.arguments.map((arg) => bind(arg)),
+          )
+        }
+        if (n.arguments.length) reject('syntax')
+        const { object, key } = member(n.callee)
+        return method(key, bind(object))
+      }
+      default:
+        return reject('syntax')
+    }
+  }
+  const root = bind(parse(source))
+  return ({ values, provider }) => {
+    let budget = 1024
+    return root.get({
+      values,
+      provider,
+      step() {
+        if (--budget < 0) reject('limit')
+      },
+    })
+  }
+}

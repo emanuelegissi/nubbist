@@ -29,7 +29,9 @@ test('the sandbox saves, reloads and copies elapsed durations', async ({ page })
     ['27:30', 99000],
   ] as const) {
     await clickCell(page, frame, 0, 0)
+    await expect(gridCell(frame, 0, 0)).toBeFocused()
     await page.keyboard.press('ArrowRight')
+    await expect(gridCell(frame, 0, 1)).toBeFocused()
     await page.keyboard.press('ArrowRight')
     await expect(cell).toBeFocused()
     if (text === '27:30') await paste(cell, text)

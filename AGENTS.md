@@ -43,6 +43,13 @@ in §2 is the reference application.
 - Keep the synthetic fixture in ignored `.nubbist/training.sqlite`. Tests use
   in-memory or temporary files. Convert whole SDK seconds to whole minutes
   only at the server storage boundary. Keep typing and paste on one parser.
+- Keep `packages/expressions` independent of widgets, the SDK and server
+  libraries. Validate every branch against an explicit readable schema
+  before interpreting. Keep function names invariant and preserve NULL,
+  unavailable, invalid and failed values. Use complete synthetic inputs
+  only. Keep the public declaration independent of jsep's types. Maintain
+  shared Node and Chromium cases in `packages/expressions/tests/examples.ts`.
+  Run `node packages/expressions/tests/measure.ts` for optional local timing.
 - Use the Node.js version in `.nvmrc` and install with `npm ci`. Install Chromium
   with `npx playwright install chromium --only-shell` before browser tests.
   Run `npm run check` after changes with port 3000 free. It runs `npm run lint`
