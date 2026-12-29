@@ -16,8 +16,14 @@ export const durationUpdate = z.strictObject({
   durationSeconds: seconds,
 })
 export type DurationUpdate = z.infer<typeof durationUpdate>
+const sample = z
+  .number()
+  .refine((value) => Math.abs(value) < 1e12 && Number(value.toFixed(2)) === value)
+export const sampleUpdate = z.strictObject({ key: recordKey, expectedSample: sample, sample })
+export type SampleUpdate = z.infer<typeof sampleUpdate>
 export const detail = z.strictObject({
   key: recordKey,
+  sample,
   title: z.string().min(1).max(80),
   startsOn: z.iso.date(),
   employee: z.string().min(1).max(80),
@@ -89,6 +95,7 @@ export const manifest = z.discriminatedUnion('id', [
       z.literal('courses'),
       z.literal('selectedRecord'),
       z.literal('updateDuration'),
+      z.literal('updateSample'),
     ]),
   }),
 ])
@@ -112,6 +119,7 @@ export const fromWidget = z.discriminatedUnion('type', [
     revision: z.int().positive(),
   }),
   z.strictObject({ v, type: z.literal('updateStaff'), update: staffUpdate }),
+  z.strictObject({ v, type: z.literal('updateSample'), update: sampleUpdate }),
   z.strictObject({ v, type: z.literal('updateDuration'), update: durationUpdate }),
   dispose,
 ])
@@ -133,6 +141,7 @@ export const fromHost = z.discriminatedUnion('type', [
   z.strictObject({ v, type: z.literal('records'), records }),
   z.strictObject({ v, type: z.literal('units'), result: unitResult }),
   z.strictObject({ v, type: z.literal('staffResult'), ok: z.boolean() }),
+  z.strictObject({ v, type: z.literal('sampleResult'), ok: z.boolean() }),
   z.strictObject({ v, type: z.literal('durationResult'), ok: z.boolean() }),
   dispose,
 ])

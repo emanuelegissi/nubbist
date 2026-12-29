@@ -5,6 +5,7 @@ import {
   type DurationUpdate,
   fromHost,
   type LocaleContext,
+  type SampleUpdate,
   type StaffUpdate,
   type UnitResult,
   type WidgetMessage,
@@ -16,6 +17,7 @@ export interface WidgetContext {
   queryUnits(): Promise<UnitResult>
   updateStaff(update: StaffUpdate): Promise<boolean>
   queryCourses(): Promise<Course[]>
+  updateSample(update: SampleUpdate): Promise<boolean>
   updateDuration(update: DurationUpdate): Promise<boolean>
   select(key: string | null): void
   queryRecord(key: string, receive: (record: Detail | null) => void): void
@@ -44,8 +46,17 @@ export function connect(
   function send(message: WidgetMessage) {
     port.postMessage(message)
   }
-  function save(message: Extract<WidgetMessage, { type: 'updateDuration' | 'updateStaff' }>) {
+  let expectedResult: 'sampleResult' | 'staffResult' | 'durationResult'
+  function save(
+    message: Extract<WidgetMessage, { type: 'updateDuration' | 'updateStaff' | 'updateSample' }>,
+  ) {
     if (phase !== 'active' || saving) return Promise.resolve(false)
+    expectedResult =
+      message.type === 'updateSample'
+        ? 'sampleResult'
+        : organization
+          ? 'staffResult'
+          : 'durationResult'
     saving = Promise.withResolvers<boolean>()
     timer = setTimeout(dispose, 7000)
     send(message)
@@ -111,6 +122,11 @@ export function connect(
           send({ v: 0, type: 'query', query: 'courses' })
           return pending.promise
         },
+        updateSample(update) {
+          return organization
+            ? Promise.resolve(false)
+            : save({ v: 0, type: 'updateSample', update })
+        },
         updateDuration(update) {
           return organization
             ? Promise.resolve(false)
@@ -150,7 +166,7 @@ export function connect(
       phase = 'active'
       units.resolve(message.result)
       units = undefined
-    } else if (saving && message.type === (organization ? 'staffResult' : 'durationResult')) {
+    } else if (saving && message.type === expectedResult) {
       clearTimeout(timer)
       saving.resolve(message.ok)
       saving = undefined

@@ -39,6 +39,7 @@ test('virtualizes a bounded 1000-record fixture and keeps selection while scroll
     route.fulfill({
       json: Array.from({ length: 1000 }, (_, i) => ({
         key: String(i + 1001),
+        sample: 1234.56,
         title: `Course ${i + 1}`,
         startsOn: '2027-01-12',
         employee: 'Ada Rossi',

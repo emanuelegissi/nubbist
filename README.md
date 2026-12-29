@@ -93,11 +93,33 @@ Production bundle sizes from Vite in decimal kB, with gzip sizes in parentheses.
 ## Linked Safety Card
 
 Select a row in **Safety**. **Course details** shows its title, start date,
-employee and committed training duration. Escape in the grid clears the
+employee, sample number and committed training duration. Escape in the grid clears the
 selection. The Technical Table has its own selection. On wide screens
-Safety and the Card occupy eight and four columns of a 12-column CSS grid,
-with Technical below. Below 56rem the widgets stack in the same order.
-Resizing keeps the frames, current selections and drafts mounted.
+Safety and the Card start at eight and four columns of a 12-column CSS
+grid, with Technical below. Drag the divider over either frame or Tab to
+it and use Left, Right, Home or End. Safety takes five to nine columns.
+Below 56rem the divider hides and the widgets stack. Frames, selections
+and drafts stay mounted. Reloading resets the split.
+
+### Localized sample numbers
+
+In the first two rows, double-click **Sample** or focus the cell and
+press Enter. Type or paste `-12,345.67` in English or `-12.345,67` in
+Italian. Both send the number `-12345.67`. Switch language mid-edit to
+change the labels while retaining the original parsing locale. Save to
+redisplay in the current locale in the grid and linked Safety Card.
+
+The SDK accepts up to twelve whole digits and two fractional digits,
+including negative values and zero. Use ungrouped digits or groups of
+three. For a single grouping mark, include the decimal part to resolve
+ambiguity, for example `1,234.00` instead of `1,234` in English.
+Staff uses the shared integer mode and remains non-negative. This small
+number example uses JS numbers and SQLite REAL with bounded precision.
+
+Protocol v0 adds `updateSample` with a key, expected value and new value.
+Fastify checks the same editable enrolments and updates a connection-local
+SQLite TEMP table. Values survive page reloads and reset when the service
+restarts. The training schema is unchanged.
 
 ### Phase 0.6 findings
 
@@ -159,7 +181,7 @@ fixture. Vitest also checks reopening temporary SQLite files.
   There is no authentication. These are local demo routes.
 - The host binds the group and checks the editable keys. Fastify independently
   checks the allowlist, department, employee and expected stored minutes.
-  A single transactional update changes only `enrolments.minutes`.
+  A duration edit changes only `enrolments.minutes` in a transaction.
 - Protocol v0 supports one outstanding save per frame. A stale value or an
   unconfirmed save leaves the draft visible. Reload to check the stored value
   before retrying. Comparing the previous duration cannot detect a change
@@ -380,7 +402,11 @@ Use `npm run format` to apply formatting locally.
 
 ## Next steps
 
-Work through the remaining §12 Phase 0 experiments and exit tests before Phase 1.
+See the [Phase 0 review and closure](docs/phase-0-review.md). The browser
+boundary check registers a synthetic cookie-protected route only inside
+Playwright. Normal startup has no such endpoint. Phase 1 must verify real
+sessions, authenticated API isolation and mandatory metadata authorization
+on every document connection before admitting real data.
 
 Review the changes after each task. Keep the plan and project instructions
 with the repository so new Codex conversations can read them.

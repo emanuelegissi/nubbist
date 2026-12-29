@@ -58,7 +58,7 @@ function WidgetInstance({ id, language, labels, record, onSelection, onSaved }: 
   }, [record])
 
   return (
-    <section className="widget" data-widget={id}>
+    <section id={id} className="widget" data-widget={id}>
       <h2>{labels[id]}</h2>
       {status !== 'ready' && <p role="alert">{labels[status]}</p>}
       {status !== 'failed' && (

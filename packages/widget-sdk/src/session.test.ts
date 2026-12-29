@@ -110,6 +110,7 @@ test('Card initializes without a Table and ignores superseded replies even for t
   host.postMessage({ v: 0, type: 'recordResult', revision: 2, record: null })
   const detail = {
     key: '101',
+    sample: 1234.56,
     title: 'Fire safety',
     durationSeconds: 28800,
     startsOn: '2027-01-12',
@@ -144,5 +145,18 @@ test('the units scope permits one bounded read and a staff save, excluding train
   await vi.waitFor(() => expect(sent).toContainEqual({ v: 0, type: 'updateStaff', update }))
   expect(sent).toContainEqual({ v: 0, type: 'query', query: 'units' })
   sdk.dispose()
+  host.close()
+})
+
+test('a duration result cannot confirm a sample edit', async () => {
+  const { host, ready } = open()
+  host.postMessage(init)
+  const sdk = await ready
+  const rows = sdk.queryCourses()
+  host.postMessage({ v: 0, type: 'records', records: [] })
+  await rows
+  const pending = sdk.updateSample({ key: '101', expectedSample: 0, sample: 1.25 })
+  host.postMessage({ v: 0, type: 'durationResult', ok: true })
+  expect(await pending).toBe(false)
   host.close()
 })

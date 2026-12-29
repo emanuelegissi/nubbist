@@ -150,7 +150,8 @@ main h1 {
 .widgets {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: min(1.5vw, 1rem);
+  --gap: min(1.5vw, 1rem);
+  column-gap: var(--gap);
 }
 .widget {
   grid-column: span 12;
@@ -183,12 +184,49 @@ main h1 {
   font-weight: bold;
   color: var(--brand-primary);
 }
+.divider {
+  display: none;
+}
 @media (min-width: 56rem) {
-  [data-widget="safety"],
+  [data-widget="safety"] {
+    grid-area: 1 / 1 / 2 / span var(--split);
+  }
+  [data-widget="card"] {
+    grid-area: 1 / calc(var(--split) + 1) / 2 / -1;
+  }
+  .divider {
+    display: grid;
+    grid-area: 1 / calc(var(--split) + 1) / 2 / span 1;
+    width: var(--gap);
+    border: 0;
+    margin: 0;
+    align-self: stretch;
+    transform: translateX(-100%);
+    margin-top: 1.5rem;
+    cursor: col-resize;
+    touch-action: none;
+    place-items: center;
+    z-index: 1;
+  }
+  .divider::before {
+    content: "";
+    width: 4px;
+    height: 3rem;
+    border-radius: 2rem;
+    background: #987b80;
+  }
+  .divider:hover::before,
+  .divider:focus-visible::before {
+    background: var(--brand-primary);
+  }
+  .divider:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    border-radius: 1rem;
+  }
+
   [data-widget="units"] {
     grid-column: span 8;
   }
-  [data-widget="card"],
   [data-widget="unitCard"] {
     grid-column: span 4;
   }

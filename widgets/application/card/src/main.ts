@@ -1,6 +1,6 @@
 import type { Detail } from '@nubbist/contracts'
 import { trainingExcess } from '@nubbist/contracts/training'
-import { initialize, loadDuration } from '@nubbist/widget-sdk'
+import { formatNumber, initialize, loadDuration } from '@nubbist/widget-sdk'
 import './card.css'
 
 const messages = {
@@ -10,6 +10,7 @@ const messages = {
     unitFailed: 'Unit unavailable.',
     type: 'Type',
     staff: 'Staff',
+    sample: 'Sample',
     empty: 'Select a course to see its details.',
     loading: 'Loading course…',
     failed: 'Course unavailable.',
@@ -24,6 +25,7 @@ const messages = {
     unitFailed: 'Unità non disponibile.',
     type: 'Tipo',
     staff: 'Personale',
+    sample: 'Esempio',
     empty: 'Seleziona un corso per visualizzarne i dettagli.',
     loading: 'Caricamento del corso…',
     failed: 'Corso non disponibile.',
@@ -84,7 +86,7 @@ async function start() {
     }
     if ('name' in state) {
       add(text.type, state.type)
-      add(text.staff, state.staff.toLocaleString(i18n.locale))
+      add(text.staff, formatNumber(state.staff, i18n.locale, 'integer'))
       main.replaceChildren(title, fields)
       return
     }
@@ -95,6 +97,7 @@ async function start() {
       ),
     )
     add(text.employee, state.employee)
+    add(text.sample, formatNumber(state.sample, i18n.locale, 'decimal'))
     const duration = add(text.duration, text.unavailable)
     main.replaceChildren(title, fields)
     cleanup = plugin?.render(duration, { value: state.durationSeconds, i18n })

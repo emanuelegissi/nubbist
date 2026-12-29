@@ -1,10 +1,10 @@
 import { type LocaleContext, unitLimit } from '@nubbist/contracts'
 import { type Cell, Grid } from '@nubbist/table'
-import { initialize, type WidgetContext } from '@nubbist/widget-sdk'
+import { formatNumber, initialize, numberEditor, type WidgetContext } from '@nubbist/widget-sdk'
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { branches, hierarchy, type TreeRow, visibleRows } from './hierarchy'
-import { staffEditor } from './staff'
+
 import './tree.css'
 
 const labels = {
@@ -67,9 +67,9 @@ function TreeTable({
     if (x === 1) return { text: row.type }
     if (x === 2)
       return {
-        text: String(row.staff),
+        text: formatNumber(row.staff, locale.locale, 'integer'),
         right: true,
-        edit: staffEditor(row.name, row.staff, locale, async (staff) => {
+        edit: numberEditor('integer', row.name, row.staff, locale, async (staff) => {
           const ok = await sdk.updateStaff({ key: row.key, expectedStaff: row.staff, staff })
           if (ok)
             setRows((current) =>

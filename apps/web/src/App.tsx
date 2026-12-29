@@ -1,5 +1,5 @@
 import { Button, Group, Paper, Title } from '@mantine/core'
-import { useCallback, useEffect, useState } from 'react'
+import { type CSSProperties, useCallback, useEffect, useState } from 'react'
 import en from '../locales/en/shell.json'
 import it from '../locales/it/shell.json'
 import { WidgetHost } from './WidgetHost'
@@ -109,6 +109,10 @@ export function App() {
 
 function Examples({ organization, language }: { organization: boolean; language: Language }) {
   const messages = catalogs[language]
+  const [columns, setColumns] = useState(8)
+  function resize(value: number) {
+    setColumns(Math.min(9, Math.max(5, value)))
+  }
   const [record, setRecord] = useState<{ key: string | null }>({ key: null })
   const select = useCallback((key: string | null) => {
     setRecord((current) => (current.key === key ? current : { key }))
@@ -118,7 +122,7 @@ function Examples({ organization, language }: { organization: boolean; language:
   }, [])
 
   return (
-    <div className="widgets">
+    <div className="widgets" style={{ '--split': columns } as CSSProperties}>
       <WidgetHost
         id={organization ? 'units' : 'safety'}
         onSelection={select}
@@ -126,6 +130,42 @@ function Examples({ organization, language }: { organization: boolean; language:
         language={language}
         labels={messages}
       />
+      {!organization && (
+        <hr
+          className="divider"
+          aria-label={messages.resize}
+          aria-orientation="vertical"
+          aria-controls="safety"
+          aria-valuemin={5}
+          aria-valuemax={9}
+          aria-valuenow={columns}
+          tabIndex={0}
+          onKeyDown={(event) => {
+            const keys: Record<string, number> = {
+              ArrowLeft: columns - 1,
+              ArrowRight: columns + 1,
+              Home: 5,
+              End: 9,
+            }
+            if (!Object.hasOwn(keys, event.key)) return
+            event.preventDefault()
+            resize(keys[event.key])
+          }}
+          onPointerDown={(event) => {
+            if (!event.isPrimary || event.button !== 0) return
+            // Prevent the default focus transfer away from a live frame editor.
+            event.preventDefault()
+            event.currentTarget.setPointerCapture(event.pointerId)
+          }}
+          onPointerMove={(event) => {
+            const divider = event.currentTarget
+            if (!divider.hasPointerCapture(event.pointerId)) return
+            const box = divider.parentElement?.getBoundingClientRect()
+            if (box) resize(Math.round((12 * (event.clientX - box.left)) / box.width))
+          }}
+          onPointerUp={(event) => event.currentTarget.releasePointerCapture(event.pointerId)}
+        />
+      )}
       <WidgetHost
         id={organization ? 'unitCard' : 'card'}
         record={record}

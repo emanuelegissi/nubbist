@@ -47,7 +47,7 @@ export function registerWidgets(app: FastifyInstance) {
             ? ['record']
             : kind === 'tree-table'
               ? ['units', 'selectedRecord', 'updateStaff']
-              : ['courses', 'selectedRecord', 'updateDuration'],
+              : ['courses', 'selectedRecord', 'updateDuration', 'updateSample'],
         revision,
         ...hashes,
       }

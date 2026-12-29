@@ -35,7 +35,10 @@ in §2 is the reference application.
   revisions. Scope Card reads independently on the server and cancel stale
   requests. Keep Technical independent. Use CSS for responsive stacking
   and target frames by stable `data-widget` IDs in browser tests.
+  Keep the Safety divider in the host CSS grid and preserve live frames.
   Preserve the scripts-only sandbox, per-instance channel and CSP in both modes.
+  Register the synthetic credential probe only in Playwright. Phase 1 must
+  verify real API isolation and enforce metadata policy on every connection.
 - Seed `.nubbist/units.sqlite` separately from `examples/units/fixture.sql`.
   Require one complete result of up to 100 units. Expand locally, keep
   parents read-only and allow only checked staff updates. The 1,000-row
@@ -43,6 +46,9 @@ in §2 is the reference application.
 - Keep the synthetic fixture in ignored `.nubbist/training.sqlite`. Tests use
   in-memory or temporary files. Convert whole SDK seconds to whole minutes
   only at the server storage boundary. Keep typing and paste on one parser.
+- Keep Sample in the connection-local TEMP table. Use the shared SDK number
+  helpers for Table and Card. Freeze the parsing locale when an edit starts
+  and retain integer-only Staff validation.
 - Keep `packages/expressions` independent of widgets, the SDK and server
   libraries. Validate every branch against an explicit readable schema
   before interpreting. Keep function names invariant and preserve NULL,

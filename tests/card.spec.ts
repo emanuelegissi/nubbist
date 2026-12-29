@@ -35,7 +35,7 @@ test('the Card initializes empty and uses the field DOM renderer for Safety only
   expect(reads).toHaveLength(0)
   await clickCell(page, safety, 1, 0)
   await expect(card.getByRole('heading')).toHaveText('First aid')
-  await expect(card.locator('dd')).toHaveText(['Feb 8, 2027', 'Ada Rossi', '08:30'])
+  await expect(card.locator('dd')).toHaveText(['Feb 8, 2027', 'Ada Rossi', '1,234.56', '08:30'])
   await expect(card.locator('[data-plugin=training-duration]')).toHaveText('08:30')
   await expect(card.locator('button,input,canvas')).toHaveCount(0)
   await clickCell(page, technical, 1, 0)

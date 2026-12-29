@@ -26,6 +26,7 @@ test.each([
 test('host replies have a bounded, strict record projection', () => {
   const row = {
     key: '1',
+    sample: 1234.56,
     title: 'Fire safety',
     startsOn: '2027-01-12',
     employee: 'Ada',

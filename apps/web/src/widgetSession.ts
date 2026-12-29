@@ -9,6 +9,7 @@ import {
   type LocaleContext,
   manifest,
   records,
+  type SampleUpdate,
   type StaffUpdate,
   unit,
   unitResult,
@@ -133,7 +134,7 @@ export function mountWidget(
     clearTimeout(timer)
     onReady()
   }
-  async function save(update: DurationUpdate | StaffUpdate) {
+  async function save(update: DurationUpdate | StaffUpdate | SampleUpdate) {
     saving = true
     let ok = false
     try {
@@ -150,7 +151,16 @@ export function mountWidget(
       // A network failure cannot confirm whether the server committed.
     } finally {
       saving = false
-      send({ v: 0, type: kind === 'tree-table' ? 'staffResult' : 'durationResult', ok })
+      send({
+        v: 0,
+        type:
+          'sample' in update
+            ? 'sampleResult'
+            : kind === 'tree-table'
+              ? 'staffResult'
+              : 'durationResult',
+        ok,
+      })
       if (ok && !signal.aborted) onSaved(update.key)
     }
   }
@@ -177,7 +187,9 @@ export function mountWidget(
       void query().catch(fail)
     } else if (
       phase === 'active' &&
-      message.type === (kind === 'tree-table' ? 'updateStaff' : 'updateDuration')
+      ((kind === 'tree-table' && message.type === 'updateStaff') ||
+        (kind === 'table' &&
+          (message.type === 'updateDuration' || message.type === 'updateSample')))
     ) {
       if (saving || !editable.has(message.update.key)) return fail()
       void save(message.update)

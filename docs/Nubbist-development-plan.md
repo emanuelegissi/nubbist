@@ -1,7 +1,7 @@
 # Nubbist
 ## Product, architecture and implementation plan
 
-**Planning baseline · 28 December 2026 · Proposed design, pending prototype results**
+**Planning baseline · 29 December 2026 · Phase 0 complete · Three feasibility checks verified**
 
 Nubbist lets a small organization turn an existing SQLite database into a multi-user web application. A designer selects tables and views, generates a working interface, links widgets and configures access. Staff work in a spreadsheet-style grid or submit complete forms. A database specialist can continue to maintain the business schema with ordinary SQLite tools.
 
@@ -111,16 +111,16 @@ The host owns selection routing and draft sessions. Plugins own rendering and in
 |---|---|
 | Language and runtime | Strict TypeScript, supported Node.js LTS, npm workspaces |
 | Server | Fastify, static web assets, cookie handling and rate limiting |
-| SQLite | Built-in `node:sqlite` behind a small adapter. Test authorizer, integer and transaction behavior on the pinned runtime. |
+| SQLite | Built-in `node:sqlite` behind a small adapter. Phase 0 tested integers, transactions and authorizer feasibility. Phase 1 enforces metadata protection on every relevant connection. |
 | Web shell | React, Vite and Mantine. Use React state initially. |
 | Internationalization (i18n) | `i18next` for messages and plurals, `react-i18next` for React components, bundled JSON catalogs and native `Intl` formatters |
-| Layout and grid | React Grid Layout for the host’s responsive page grid, Glide Data Grid encapsulated by the optional public `@nubbist/table` library |
-| Contracts and formulas | Zod for developer-authored request schemas, jsep as the proposed parser, explicit syntax checks, a typed function registry and a bounded interpreter shared by client and server |
+| Layout and grid | Host CSS Grid with 12 columns. Glide Data Grid stays behind the public `@nubbist/table` library. Reassess the need for a layout library during Phase 4 designer work. |
+| Contracts and formulas | Zod for developer-authored request schemas, jsep with `@jsep-plugin/object`, explicit syntax checks, a typed function registry and a bounded interpreter shared by client and server |
 | Communication | JSON over HTTP, Server-Sent Events (SSE) for invalidation, MessageChannel for widget sessions |
 | Tests | Vitest, real temporary SQLite files, Playwright with independent browser sessions and axe-core |
 | Continuous integration | GitHub Actions, shared npm scripts, Biome, TypeScript and Dependabot (§11) |
 
-Pin the runtime and lock dependencies in Phase 0. Review versions and licenses after the prototype. Keep packages out of Core until required. Introduce a query cache library only if the basic page cache becomes hard to maintain. No ORM, independent formula service or custom virtual machine.
+Keep the runtime pinned and dependencies locked. Review versions and licenses after the prototype. Keep packages out of Core until required. Introduce a query cache library only if the basic page cache becomes hard to maintain. No ORM, independent formula service or custom virtual machine.
 
 ```text
 .github/workflows/       ci.yml, nightly.yml and release.yml
@@ -1402,7 +1402,7 @@ Use Biome for formatting and linting and TypeScript for type checking. Keep `npm
 
 ### Versioning
 
-Use semantic versions for the application. Treat `0.1.0` as the working prototype, subsequent `0.x` milestones before `0.9.0` as development builds, `0.9.0` as the feature-complete MVP and later `0.9.x` patches as stabilization. Begin public release packaging in Phase 6. Version `1.0.0` is the first stable release, followed by `1.1.0` as specified in §14.
+Use semantic versions for the application. Treat `0.1.0` as the working prototype milestone after Phase 0 exit, subsequent `0.x` milestones before `0.9.0` as development builds, `0.9.0` as the feature-complete MVP and later `0.9.x` patches as stabilization. Begin public release packaging in Phase 6. Version `1.0.0` is the first stable release, followed by `1.1.0` as specified in §14.
 
 Version the widget SDK, its protocol and the document metadata schema independently of the application. Record supported versions with each release. Test upgrades from supported earlier versions and reject unsupported documents or plugins with a useful diagnostic before making changes.
 
@@ -1412,27 +1412,33 @@ Build in dependency order. Each phase delivers a runnable increment with tests. 
 
 ### Phase 0 — Prove the riskiest interactions
 
-- **CI.** Create the workspace, lockfile, §2 fixture and widget protocol v0 for one authorized query, selection and edit. Enable `ci.yml` with formatting, lint, import boundaries, types, build and the first SQLite tests. Add a browser smoke test for the prototype and measure total CI time.
-- Load English and Italian catalogs offline in the shell and a sandboxed widget. Prototype localized numeric entry, paste and redisplay in the grid.
-- Run a separately built table iframe with the duration plugin loaded as an ES module. Show the same field in a basic card. Use production sandbox, clipboard and asset-loading restrictions.
-- Prove that a second application package can reuse the grid with a different row model. Fetch the bounded §7 fixture through the public SDK and expand one branch locally.
-- Prototype an eight-column table and four-column card. Resize across the iframe boundary and switch to narrow stacking. Verify that focus, selection and links survive.
-- Probe extended SQLite error codes with the selected adapter, including a deferred failure at commit. Confirm that a failed child write leaves no parent behind.
-- Prototype the expression parser on optional chaining, null fallback, typed comparisons and lookup objects. Verify that disallowed syntax fails before evaluation.
-- Test Canvas drawing, DOM fallback, accessible keyboard editing, focus restoration, module failure and scrolling. Verify the driver supports reliable 64-bit keys, transaction rollback and authorizer controls.
+**Decision after Phase 0.9 — GO WITH CONDITIONS.** Retain the architecture and use synthetic data only. The [feasibility review](https://github.com/emanuelegissi/nubbist/blob/f511d540100b9d6bd7c7cb7e361e9d2f0dbbd9e6/docs/phase-0-review.md) covers prototype `30e9df4`. Three checks remained open at that review. The work item numbers below are independent of application versions.
 
-**Exit test.** Verify that a widget cannot access the host session or call the authenticated API directly. Verify that business views and triggers cannot access reserved metadata. Load the Training duration prototype (§7) through protocol v0 without rebuilding Core. Enter 08:30 and observe 510 stored minutes, then reopen and copy the formatted value. Record memory, load and scroll timings. If the grid adapter fails, change that package before building other features around it.
+**What the prototype established**
+
+- The local service and SQLite adapter preserve signed 64-bit keys and recover from failed writes and deferred commit failures. A test-only authorizer denied one view read and one trigger update on synthetic `_nubbist_settings` with SQLite code 23. Universal enforcement remains a Phase 1 requirement.
+- Sandboxed Table and Card use host-mediated SDK v0. A separately built trusted duration field accepts `08:30`, passes 30,600 seconds through the SDK and stores 510 minutes. Reopening and copying preserve the formatted value. Tree Table reuses the public grid with a bounded hierarchy.
+- The Home shell and widgets exercise offline English and Italian catalogs and responsive 8+4 stacking. The shared bounded interpreter validates syntax before evaluation and has browser and server parity tests.
+- The grid exposes formatted text through its accessibility layer. Card and the editor use the DOM. Missing field modules leave affected values unavailable or read-only. No second grid renderer is planned. Manual screen-reader checks remain open.
+
+**Phase 0.10 — Three checks before Phase 1**
+
+1. **Localized decimals.** Use a synthetic decimal field. Type and paste `1234.56` in en-US and `1234,56` in it-IT through the same parser in a selected cell and an open editor. Both must produce the same number. Table and Card must show `1,234.56` or `1.234,56` consistently. Cover zero and negatives. Reject ambiguous or invalid input without changing the saved value. Keep the parsing locale fixed during an edit and redisplay in the current locale on save. Keep staff counts integral and nonnegative. Leave the business schema unchanged.
+2. **Resize across frames.** Add a keyboard-accessible host divider between the Safety Table and linked Card on the 12-column CSS grid. Start at 8+4. Finish a pointer drag over an active iframe and verify focus, selection, open draft and linked Card state survive without remounting either frame. Repeat with the keyboard and check narrow stacking and return. Defer saved placements and designer controls to Phase 4.
+3. **Browser isolation.** Enable a cookie-protected endpoint only in tests. Verify a successful host request and a denied unauthenticated control. With the existing sandbox and CSP, verify the widget cannot read the synthetic session. Use server-side request counts to prove that zero direct widget requests reach the endpoint. Repeat against real sessions in Phase 1.
+
+**Phase 0.10 exit decision — GO for Phase 1.** The [closure evidence](phase-0-review.md#phase-010-closure--29-december-2026) records the three checks, local CI results and development and compiled startup. CSS Grid suffices for the prototype. The browser test uses a synthetic credential and a test-only route. The SQLite authorizer demonstration covers one test connection. These findings grant no deployment clearance.
 
 ### Phase 1 — Establish the instance and document boundary
 
 - **CI.** Check clean setup, sign-in, document isolation, schema inspection, metadata migrations and language fallback. Start `nightly.yml` with the full suite available so far.
-- Build the shared i18n package, language and locale resolution, profile controls and preference persistence. Translate sign-in and administration.
-- Implement home and document metadata migrations, first owner, local credentials, sessions, users, groups, document registration, snapshot import, schema inspection and admission. Keep transferred documents closed pending review.
-- Establish default-deny behavior before admitting non-owner accounts. Reserve metadata names, validate imported schemas and packages, and detect new or remapped fields during schema comparison.
-- Inspect declared types, affinity and STRICT mode. Implement shared codecs, per-cell state detection, exact round-trip tests for supported values and permission-aware compatibility reports.
+- Consolidate the prototype catalogs into the shared i18n package and complete language and locale resolution, profile controls and preference persistence. Translate sign-in and administration.
+- Keep demo routes separate from admitted documents. Implement home and document metadata migrations, first owner, local credentials, sessions, users, groups, document registration, snapshot import, schema inspection and admission. Keep transferred documents closed pending review.
+- Establish default-deny behavior before admitting non-owner accounts. Before admitting snapshots, install the metadata policy on every relevant connection, including after reopen or recovery. Fail closed if installation fails. Reserve metadata names, validate imported schemas and packages, and detect new or remapped fields during schema comparison.
+- Inspect declared types, affinity and STRICT mode. Reuse the Phase 0 locale cases for numbers and cover date-only values. Implement shared codecs, per-cell state detection, exact round-trip tests for supported values and permission-aware compatibility reports.
 - Define entity, key, typed value and query contracts. Support read-only access to one authorized source.
 
-**Exit test.** Register two documents with the same table names. A user admitted to only one cannot discover or query the other by changing the URL. Compare business schema definitions before and after registration.
+**Exit test.** Register two documents with the same table names. A user admitted to only one cannot discover or query the other by changing the URL. Compare business schema definitions before and after registration. Verify that a signed-in host succeeds, widgets cannot read the session or directly call the authenticated API, and expired or revoked sessions fail. Test indirect and nested reads and writes to reserved metadata through business views and triggers, including after reopen and recovery. Confirm rollback leaves business data and metadata unchanged.
 
 ### Phase 2 — Build authorization and transactional data services
 
@@ -1538,9 +1544,9 @@ Use §11 to automate repeatable checks. Keep manual keyboard, focus, usability a
 
 **Two-user localization test.** Have two users with equivalent permissions open the same training document. Choose English with `en-US` for one user and Italian with `it-IT` for the other. Enter the same course date through the grid and the form in turn. Verify identical canonical API and SQLite values, formula results and document time zone. Trigger the same validation failure in each session. Check localized controls and built-in errors, unchanged document labels and custom corrections, and no cross-session preference changes. Switch the English session to Italian regional formatting alone and verify that the interface remains in English.
 
-**Provisional sizing exercise.** At prototype baseline and before releases, benchmark a fixture with 100,000 rows, 20 columns and 10 concurrent sessions on a documented modest server. Record cold and warm page load, p95 query and save latency, server memory, browser memory, scroll behavior and busy errors. Require bounded DOM/frame counts, no full-table transfer for ordinary browsing and no lost updates. Set numeric release budgets from phase 0 measurements. These are proposed test conditions, not capacity claims.
+**Provisional sizing exercise.** Once paged reads and concurrent writes are available, establish a baseline before the MVP. For that baseline and each release, benchmark a fixture with 100,000 rows, 20 columns and 10 concurrent sessions on a documented modest server. Record cold and warm page load, p95 query and save latency, server memory, browser memory, scroll behavior and busy errors. Require bounded DOM/frame counts, no full-table transfer for ordinary browsing and no lost updates. Set release budgets from these measurements. The Phase 0 browser exercise used 1,000 synthetic read-only rows and bypassed SQLite. Its timings and heap observations cannot establish server capacity.
 
-**SQL fixture check.** The business schema in §2 was executed against SQLite 3.55.0 with foreign keys enabled. Separate transactions tested a reversed date range, duplicate enrolment, zero minutes and missing employee. Each left zero courses and zero enrolments after rollback. A valid transaction left one course and two enrolments. This tests the sample schema and rollback semantics only. The Node adapter, authorization, browser SDK and concurrent editing still require implementation and tests.
+**SQL fixture check.** The business schema in §2 was executed against SQLite 3.55.0 with foreign keys enabled. Separate transactions tested a reversed date range, duplicate enrolment, zero minutes and missing employee. Each left zero courses and zero enrolments after rollback. A valid transaction left one course and two enrolments. This tests the sample schema and rollback semantics only. The Phase 0 review records separate adapter and SDK tests on Node.js 24.24.0 with embedded SQLite 3.54.1, including repeated rollback cases. Production authorization and concurrent editing remain open.
 
 ## 14. After the MVP
 

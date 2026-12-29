@@ -22,3 +22,5 @@ export {
   loadDuration,
   provideDuration,
 } from './field'
+export { numberEditor } from './numberEditor'
+export { formatNumber, parseNumber } from './numbers'

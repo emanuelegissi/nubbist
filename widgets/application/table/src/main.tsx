@@ -1,20 +1,27 @@
 import type { Course, LocaleContext } from '@nubbist/contracts'
 import { trainingExcess } from '@nubbist/contracts/training'
 import { type Cell, Grid } from '@nubbist/table'
-import { type FieldPlugin, initialize, loadDuration, type WidgetContext } from '@nubbist/widget-sdk'
+import {
+  type FieldPlugin,
+  formatNumber,
+  initialize,
+  loadDuration,
+  numberEditor,
+  type WidgetContext,
+} from '@nubbist/widget-sdk'
 import { useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 const labels = {
   en: {
-    columns: ['Course', 'Employee', 'Duration', 'Start date'],
+    columns: ['Course', 'Employee', 'Duration', 'Start date', 'Sample'],
     unavailable: 'Editor unavailable',
-    hint: 'Double-click a duration or press Enter to edit.',
+    hint: 'Double-click Duration or Sample, or press Enter to edit.',
   },
   it: {
-    columns: ['Corso', 'Dipendente', 'Durata', 'Data di inizio'],
+    columns: ['Corso', 'Dipendente', 'Durata', 'Data di inizio', 'Esempio'],
     unavailable: 'Editor non disponibile',
-    hint: 'Doppio clic sulla durata o Invio per modificare.',
+    hint: 'Doppio clic su Durata o Esempio, o Invio per modificare.',
   },
 }
 type Props = {
@@ -41,6 +48,26 @@ function Table({ sdk, rows: initialRows, plugin, locale }: Props) {
     if (x === 0) return { text: row.title, background }
     if (x === 1) return { text: row.employee, background }
     if (x === 3) return { text: dates.format(new Date(row.startsOn)), background }
+    if (x === 4)
+      return {
+        text: formatNumber(row.sample, locale.locale, 'decimal'),
+        right: true,
+        background,
+        edit: row.canEdit
+          ? numberEditor('decimal', row.title, row.sample, locale, async (sample) => {
+              const ok = await sdk.updateSample({
+                key: row.key,
+                expectedSample: row.sample,
+                sample,
+              })
+              if (ok)
+                setRows((current) =>
+                  current.map((item) => (item.key === row.key ? { ...item, sample } : item)),
+                )
+              return ok
+            })
+          : undefined,
+      }
     if (!plugin) return { text: text.unavailable, background, clipboard: null }
     const value: Cell = {
       text: plugin.format(row.durationSeconds),
@@ -94,7 +121,7 @@ function Table({ sdk, rows: initialRows, plugin, locale }: Props) {
       }
     return value
   }
-  const columns = text.columns.map((title, i) => ({ title, width: [138, 112, 102, 124][i] }))
+  const columns = text.columns.map((title, i) => ({ title, width: [138, 112, 102, 124, 120][i] }))
   return (
     <Grid
       rows={rows}

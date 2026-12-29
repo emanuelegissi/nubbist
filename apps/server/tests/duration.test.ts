@@ -80,6 +80,7 @@ test('the Card reads a single Safety enrolment without edit permissions', async 
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({
       key: '102',
+      sample: 1234.56,
       title: 'First aid',
       employee: 'Ada Rossi',
       startsOn: '2027-02-08',
@@ -96,4 +97,32 @@ test('the Card reads a single Safety enrolment without edit permissions', async 
   } finally {
     await app.close()
   }
+})
+
+test('sample changes are scoped, checked for conflicts and confined to this connection', async ({
+  onTestFinished,
+}) => {
+  const dir = mkdtempSync(join(tmpdir(), 'nubbist-sample-'))
+  const path = join(dir, 'fixture.sqlite')
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
+  const app = createServer(undefined, path)
+  onTestFinished(() => app.close())
+  const change = { key: '101', expectedSample: 1234.56, sample: -25.75 }
+  const patch = async (extra: object) =>
+    (await app.inject({ method: 'PATCH', url, payload: { ...change, ...extra } })).statusCode
+  for (const sample of [1.234, '1,23', 1e12, null]) expect(await patch({ sample })).toBe(400)
+  expect(await patch({ key: '103' })).toBe(403)
+  expect(await patch({ key: '201' })).toBe(403)
+  expect(await patch({ durationSeconds: 60 })).toBe(400)
+  expect(await patch({})).toBe(204)
+  expect(await patch({})).toBe(409)
+  expect((await app.inject(`${url}/101`)).json()).toMatchObject({
+    sample: -25.75,
+    durationSeconds: 28800,
+  })
+  expect(await patch({ expectedSample: -25.75, sample: 0 })).toBe(204)
+  expect((await app.inject(url)).json()[0].sample).toBe(0)
+  const other = createServer(undefined, path)
+  onTestFinished(() => other.close())
+  expect((await other.inject(url)).json()[0].sample).toBe(1234.56)
 })

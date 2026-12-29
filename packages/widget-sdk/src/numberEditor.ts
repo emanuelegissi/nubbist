@@ -1,9 +1,11 @@
 import type { LocaleContext } from '@nubbist/contracts'
-import type { Cell } from '@nubbist/table'
+import { formatNumber, parseNumber } from './numbers'
 
 const labels = {
   en: {
     staff: 'Staff',
+    sample: 'Sample',
+    invalidSample: 'Use a number like',
     cancel: 'Cancel',
     save: 'Save',
     invalid: 'Enter a non-negative whole number.',
@@ -11,6 +13,8 @@ const labels = {
   },
   it: {
     staff: 'Personale',
+    sample: 'Esempio',
+    invalidSample: 'Usa un numero come',
     cancel: 'Annulla',
     save: 'Salva',
     invalid: 'Inserisci un numero intero non negativo.',
@@ -18,19 +22,23 @@ const labels = {
   },
 }
 
-export function staffEditor(
+export function numberEditor(
+  kind: 'integer' | 'decimal',
   heading: string,
-  staff: number,
+  initial: number,
   locale: LocaleContext,
   commit: (value: number) => Promise<boolean>,
-): Cell['edit'] {
+) {
   return {
     heading,
-    open(panel, close, paste) {
+    open(panel: HTMLElement, close: () => void, paste?: string) {
+      // Retain the opening locale even when labels change during editing.
+      const decimal = kind === 'decimal'
+      const example = formatNumber(1234.56, locale.locale, 'decimal')
       const fields = document.createElement('fieldset')
       const input = document.createElement('input')
-      input.inputMode = 'numeric'
-      input.value = paste ?? String(staff)
+      input.inputMode = decimal ? 'decimal' : 'numeric'
+      input.value = paste?.replace(/[\r\n]/g, ' ') ?? formatNumber(initial, locale.locale, kind)
       const status = document.createElement('div')
       status.setAttribute('role', 'status')
       const actions = document.createElement('div')
@@ -46,21 +54,35 @@ export function staffEditor(
       let text = labels[locale.language]
       function localize(next: LocaleContext) {
         text = labels[next.language]
-        input.setAttribute('aria-label', text.staff)
+        input.setAttribute('aria-label', decimal ? text.sample : text.staff)
         cancel.textContent = text.cancel
         save.textContent = text.save
-        status.textContent = error ? text[error] : ''
+        showError()
+      }
+      function showError() {
+        status.textContent =
+          error === 'invalid' && decimal
+            ? `${text.invalidSample} ${example}`
+            : error
+              ? text[error]
+              : ''
       }
       function validate() {
-        const raw = input.value.trim()
-        const value = Number(raw)
-        const valid = /^\d+$/.test(raw) && Number.isSafeInteger(value)
+        const value = parseNumber(input.value, locale.locale, kind)
+        const valid = value !== undefined && (decimal || value >= 0)
         error = valid ? undefined : 'invalid'
-        status.textContent = error ? text[error] : ''
+        showError()
         input.setAttribute('aria-invalid', String(!valid))
         return valid ? value : undefined
       }
       input.oninput = validate
+      input.onpaste = (event) => {
+        if (!event.clipboardData) return
+        event.preventDefault()
+        const value = event.clipboardData.getData('text/plain')
+        input.value = value.replace(/[\r\n]/g, ' ')
+        validate()
+      }
       fields.onkeydown = (event) => {
         if (event.key === 'Enter' && event.target === input) {
           event.preventDefault()

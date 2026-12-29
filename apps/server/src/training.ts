@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { detail, durationUpdate, recordKey, records } from '@nubbist/contracts'
+import { detail, durationUpdate, recordKey, records, sampleUpdate } from '@nubbist/contracts'
 import type { FastifyInstance } from 'fastify'
 import { openDatabase } from './sqlite.ts'
 
@@ -37,6 +37,11 @@ export function registerTraining(app: FastifyInstance, path: string) {
     })
   }
 
+  // The numeric demonstration lasts only for this fixture connection.
+  db.exec(`CREATE TEMP TABLE samples (course_id INTEGER, employee_id INTEGER, amount REAL,
+    PRIMARY KEY(course_id,employee_id));
+    INSERT INTO samples SELECT course_id, employee_id, 1234.56 FROM enrolments;`)
+
   function project({ minutes, ...row }: Record<string, unknown>) {
     return detail.parse({
       ...row,
@@ -45,8 +50,9 @@ export function registerTraining(app: FastifyInstance, path: string) {
   }
   const projection = `
         SELECT CAST(c.id AS TEXT) AS key, c.title, c.starts_on AS startsOn,
-               e.full_name AS employee, r.minutes
+               e.full_name AS employee, r.minutes, s.amount AS sample
         FROM enrolments r JOIN courses c ON c.id = r.course_id
+        JOIN temp.samples s USING (course_id, employee_id)
         JOIN employees e ON e.id = r.employee_id AND e.department_id = c.department_id
         WHERE c.department_id = ? AND e.id = ?
 `
@@ -75,13 +81,31 @@ export function registerTraining(app: FastifyInstance, path: string) {
     })
 
     app.patch(route, async (request, reply) => {
-      const parsed = durationUpdate.safeParse(request.body)
+      const parsed = durationUpdate.or(sampleUpdate).safeParse(request.body)
       if (!parsed.success) return reply.code(400).send()
-      const { key, expectedSeconds, durationSeconds } = parsed.data
+      const update = parsed.data
+      const { key } = update
       if (!scope.editable.includes(key)) return reply.code(403).send()
       const conflict = new Error('Unavailable or changed enrolment')
       try {
         db.transaction(() => {
+          if ('sample' in update) {
+            const result = db.run(
+              `UPDATE temp.samples SET amount = ?
+               WHERE course_id = ? AND employee_id = ? AND amount = ?
+               AND EXISTS (SELECT 1 FROM (${projection}) WHERE key = ?)`,
+              update.sample,
+              BigInt(key),
+              scope.employee,
+              update.expectedSample,
+              scope.department,
+              scope.employee,
+              key,
+            )
+            if (result.changes !== 1n) throw conflict
+            return
+          }
+          const { durationSeconds, expectedSeconds } = update
           const result = db.run(
             `
             UPDATE enrolments SET minutes = ?
