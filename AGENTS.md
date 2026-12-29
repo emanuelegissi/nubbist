@@ -42,6 +42,9 @@ in §2 is the reference application.
 - Open `.nubbist/home.sqlite` through `openHome` before starting the demo.
   Append home migrations in `apps/server/src/home.ts`. Keep home versioning
   and owner protections separate from business databases and demo seeds.
+- Run `npm run setup-owner` once in a local terminal for first-owner setup.
+  Keep passwords out of arguments and logs. Test credentials and concurrent
+  setup only with synthetic users in temporary or in-memory homes.
 - Seed `.nubbist/units.sqlite` separately from `examples/units/fixture.sql`.
   Require one complete result of up to 100 units. Expand locally, keep
   parents read-only and allow only checked staff updates. The 1,000-row

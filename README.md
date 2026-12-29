@@ -37,7 +37,7 @@ The shell requests `GET /api/health` on load and on **Check again**.
 A response of `{"status":"ok"}` confirms the server is reachable. This
 check does not open a database.
 
-## Phase 1.1 home database
+## Home database and first owner
 
 Both startup modes initialize `.nubbist/home.sqlite` before opening the demo
 databases or listening for requests. The server closes the home connection
@@ -60,6 +60,34 @@ without transaction statements. The SQLite adapter commits all pending
 steps and their `PRAGMA user_version` updates together. A failure rolls back
 the batch and stops startup. A current home needs no writes. If the schema
 is newer, use a compatible server build and leave the version marker intact.
+
+### One-time local setup
+
+From the repository root, use an interactive terminal on the host. Keep
+`.nubbist/` accessible only to the account running Nubbist. Setup can run
+before the first server start and needs no running service or build.
+
+```sh
+npm run setup-owner
+```
+
+Enter a username, a nonempty password and its confirmation. Both password
+entries are hidden. The command trims the username and preserves password
+whitespace. Never pass credentials on the command line. Ctrl+C cancels
+input. If confirmation fails, run the command again.
+
+Home schema version 2 adds `local_credentials`. The upgrade preserves existing
+users and memberships without assigning passwords. Setup creates a user,
+credential and membership in the existing `owner` group in one transaction.
+Any existing owner membership blocks setup, including an inactive member
+or an owner migrated without credentials. Concurrent attempts can create
+only one owner. There is no HTTP setup route or password recovery command.
+
+Credentials use asynchronous Node.js scrypt. Profile 1 stores the algorithm,
+version, work factors (`N=131072`, `r=8`, `p=1`), a random 16-byte salt and
+a 32-byte derived key. Verification rejects unknown profiles and compares
+keys with `timingSafeEqual`. Creating an owner does not restrict access to
+the synthetic demo. Sign-in and sessions remain future work.
 
 ## Organizational structure and Tree Table
 

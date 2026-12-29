@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished, test } from 'vitest'
-import { migrateHome, openHome } from '../src/home.js'
+import { migrateHome, migrations, openHome } from '../src/home.js'
 import { openDatabase } from '../src/sqlite.js'
 
 function temporaryHome() {
@@ -14,7 +14,7 @@ function temporaryHome() {
 test('a clean home has defaults and an empty owner group', () => {
   const db = openHome(':memory:')
   onTestFinished(() => db.close())
-  expect(db.get('PRAGMA user_version')?.user_version).toBe(1n)
+  expect(db.get('PRAGMA user_version')?.user_version).toBe(2n)
   expect(db.all('SELECT * FROM instance_settings')).toEqual([
     { id: 1n, language: 'en', locale: 'en-US' },
   ])
@@ -123,4 +123,23 @@ test('owner identity and the last active membership are protected', () => {
   expect(() => db.exec('UPDATE users SET active = 0')).toThrow(/last active owner/)
   db.exec("UPDATE users SET active = 1; DELETE FROM memberships WHERE user_id = 'a'")
   expect(db.all('SELECT * FROM active_owners')).toEqual([{ user_id: 'b' }])
+})
+
+test('version 1 upgrades without replacing owners or inventing credentials', () => {
+  const path = temporaryHome()
+  const original = openDatabase(path)
+  try {
+    migrateHome(original, migrations.slice(0, 1))
+    original.exec(`
+      INSERT INTO users (id, username) VALUES ('u', 'alice');
+      INSERT INTO memberships VALUES ('owner', 'u');
+    `)
+  } finally {
+    original.close()
+  }
+  const upgraded = openHome(path)
+  onTestFinished(() => upgraded.close())
+  expect(upgraded.get('PRAGMA user_version')?.user_version).toBe(2n)
+  expect(upgraded.all('SELECT * FROM active_owners')).toEqual([{ user_id: 'u' }])
+  expect(upgraded.all('SELECT * FROM local_credentials')).toEqual([])
 })

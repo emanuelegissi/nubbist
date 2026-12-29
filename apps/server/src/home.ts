@@ -1,7 +1,7 @@
 import { openDatabase } from './sqlite.ts'
 
 // Append only. The first entry upgrades an empty home to version 1.
-const migrations = [
+export const migrations: readonly string[] = [
   `
   CREATE TABLE users (
     id TEXT PRIMARY KEY CHECK (length(trim(id)) > 0),
@@ -80,6 +80,18 @@ const migrations = [
   BEGIN
     SELECT RAISE(ABORT, 'Cannot deactivate the last active owner');
   END;
+  `,
+  `
+  CREATE TABLE local_credentials (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    algorithm TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    n INTEGER NOT NULL,
+    r INTEGER NOT NULL,
+    p INTEGER NOT NULL,
+    salt BLOB NOT NULL,
+    derived_key BLOB NOT NULL
+  ) STRICT;
   `,
 ]
 
