@@ -33,7 +33,13 @@
   "invalid": "Incorrect username or password.",
   "network": "Could not reach the server. Check your connection and try again.",
   "unavailable": "The server could not complete the request. Please try again.",
-  "limited": "Too many attempts. Try again in {seconds} s.",
+  "limited": "Too many attempts. Try again in {{seconds}} s.",
   "expired": "Your session has ended. Sign in again.",
-  "logoutFailed": "Sign-out failed. Try again."
+  "logoutFailed": "Sign-out failed. Try again.",
+  "region": "Regional format",
+  "automatic": "Automatic",
+  "en-US": "English (United States)",
+  "it-IT": "Italian (Italy)",
+  "preferencesFailed": "Could not save your preferences. Please try again.",
+  "example": "Example"
 }

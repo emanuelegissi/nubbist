@@ -1,4 +1,5 @@
 import { type LocaleContext, unitLimit } from '@nubbist/contracts'
+import { createCatalog } from '@nubbist/i18n/messages'
 import { type Cell, Grid } from '@nubbist/table'
 import { formatNumber, initialize, numberEditor, type WidgetContext } from '@nubbist/widget-sdk'
 import { useState } from 'react'
@@ -7,36 +8,10 @@ import { branches, hierarchy, type TreeRow, visibleRows } from './hierarchy'
 
 import './tree.css'
 
-const labels = {
-  en: {
-    columns: ['Unit', 'Type', 'Staff'],
-    tree: 'Tree',
-    flat: 'Flat',
-    expand: 'Expand all',
-    collapse: 'Collapse all',
-    level: 'Level',
-    expanded: 'expanded',
-    collapsed: 'collapsed',
-    hint: 'Use ← and → on a branch. Press Enter on staff to edit.',
-    flatHint: 'Press Enter on staff to edit.',
-    limit: `Tree view requires all units (up to ${unitLimit}). Use the standard Table for larger datasets.`,
-    invalid: 'Cannot display this hierarchy.',
-  },
-  it: {
-    columns: ['Unità', 'Tipo', 'Personale'],
-    tree: 'Albero',
-    flat: 'Elenco',
-    expand: 'Espandi tutto',
-    collapse: 'Comprimi tutto',
-    level: 'Livello',
-    expanded: 'espanso',
-    collapsed: 'compresso',
-    hint: 'Usa ← e → sui rami. Premi Invio sul personale per modificare.',
-    flatHint: 'Premi Invio sul personale per modificare.',
-    limit: `L’albero richiede tutte le unità (massimo ${unitLimit}). Usa la tabella standard per più dati.`,
-    invalid: 'Impossibile visualizzare questa gerarchia.',
-  },
-}
+import en from '../locales/en/tree.json' with { type: 'json' }
+import it from '../locales/it/tree.json' with { type: 'json' }
+
+const catalog = createCatalog('tree', en, it)
 
 function TreeTable({
   initial,
@@ -47,7 +22,7 @@ function TreeTable({
   sdk: WidgetContext
   locale: LocaleContext
 }) {
-  const text = labels[locale.language]
+  const t = catalog.getFixedT(locale.language)
   const [rows, setRows] = useState(initial)
   const [flat, setFlat] = useState(false)
   const [expanded, setExpanded] = useState(() => branches(initial, 2))
@@ -99,26 +74,29 @@ function TreeTable({
     }
   }
   const active = visible.find((row) => row.key === selected)
-  let hint = flat ? text.flatHint : text.hint
+  let hint = flat ? t('flatHint') : t('hint')
   if (!flat && active) {
-    hint = `${active.name} · ${text.level} ${active.depth + 1}`
-    if (active.branch) hint += ` · ${expanded.has(active.key) ? text.expanded : text.collapsed}`
+    hint = `${active.name} · ${t('level')} ${active.depth + 1}`
+    if (active.branch) hint += ` · ${expanded.has(active.key) ? t('expanded') : t('collapsed')}`
   }
-  const columns = text.columns.map((title, i) => ({ title, width: [288, 138, 104][i] }))
+  const columns = (t('columns', { returnObjects: true }) as string[]).map((title, i) => ({
+    title,
+    width: [288, 138, 104][i],
+  }))
   return (
     <>
       <div className="toolbar">
         <button type="button" aria-pressed={!flat} onClick={showTree}>
-          {text.tree}
+          {t('tree')}
         </button>
         <button type="button" aria-pressed={flat} onClick={() => setFlat(true)}>
-          {text.flat}
+          {t('flat')}
         </button>
         <button type="button" disabled={flat} onClick={() => setExpanded(branches(rows))}>
-          {text.expand}
+          {t('expand')}
         </button>
         <button type="button" disabled={flat} onClick={() => setExpanded(new Set())}>
-          {text.collapse}
+          {t('collapse')}
         </button>
       </div>
       <div className="grid">
@@ -151,7 +129,7 @@ async function start() {
     document.documentElement.lang = locale.language
     root.render(
       typeof result === 'string' ? (
-        <p role="alert">{labels[locale.language][result]}</p>
+        <p role="alert">{catalog.t(result, { lng: locale.language, limit: unitLimit })}</p>
       ) : (
         <TreeTable initial={result} sdk={sdk} locale={locale} />
       ),

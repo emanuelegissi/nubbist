@@ -1,30 +1,11 @@
 import { trainingExcess } from '@nubbist/contracts/training'
+import { createCatalog } from '@nubbist/i18n/messages'
 import type { FieldPlugin } from '@nubbist/widget-sdk/field'
 
-const messages = {
-  en: {
-    label: 'Duration (HH:MM)',
-    save: 'Save',
-    cancel: 'Cancel',
-    excess: 'Over 8 hours',
-    empty: 'Enter a duration.',
-    positive: 'Enter a duration greater than zero.',
-    format: 'Use HH:MM, for example 08:30.',
-    range: 'Duration is too large.',
-    failed: 'Save not confirmed. Reload to check the stored value.',
-  },
-  it: {
-    label: 'Durata (HH:MM)',
-    save: 'Salva',
-    cancel: 'Annulla',
-    excess: 'Oltre 8 ore',
-    empty: 'Inserisci una durata.',
-    positive: 'Inserisci una durata maggiore di zero.',
-    format: 'Usa HH:MM, ad esempio 08:30.',
-    range: 'Durata troppo elevata.',
-    failed: 'Salvataggio non confermato. Ricarica per verificare il valore salvato.',
-  },
-}
+import en from '../locales/en/duration.json' with { type: 'json' }
+import it from '../locales/it/duration.json' with { type: 'json' }
+
+const catalog = createCatalog('duration', en, it)
 
 function format(seconds: number) {
   if (!Number.isSafeInteger(seconds) || seconds <= 0 || seconds % 60)
@@ -58,7 +39,7 @@ export const trainingDuration: FieldPlugin<number> = {
   edit(element, context, paste) {
     const controller = new AbortController()
     const { signal } = controller
-    let text = messages[context.i18n.language]
+    let t = catalog.getFixedT(context.i18n.language)
     let saving = false
     let failed = false
     const input = document.createElement('input')
@@ -84,13 +65,17 @@ export const trainingDuration: FieldPlugin<number> = {
         const value = parse(input.value)
         input.setAttribute('aria-invalid', 'false')
         const excess = trainingExcess(value)
-        hint.textContent = failed ? text.failed : excess ? `${text.excess}: ${format(excess)}` : ''
+        hint.textContent = failed
+          ? t('saveFailed')
+          : excess
+            ? t('excess', { time: format(excess) })
+            : ''
         context.change(value)
         return value
       } catch (error) {
         input.setAttribute('aria-invalid', 'true')
         const code = error instanceof Error ? error.message : 'format'
-        hint.textContent = text[code as keyof typeof text]
+        hint.textContent = t(code)
         return undefined
       }
     }
@@ -104,7 +89,7 @@ export const trainingDuration: FieldPlugin<number> = {
       if (value === undefined) return
       const next = value + step * 900
       if (!Number.isSafeInteger(next)) {
-        hint.textContent = text.range
+        hint.textContent = t('range')
         return
       }
       change(next <= 0 ? '00:00' : format(next))
@@ -165,10 +150,10 @@ export const trainingDuration: FieldPlugin<number> = {
       { signal },
     )
     function localize(i18n: typeof context.i18n) {
-      text = messages[i18n.language]
-      input.setAttribute('aria-label', text.label)
-      save.textContent = text.save
-      cancel.textContent = text.cancel
+      t = catalog.getFixedT(i18n.language)
+      input.setAttribute('aria-label', t('label'))
+      save.textContent = t('save')
+      cancel.textContent = t('cancel')
       validate()
     }
     localize(context.i18n)

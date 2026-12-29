@@ -1,3 +1,4 @@
+import { preferenceUpdate } from '@nubbist/contracts'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { type Home, lifetimeSeconds, login, resolveUser, revokeSession } from './sessions.ts'
 
@@ -65,7 +66,7 @@ export async function registerAuth(
       pending++
       try {
         const session = await login(db, username.trim(), password, readToken(request))
-        if (!session) return reply.code(401).send(failure)
+        if (!session?.user) return reply.code(401).send(failure)
         reply.header('Set-Cookie', cookie(session.token, lifetimeSeconds))
         return session.user
       } finally {
@@ -73,6 +74,39 @@ export async function registerAuth(
       }
     },
   )
+
+  app.get('/defaults', async () =>
+    db.get('SELECT language, locale FROM instance_settings WHERE id = 1'),
+  )
+
+  app.post('/preferences', async (request, reply) => {
+    const token = readToken(request)
+    if (!token) return reply.code(401).send(failure)
+    const change = preferenceUpdate.safeParse(request.body)
+    if (!change.success) return reply.code(400).send({ error: 'invalid_preferences' })
+
+    // The cookie can change in another tab. The header only checks for a stale view.
+    const expected = request.headers['x-nubbist-user']
+    let user: ReturnType<typeof resolveUser>
+    let mismatch = false
+    db.transaction(() => {
+      user = resolveUser(db, token)
+      if (!user) return
+      if (expected !== undefined && expected !== encodeURIComponent(String(user.id))) {
+        mismatch = true
+        return
+      }
+      user = { ...user, ...change.data }
+      db.run(
+        'UPDATE users SET language = ?, locale = ? WHERE id = ?',
+        user.language,
+        user.locale,
+        user.id,
+      )
+    })
+    if (mismatch) return reply.code(409).send({ error: 'account_changed' })
+    return user ?? reply.code(401).send(failure)
+  })
 
   app.get('/me', async (request, reply) => {
     const token = readToken(request)

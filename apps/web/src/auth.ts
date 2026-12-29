@@ -1,4 +1,25 @@
-export type Identity = { id: string; username: string }
+import { preferences } from '@nubbist/contracts'
+import type { Preferences } from '@nubbist/i18n'
+
+export type Identity = { id: string; username: string } & Preferences
+
+export async function instanceDefaults() {
+  try {
+    const response = await fetch('/api/auth/defaults', {
+      credentials: 'omit',
+      signal: AbortSignal.timeout(5000),
+    })
+    if (response.ok) {
+      const { language, locale } = await response.json()
+      return {
+        language: typeof language === 'string' ? language : null,
+        locale: typeof locale === 'string' ? locale : null,
+      }
+    }
+  } catch {
+    // The bundled defaults still work when the instance is unavailable.
+  }
+}
 
 type Result =
   | { status: 'authenticated'; user: Identity }
@@ -13,24 +34,34 @@ function retryAt(value: string | null) {
 }
 
 export async function authenticate(
-  action: 'me' | 'login' | 'logout',
-  form?: FormData,
+  action: 'me' | 'login' | 'logout' | 'preferences',
+  input?: FormData | { id: string; change: Partial<Preferences> },
   signal?: AbortSignal,
 ): Promise<Result> {
   const timeout = AbortSignal.timeout(10_000)
   try {
+    const headers = new Headers()
+    if (input) headers.set('Content-Type', 'application/json')
+    const body =
+      input instanceof FormData
+        ? { username: input.get('username'), password: input.get('password') }
+        : input?.change
+    if (input && !(input instanceof FormData))
+      headers.set('X-Nubbist-User', encodeURIComponent(input.id))
     const response = await fetch(`/api/auth/${action}`, {
       method: action === 'me' ? 'GET' : 'POST',
       credentials: 'same-origin',
       cache: 'no-store',
       redirect: 'error',
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      headers: form ? { 'Content-Type': 'application/json' } : undefined,
-      body: form
-        ? JSON.stringify({ username: form.get('username'), password: form.get('password') })
-        : undefined,
+      headers,
+      body: JSON.stringify(body),
     })
-    if (response.status === 401 || (action === 'logout' && response.status === 204)) {
+    if (
+      response.status === 401 ||
+      response.status === 409 ||
+      (action === 'logout' && response.status === 204)
+    ) {
       return { status: 'anonymous' }
     }
     if (response.status === 429) {
@@ -39,7 +70,15 @@ export async function authenticate(
     if (response.ok && action !== 'logout') {
       const user = await response.json()
       if (typeof user?.id === 'string' && typeof user.username === 'string') {
-        return { status: 'authenticated', user: { id: user.id, username: user.username } }
+        return {
+          status: 'authenticated',
+          user: {
+            id: user.id,
+            username: user.username,
+            language: preferences.shape.language.catch(null).parse(user.language),
+            locale: preferences.shape.locale.catch(null).parse(user.locale),
+          },
+        }
       }
     }
     return { status: 'unavailable' }

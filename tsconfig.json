@@ -7,5 +7,10 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["apps/server/**/*.ts", "tests/**/*.ts", "playwright.config.ts"]
+  "include": [
+    "apps/server/**/*.ts",
+    "packages/i18n/tests/**/*.ts",
+    "tests/**/*.ts",
+    "playwright.config.ts"
+  ]
 }

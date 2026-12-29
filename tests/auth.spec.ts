@@ -84,18 +84,48 @@ test('a failed startup check can be retried without assuming a signed-out user',
   await expect(page.getByRole('heading')).toHaveText('Sign in')
 })
 
-test('real login, refresh, logout, expiry and revocation', async ({ page }) => {
-  const directory = mkdtempSync(resolve(tmpdir(), 'nubbist-shell-'))
-  const home = resolve(directory, 'home.sqlite')
-  const password = crypto.randomUUID()
-  const db = openHome(home)
-  const app = createServer(resolve('apps/web/dist'), undefined, undefined, {
-    home,
-    loopbackHttp: true,
+test.describe('instance language', () => {
+  test.use({ locale: 'fr-FR' })
+  test('an unsupported browser uses the instance language before login', async ({ page }) => {
+    await page.route('**/api/auth/defaults', (route) =>
+      route.fulfill({ json: { language: 'it', locale: 'en-US' } }),
+    )
+    await page.goto('/')
+    await expect(page.getByRole('heading')).toHaveText('Accedi')
+    await page.getByRole('button', { name: 'English' }).click()
+    await expect(page.getByRole('heading')).toHaveText('Sign in')
   })
-  try {
-    await createFirstOwner(db, 'alice', password)
-    const origin = await app.listen({ host: '127.0.0.1', port: 0 })
+})
+
+const accountTest = test.extend<{
+  account: { origin: string; password: string; db: ReturnType<typeof openHome> }
+}>({
+  account: async ({ page }, use) => {
+    const directory = mkdtempSync(resolve(tmpdir(), 'nubbist-shell-'))
+    const home = resolve(directory, 'home.sqlite')
+    const password = crypto.randomUUID()
+    const db = openHome(home)
+    const app = createServer(resolve('apps/web/dist'), undefined, undefined, {
+      home,
+      loopbackHttp: true,
+    })
+    try {
+      await createFirstOwner(db, 'alice', password)
+      const origin = await app.listen({ host: '127.0.0.1', port: 0 })
+      await use({ origin, password, db })
+    } finally {
+      await page.close()
+      app.server.closeAllConnections()
+      await app.close()
+      db.close()
+      rmSync(directory, { recursive: true })
+    }
+  },
+})
+
+accountTest(
+  'real login, refresh, logout, expiry and revocation',
+  async ({ page, account: { origin, password, db } }) => {
     await page.clock.install()
     await page.goto(origin)
     const heading = page.getByRole('heading')
@@ -132,11 +162,37 @@ test('real login, refresh, logout, expiry and revocation', async ({ page }) => {
     db.exec('DELETE FROM sessions')
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await expect(heading).toHaveText('Sign in')
-  } finally {
-    await page.close()
-    app.server.closeAllConnections()
-    await app.close()
-    db.close()
-    rmSync(directory, { recursive: true })
-  }
-})
+  },
+)
+
+accountTest(
+  'language and regional format persist independently without changing the demo',
+  async ({ page, account: { origin, password } }) => {
+    await page.goto(origin)
+    await page.getByLabel('Username').fill('alice')
+    await page.getByLabel('Password', { exact: true }).fill(password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByLabel('Regional format').selectOption('it-IT')
+    await expect(page.getByText('Example ·')).toContainText('1.234,56')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    await page.getByLabel('Language').selectOption('it')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'it')
+    await page.getByLabel('Formato regionale').selectOption('en-US')
+    await expect(page.getByText('Esempio ·')).toContainText('1,234.56')
+    await page.reload()
+    await expect(page.getByLabel('Lingua')).toHaveValue('it')
+    await expect(page.getByLabel('Formato regionale')).toHaveValue('en-US')
+    await page.getByRole('link', { name: 'Apri la demo' }).click()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Training courses')
+    await page.getByRole('link', { name: 'Back to Nubbist' }).click()
+    await page.getByLabel('Lingua').selectOption('')
+    await expect(page.getByLabel('Regional format')).toHaveValue('en-US')
+    await page.getByLabel('Regional format').selectOption('')
+    await expect(page.getByLabel('Regional format')).toHaveValue('')
+    await page.getByLabel('Language').selectOption('it')
+    await page.getByRole('button', { name: 'Esci' }).click()
+    await expect(page.getByRole('heading')).toHaveText('Sign in')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  },
+)

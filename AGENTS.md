@@ -21,6 +21,12 @@ in §2 is the reference application.
 - Run `npm run dev` from the root for Vite and Fastify. Use `npm run build`
   then `npm start` for the compiled app. Keep shell translations in
   `apps/web/locales/{en,it}/` and API requests relative to `/api`.
+- Use the React-free `@nubbist/i18n` package for language and locale
+  resolution, Intl formatters and bundled i18next catalogs. Use react-i18next
+  in the shell. Keep shared labels in `packages/i18n/locales/{en,it}/` and
+  widget messages in each widget's own catalogs. Rebuild all consumers
+  after shared changes. Keep profile settings independent of demo presets
+  and reset either preference with JSON null. Omission preserves its value.
 - Keep `packages/contracts` and `packages/widget-sdk` independent of React.
   Widgets import public packages only. Build Table, Tree Table, Card and
   Training duration with `npm run build:widget`, `npm run build:tree`,

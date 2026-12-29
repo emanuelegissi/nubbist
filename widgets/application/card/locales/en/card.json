@@ -1,0 +1,15 @@
+{
+  "unitEmpty": "Select a unit to see its details.",
+  "unitLoading": "Loading unit…",
+  "unitFailed": "Unit unavailable.",
+  "type": "Type",
+  "staff": "Staff",
+  "sample": "Sample",
+  "empty": "Select a course to see its details.",
+  "loading": "Loading course…",
+  "failed": "Course unavailable.",
+  "date": "Start date",
+  "employee": "Employee",
+  "duration": "Duration",
+  "unavailable": "Duration unavailable"
+}

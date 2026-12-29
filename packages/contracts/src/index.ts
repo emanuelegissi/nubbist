@@ -1,3 +1,4 @@
+import { languages, locales } from '@nubbist/i18n'
 import { z } from 'zod'
 
 const v = z.literal(0)
@@ -5,10 +6,17 @@ const session = z.uuid()
 export const recordKey = z.string().regex(/^[1-9]\d{0,8}$/)
 const config = z.strictObject({ group: z.enum(['safety', 'technical', 'units']) })
 const i18n = z.strictObject({
-  language: z.enum(['en', 'it']),
-  locale: z.enum(['en-US', 'it-IT']),
+  language: z.enum(languages),
+  locale: z.enum(locales),
   timeZone: z.literal('Europe/Rome'),
 })
+export const preferences = z.strictObject({
+  language: i18n.shape.language.nullable(),
+  locale: i18n.shape.locale.nullable(),
+})
+export const preferenceUpdate = preferences
+  .partial()
+  .refine((value) => Object.keys(value).length > 0)
 const seconds = z.int().positive().multipleOf(60)
 export const durationUpdate = z.strictObject({
   key: recordKey,

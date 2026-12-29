@@ -1,5 +1,7 @@
 import type { Course, LocaleContext } from '@nubbist/contracts'
 import { trainingExcess } from '@nubbist/contracts/training'
+import { dateFormatter } from '@nubbist/i18n'
+import { createCatalog } from '@nubbist/i18n/messages'
 import { type Cell, Grid } from '@nubbist/table'
 import {
   type FieldPlugin,
@@ -12,18 +14,10 @@ import {
 import { useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
-const labels = {
-  en: {
-    columns: ['Course', 'Employee', 'Duration', 'Start date', 'Sample'],
-    unavailable: 'Editor unavailable',
-    hint: 'Double-click Duration or Sample, or press Enter to edit.',
-  },
-  it: {
-    columns: ['Corso', 'Dipendente', 'Durata', 'Data di inizio', 'Esempio'],
-    unavailable: 'Editor non disponibile',
-    hint: 'Doppio clic su Durata o Esempio, o Invio per modificare.',
-  },
-}
+import en from '../locales/en/table.json' with { type: 'json' }
+import it from '../locales/it/table.json' with { type: 'json' }
+
+const catalog = createCatalog('table', en, it)
 type Props = {
   sdk: WidgetContext
   rows: Course[]
@@ -34,12 +28,8 @@ type Props = {
 function Table({ sdk, rows: initialRows, plugin, locale }: Props) {
   const [rows, setRows] = useState(initialRows)
   const [draft, setDraft] = useState<{ key: string; seconds: number }>()
-  const text = labels[locale.language]
-  const dates = useMemo(
-    () =>
-      new Intl.DateTimeFormat(locale.locale, { dateStyle: 'medium', timeZone: locale.timeZone }),
-    [locale],
-  )
+  const t = catalog.getFixedT(locale.language)
+  const dates = useMemo(() => dateFormatter(locale.locale, locale.timeZone), [locale])
 
   function cell(row: Course, x: number): Cell {
     const seconds = draft?.key === row.key ? draft.seconds : row.durationSeconds
@@ -68,7 +58,7 @@ function Table({ sdk, rows: initialRows, plugin, locale }: Props) {
             })
           : undefined,
       }
-    if (!plugin) return { text: text.unavailable, background, clipboard: null }
+    if (!plugin) return { text: t('unavailable'), background, clipboard: null }
     const value: Cell = {
       text: plugin.format(row.durationSeconds),
       right: true,
@@ -121,7 +111,10 @@ function Table({ sdk, rows: initialRows, plugin, locale }: Props) {
       }
     return value
   }
-  const columns = text.columns.map((title, i) => ({ title, width: [138, 112, 102, 124, 120][i] }))
+  const columns = (t('columns', { returnObjects: true }) as string[]).map((title, i) => ({
+    title,
+    width: [138, 112, 102, 124, 120][i],
+  }))
   return (
     <Grid
       rows={rows}
@@ -129,7 +122,7 @@ function Table({ sdk, rows: initialRows, plugin, locale }: Props) {
       cell={cell}
       onSelect={sdk.select}
       locale={locale}
-      hint={plugin ? text.hint : text.unavailable}
+      hint={plugin ? t('hint') : t('unavailable')}
     />
   )
 }

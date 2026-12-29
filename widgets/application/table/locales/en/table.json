@@ -1,0 +1,5 @@
+{
+  "columns": ["Course", "Employee", "Duration", "Start date", "Sample"],
+  "unavailable": "Editor unavailable",
+  "hint": "Double-click Duration or Sample, or press Enter to edit."
+}

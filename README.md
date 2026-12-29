@@ -39,8 +39,8 @@ At `/`, the shell checks `GET /api/auth/me` before showing the sign-in form
 or the signed-in username and **Sign out**. For a new instance, run
 [`npm run setup-owner`](#one-time-local-setup) once from a local terminal.
 Enter your credentials and press Enter or **Sign in**. The language switch
-offers English and Italian. The initial language follows the browser,
-with English as fallback.
+offers English and Italian before sign-in. Its selection lasts for the
+current page and is separate from the signed-in profile.
 
 The shell restores the session on refresh using the HttpOnly cookie.
 It keeps identity in React state and writes neither passwords nor session
@@ -58,6 +58,33 @@ There is no document registry yet.
 The demo requests `GET /api/health` on load and on **Check again**.
 A response of `{"status":"ok"}` confirms the server is reachable. This
 check does not open a database.
+
+## Language and regional format
+
+After sign-in, choose **Language** and **Regional format** independently.
+The example shows the resulting number and date formats. Changes save
+immediately to the current account and survive sign-out and server restarts.
+Choose **Automatic** for either setting to remove just that override.
+
+Each setting uses the first supported value from the saved profile, the
+browser's ordered language list and the instance defaults, then falls back
+to English and US formatting. Before sign-in the profile step is skipped.
+Messages use `en` or `it`, including regional matches such as `it-CH` for Italian.
+Formats currently support `en-US` and `it-IT`. An unsupported regional format
+does not prevent a language match. Settings do not change document text,
+database content, formula names or time zones.
+
+The public demo starts from browser settings and uses its own English/US
+and Italian/Italy presets. It never reads or writes a user's profile.
+Switching presets updates live widgets. Number edits continue to parse
+with the format in effect when the editor opened.
+
+The React-free `@nubbist/i18n` workspace shares preference resolution,
+native Intl formatting and bundled i18next resources. The shell uses
+react-i18next. Common messages live in `packages/i18n/locales`, shell messages
+in `apps/web/locales` and widget messages in each widget's `locales` folder.
+Keep English and Italian keys and named placeholders in sync. Missing
+translations fall back to English. No catalog requests are needed at runtime.
 
 ## Home database and first owner
 
@@ -118,11 +145,21 @@ body. Never put passwords or tokens in URLs or logs.
 
 | Request | Successful response |
 |---|---|
-| `POST /api/auth/login` with JSON fields `username` and `password` | 200 with `id` and `username`, plus a new session cookie |
-| `GET /api/auth/me` | 200 with the current active user's `id` and `username` |
+| `GET /api/auth/defaults` | 200 with instance `language` and `locale`, available before sign-in |
+| `POST /api/auth/login` with JSON fields `username` and `password` | 200 with the profile and a new session cookie |
+| `GET /api/auth/me` | 200 with the current active user's profile |
+| `POST /api/auth/preferences` | 200 with the updated profile for the current session |
 | `POST /api/auth/logout` without a body | 204, revokes the presented session and clears the cookie |
 
-Both POSTs require an exact matching `Origin` including scheme and port.
+The profile contains `id`, `username`, `language` and `locale`. Send one or
+both preference fields as JSON. For example, `{"language":"en","locale":"it-IT"}`
+selects English messages and Italian formats. Sending `{"locale":null}`
+resets only the format. Unsupported values, unrelated keys and empty
+updates return 400. The shell sends the URL-encoded current ID in
+`X-Nubbist-User` to detect a changed account in another tab. A mismatch
+returns 409. Only the server session determines which user can be updated.
+
+All POSTs require an exact matching `Origin` including scheme and port.
 The Vite proxy preserves Host so Origin checks work in development.
 Missing or foreign origins return 403. Authentication failures return a
 generic 401. Authentication responses use `Cache-Control: no-store`.

@@ -22,6 +22,7 @@
   "workspaces": [
     "apps/server",
     "apps/web",
+    "packages/i18n",
     "packages/contracts",
     "packages/expressions",
     "packages/widget-sdk",

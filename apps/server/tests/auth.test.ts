@@ -50,7 +50,7 @@ test('v2 upgrades, issues only an opaque cookie and resolves identity after rest
   expect(db.get('PRAGMA user_version')?.user_version).toBe(3n)
   const response = await app.inject(login)
   expect(response.statusCode).toBe(200)
-  expect(response.json()).toEqual({ id, username: 'alice' })
+  expect(response.json()).toEqual({ id, username: 'alice', language: null, locale: null })
   expect(response.headers['cache-control']).toBe('no-store')
   const cookie = response.cookies[0]
   expect(cookie).toMatchObject({
@@ -82,7 +82,7 @@ test('v2 upgrades, issues only an opaque cookie and resolves identity after rest
       url: me,
       headers: { cookie: `other=x; ${cookie.name}=${cookie.value}` },
     })
-    expect(identity.json()).toEqual({ id, username: 'alice' })
+    expect(identity.json()).toEqual({ id, username: 'alice', language: null, locale: null })
     expect(identity.headers['cache-control']).toBe('no-store')
   } finally {
     await restarted.close()
@@ -217,4 +217,97 @@ test('authentication errors do not echo malformed JSON', async () => {
   })
   expect(result.statusCode).toBe(400)
   expect(result.json()).toEqual(failure)
+})
+
+test('preferences survive logout and restart, remain per-user and reset independently', async () => {
+  const { app, db, start } = fixture()
+  db.exec(`
+    UPDATE instance_settings SET language='it', locale='en-US';
+    INSERT INTO users (id, username) VALUES ('b','bob');
+    INSERT INTO local_credentials SELECT 'b',algorithm,version,n,r,p,salt,derived_key FROM local_credentials;
+  `)
+  expect((await app.inject('/api/auth/defaults')).json()).toEqual({
+    language: 'it',
+    locale: 'en-US',
+  })
+  const alice = (await app.inject(login)).cookies[0]
+  const bob = (await app.inject({ ...login, payload: { ...payload, username: 'bob' } })).cookies[0]
+  const aliceHeaders = { ...headers, cookie: `${alice.name}=${alice.value}` }
+  const bobHeaders = { ...headers, cookie: `${bob.name}=${bob.value}` }
+  const url = '/api/auth/preferences'
+  const save = { method: 'POST', url, headers: aliceHeaders } as const
+  expect(
+    (await app.inject({ ...save, payload: { language: 'en', locale: 'it-IT' } })).json(),
+  ).toEqual({
+    id,
+    username: 'alice',
+    language: 'en',
+    locale: 'it-IT',
+  })
+  expect((await app.inject({ url: me, headers: bobHeaders })).json()).toEqual({
+    id: 'b',
+    username: 'bob',
+    language: null,
+    locale: null,
+  })
+  const stale = await app.inject({
+    ...save,
+    headers: { ...bobHeaders, 'x-nubbist-user': id },
+    payload: { language: 'en' },
+  })
+  expect(stale.statusCode).toBe(409)
+  expect(
+    (await app.inject({ ...save, headers: bobHeaders, payload: { locale: 'en-US' } })).json(),
+  ).toMatchObject({ language: null, locale: 'en-US' })
+  await app.inject({ method: 'POST', url: logout, headers: aliceHeaders })
+  expect((await app.inject({ ...save, payload: { language: null } })).statusCode).toBe(401)
+  await app.close()
+  const restarted = start()
+  try {
+    const response = await restarted.inject(login)
+    expect(response.json()).toMatchObject({ language: 'en', locale: 'it-IT' })
+    const cookie = response.cookies[0]
+    const current = { ...save, headers: { ...headers, cookie: `${cookie.name}=${cookie.value}` } }
+    expect(
+      (await restarted.inject({ ...current, payload: { language: null } })).json(),
+    ).toMatchObject({ language: null, locale: 'it-IT' })
+    expect(
+      (await restarted.inject({ ...current, payload: { locale: null } })).json(),
+    ).toMatchObject({ language: null, locale: null })
+  } finally {
+    await restarted.close()
+  }
+})
+
+test('preference changes require a session, same origin and only supported fields', async () => {
+  const { app, db } = fixture()
+  const save = {
+    method: 'POST',
+    url: '/api/auth/preferences',
+    headers,
+    payload: { locale: 'it-IT' },
+  } as const
+  expect((await app.inject(save)).statusCode).toBe(401)
+  const session = (await app.inject(login)).cookies[0]
+  const cookie = `${session.name}=${session.value}`
+  for (const forged of [
+    { cookie, host: headers.host },
+    { ...headers, cookie, origin: 'https://elsewhere.test' },
+  ]) {
+    expect((await app.inject({ ...save, headers: forged })).statusCode).toBe(403)
+  }
+  for (const invalid of [
+    {},
+    { language: 'it-IT' },
+    { language: 'fr' },
+    { language: 'en', locale: 'fr-FR' },
+    { locale: 1 },
+    { language: null, id: 'b' },
+    { username: 'alice', locale: 'it-IT' },
+  ]) {
+    expect(
+      (await app.inject({ ...save, headers: { ...headers, cookie }, payload: invalid })).statusCode,
+    ).toBe(400)
+  }
+  expect(db.get('SELECT language, locale FROM users')).toEqual({ language: null, locale: null })
 })

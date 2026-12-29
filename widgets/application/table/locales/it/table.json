@@ -1,0 +1,5 @@
+{
+  "columns": ["Corso", "Dipendente", "Durata", "Data di inizio", "Esempio"],
+  "unavailable": "Editor non disponibile",
+  "hint": "Doppio clic su Durata o Esempio, o Invio per modificare."
+}

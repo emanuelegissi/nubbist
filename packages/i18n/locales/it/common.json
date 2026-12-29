@@ -1,0 +1,9 @@
+{
+  "staff": "Personale",
+  "sample": "Esempio",
+  "invalidSample": "Usa un numero come {{example}}",
+  "cancel": "Annulla",
+  "save": "Salva",
+  "invalid": "Inserisci un numero intero non negativo.",
+  "saveFailed": "Salvataggio non confermato. Ricarica per verificare il valore."
+}

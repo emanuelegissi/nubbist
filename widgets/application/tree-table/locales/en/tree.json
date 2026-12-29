@@ -1,0 +1,14 @@
+{
+  "columns": ["Unit", "Type", "Staff"],
+  "tree": "Tree",
+  "flat": "Flat",
+  "expand": "Expand all",
+  "collapse": "Collapse all",
+  "level": "Level",
+  "expanded": "expanded",
+  "collapsed": "collapsed",
+  "hint": "Use ← and → on a branch. Press Enter on staff to edit.",
+  "flatHint": "Press Enter on staff to edit.",
+  "limit": "Tree view requires all units (up to {{limit}}). Use the standard Table for larger datasets.",
+  "invalid": "Cannot display this hierarchy."
+}

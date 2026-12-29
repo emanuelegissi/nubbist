@@ -1,0 +1,15 @@
+{
+  "unitEmpty": "Seleziona un’unità per visualizzarne i dettagli.",
+  "unitLoading": "Caricamento unità…",
+  "unitFailed": "Unità non disponibile.",
+  "type": "Tipo",
+  "staff": "Personale",
+  "sample": "Esempio",
+  "empty": "Seleziona un corso per visualizzarne i dettagli.",
+  "loading": "Caricamento del corso…",
+  "failed": "Corso non disponibile.",
+  "date": "Data di inizio",
+  "employee": "Dipendente",
+  "duration": "Durata",
+  "unavailable": "Durata non disponibile"
+}

@@ -1,27 +1,6 @@
-import type { LocaleContext } from '@nubbist/contracts'
+import type { Locale } from '@nubbist/i18n'
 
-type Locale = LocaleContext['locale']
-
-const decimals = {
-  'en-US': new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-    useGrouping: true,
-  }),
-  'it-IT': new Intl.NumberFormat('it-IT', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-    useGrouping: true,
-  }),
-}
-const integers = {
-  'en-US': new Intl.NumberFormat('en-US', { useGrouping: true }),
-  'it-IT': new Intl.NumberFormat('it-IT', { useGrouping: true }),
-}
-
-export function formatNumber(value: number, locale: Locale, kind: 'integer' | 'decimal') {
-  return (kind === 'integer' ? integers : decimals)[locale].format(value)
-}
+export { formatNumber } from '@nubbist/i18n'
 
 // A decimal with a lone group separator (1,234 or 1.234) could be a
 // foreign decimal. Require the fractional part in that case.

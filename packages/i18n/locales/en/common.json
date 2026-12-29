@@ -1,0 +1,9 @@
+{
+  "staff": "Staff",
+  "sample": "Sample",
+  "invalidSample": "Use a number like {{example}}",
+  "cancel": "Cancel",
+  "save": "Save",
+  "invalid": "Enter a non-negative whole number.",
+  "saveFailed": "Save not confirmed. Reload to check the stored value."
+}

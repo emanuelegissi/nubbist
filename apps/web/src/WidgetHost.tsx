@@ -1,5 +1,6 @@
 import type { Config, LocaleContext } from '@nubbist/contracts'
 import { useEffect, useRef, useState } from 'react'
+import type { Translate } from './i18n'
 import { mountWidget } from './widgetSession'
 
 type Props = {
@@ -8,11 +9,8 @@ type Props = {
   onSelection?: (key: string | null) => void
   onSaved?: (key: string) => void
   language: LocaleContext['language']
-  labels: Record<Props['id'] | 'selected' | 'failed' | 'loading', string>
-}
-
-function snapshot(language: Props['language']): LocaleContext {
-  return { language, locale: language === 'it' ? 'it-IT' : 'en-US', timeZone: 'Europe/Rome' }
+  locale: LocaleContext['locale']
+  t: Translate
 }
 
 export function WidgetHost(props: Props) {
@@ -20,17 +18,17 @@ export function WidgetHost(props: Props) {
   return <WidgetInstance key={props.id} {...props} />
 }
 
-function WidgetInstance({ id, language, labels, record, onSelection, onSaved }: Props) {
+function WidgetInstance({ id, language, locale: region, t, record, onSelection, onSaved }: Props) {
   const frame = useRef<HTMLIFrameElement>(null)
   const session = useRef<ReturnType<typeof mountWidget>>(undefined)
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [key, setKey] = useState<string | null>(null)
-  const locale = useRef(snapshot(language))
+  const locale = useRef<LocaleContext>({ language, locale: region, timeZone: 'Europe/Rome' })
 
   useEffect(() => {
-    locale.current = snapshot(language)
+    locale.current = { language, locale: region, timeZone: 'Europe/Rome' }
     session.current?.setLocale(locale.current)
-  }, [language])
+  }, [language, region])
 
   useEffect(() => {
     if (!frame.current) return
@@ -59,11 +57,12 @@ function WidgetInstance({ id, language, labels, record, onSelection, onSaved }: 
 
   return (
     <section id={id} className="widget" data-widget={id}>
-      <h2>{labels[id]}</h2>
-      {status !== 'ready' && <p role="alert">{labels[status]}</p>}
+      <h2>{t(id)}</h2>
+      {status !== 'ready' && <p role="alert">{t(status)}</p>}
       {status !== 'failed' && (
         <iframe
-          title={labels[id]}
+          lang={language}
+          title={t(id)}
           ref={frame}
           hidden={status !== 'ready'}
           sandbox="allow-scripts"
@@ -73,7 +72,7 @@ function WidgetInstance({ id, language, labels, record, onSelection, onSaved }: 
       )}
       {id !== 'card' && id !== 'unitCard' && (
         <footer>
-          {labels.selected} <output>{key ?? '—'}</output>
+          {t('selected')} <output>{key ?? '—'}</output>
         </footer>
       )}
     </section>

@@ -33,7 +33,13 @@
   "invalid": "Nome utente o password non corretti.",
   "network": "Impossibile raggiungere il server. Controlla la connessione e riprova.",
   "unavailable": "Il server non ha completato la richiesta. Riprova.",
-  "limited": "Troppi tentativi. Riprova tra {seconds} s.",
+  "limited": "Troppi tentativi. Riprova tra {{seconds}} s.",
   "expired": "La sessione è terminata. Accedi di nuovo.",
-  "logoutFailed": "Disconnessione non riuscita. Riprova."
+  "logoutFailed": "Disconnessione non riuscita. Riprova.",
+  "region": "Formato regionale",
+  "automatic": "Automatico",
+  "en-US": "Inglese (Stati Uniti)",
+  "it-IT": "Italiano (Italia)",
+  "preferencesFailed": "Impossibile salvare le preferenze. Riprova.",
+  "example": "Esempio"
 }

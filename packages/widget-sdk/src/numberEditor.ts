@@ -1,26 +1,6 @@
 import type { LocaleContext } from '@nubbist/contracts'
+import { common } from '@nubbist/i18n/messages'
 import { formatNumber, parseNumber } from './numbers'
-
-const labels = {
-  en: {
-    staff: 'Staff',
-    sample: 'Sample',
-    invalidSample: 'Use a number like',
-    cancel: 'Cancel',
-    save: 'Save',
-    invalid: 'Enter a non-negative whole number.',
-    failed: 'Save not confirmed. Reload to check the stored value.',
-  },
-  it: {
-    staff: 'Personale',
-    sample: 'Esempio',
-    invalidSample: 'Usa un numero come',
-    cancel: 'Annulla',
-    save: 'Salva',
-    invalid: 'Inserisci un numero intero non negativo.',
-    failed: 'Salvataggio non confermato. Ricarica per verificare il valore.',
-  },
-}
 
 export function numberEditor(
   kind: 'integer' | 'decimal',
@@ -51,20 +31,20 @@ export function numberEditor(
       fields.append(input, status, actions)
       panel.append(fields)
       let error: 'invalid' | 'failed' | undefined
-      let text = labels[locale.language]
+      let t = common.getFixedT(locale.language)
       function localize(next: LocaleContext) {
-        text = labels[next.language]
-        input.setAttribute('aria-label', decimal ? text.sample : text.staff)
-        cancel.textContent = text.cancel
-        save.textContent = text.save
+        t = common.getFixedT(next.language)
+        input.setAttribute('aria-label', decimal ? t('sample') : t('staff'))
+        cancel.textContent = t('cancel')
+        save.textContent = t('save')
         showError()
       }
       function showError() {
         status.textContent =
           error === 'invalid' && decimal
-            ? `${text.invalidSample} ${example}`
+            ? t('invalidSample', { example })
             : error
-              ? text[error]
+              ? t(error === 'failed' ? 'saveFailed' : error)
               : ''
       }
       function validate() {
@@ -103,7 +83,7 @@ export function numberEditor(
         }
         fields.disabled = false
         error = 'failed'
-        status.textContent = text.failed
+        status.textContent = t('saveFailed')
         input.focus()
       }
       localize(locale)

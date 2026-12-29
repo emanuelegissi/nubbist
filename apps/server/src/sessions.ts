@@ -39,12 +39,12 @@ export async function login(db: Home, username: string, password: string, previo
     if (previous) revokeSession(db, previous)
     db.run('DELETE FROM sessions WHERE expires_at <= ?', now)
   })
-  if (issued) return { token, user: { id, username } }
+  if (issued) return { token, user: resolveUser(db, token) }
 }
 
 export function resolveUser(db: Home, token: string) {
   return db.get(
-    `SELECT id, username FROM sessions JOIN users ON user_id = id
+    `SELECT id, username, language, locale FROM sessions JOIN users ON user_id = id
      WHERE token_digest = ? AND expires_at > ? AND active = 1`,
     digest(token),
     Date.now(),

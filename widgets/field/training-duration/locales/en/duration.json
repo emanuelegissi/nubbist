@@ -1,0 +1,8 @@
+{
+  "label": "Duration (HH:MM)",
+  "excess": "Over 8 hours: {{time}}",
+  "empty": "Enter a duration.",
+  "positive": "Enter a duration greater than zero.",
+  "format": "Use HH:MM, for example 08:30.",
+  "range": "Duration is too large."
+}

@@ -2,6 +2,7 @@ import {
   Anchor,
   Button,
   Loader,
+  NativeSelect,
   Paper,
   PasswordInput,
   Stack,
@@ -9,22 +10,54 @@ import {
   TextInput,
   Title,
 } from '@mantine/core'
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
-import type en from '../locales/en/shell.json'
-import { authenticate, type Identity } from './auth'
+import {
+  dateFormatter,
+  formatNumber,
+  type Language,
+  languages,
+  locales,
+  type Preferences,
+  resolvePreferences,
+} from '@nubbist/i18n'
+import { type FormEvent, useEffect, useState } from 'react'
+import { authenticate, type Identity, instanceDefaults } from './auth'
+import { Languages, type Translate, useShell } from './i18n'
 
-type Messages = typeof en
 type State = 'checking' | 'anonymous' | 'expired' | 'network' | 'unavailable' | Identity
 
-export function Account({ messages, children }: { messages: Messages; children: ReactNode }) {
+export function Account() {
+  const [defaults, setDefaults] = useState<Awaited<ReturnType<typeof instanceDefaults>>>()
+  const [guestLanguage, setGuestLanguage] = useState<Language>()
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState(false)
+  useEffect(() => {
+    void instanceDefaults().then(setDefaults)
+  }, [])
   const [state, setState] = useState<State>('checking')
   const [signingOut, setSigningOut] = useState(false)
   const [logoutFailed, setLogoutFailed] = useState(false)
   const signedIn = typeof state === 'object'
   const checking = state === 'checking'
+  const { language, locale } = resolvePreferences(
+    signedIn ? state : { language: guestLanguage },
+    navigator.languages,
+    defaults,
+  )
+  const t = useShell(language)
+
+  async function save(change: Partial<Preferences>) {
+    if (!signedIn || saving) return
+    setSaving(true)
+    const result = await authenticate('preferences', { id: state.id, change })
+    setSaving(false)
+    setSaveError(false)
+    if (result.status === 'authenticated') setState(result.user)
+    else if (result.status === 'anonymous') setState('expired')
+    else setSaveError(true)
+  }
 
   useEffect(() => {
-    if ((!checking && !signedIn) || signingOut) return
+    if ((!checking && !signedIn) || signingOut || saving) return
     let current: AbortController | undefined
     async function check() {
       current?.abort()
@@ -54,7 +87,7 @@ export function Account({ messages, children }: { messages: Messages; children: 
       window.removeEventListener('pageshow', refresh)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [checking, signedIn, signingOut])
+  }, [checking, signedIn, signingOut, saving])
 
   async function logout() {
     setSigningOut(true)
@@ -74,39 +107,93 @@ export function Account({ messages, children }: { messages: Messages; children: 
         {checking ? (
           <div role="status">
             <Loader size="sm" color="var(--brand-primary)" />
-            {messages.checkingSession}
+            {t('checkingSession')}
           </div>
         ) : signedIn ? (
           <Stack>
             <div>
               <Text c="dimmed" size="sm">
-                {messages.signedIn}
+                {t('signedIn')}
               </Text>
               <Title order={1} dir="auto">
                 {state.username}
               </Title>
             </div>
-            {logoutFailed && (
+            <NativeSelect
+              label={t('language')}
+              value={state.language ?? ''}
+              disabled={saving || signingOut}
+              onChange={(event) =>
+                save({
+                  language: languages.find((value) => value === event.currentTarget.value) ?? null,
+                })
+              }
+            >
+              <option value="">{t('automatic')}</option>
+              <option value="en" lang="en">
+                English
+              </option>
+              <option value="it" lang="it">
+                Italiano
+              </option>
+            </NativeSelect>
+            <NativeSelect
+              label={t('region')}
+              value={state.locale ?? ''}
+              disabled={saving || signingOut}
+              onChange={(event) =>
+                save({
+                  locale: locales.find((value) => value === event.currentTarget.value) ?? null,
+                })
+              }
+            >
+              <option value="">{t('automatic')}</option>
+              {locales.map((code) => (
+                <option key={code} value={code}>
+                  {t(code)}
+                </option>
+              ))}
+            </NativeSelect>
+            <Text size="sm" c="dimmed" aria-live="polite">
+              {t('example')} ·{' '}
+              <span lang={locale}>
+                {formatNumber(1234.56, locale, 'decimal')} ·{' '}
+                {dateFormatter(locale, 'UTC').format(Date.UTC(2026, 8, 24))}
+              </span>
+            </Text>
+            {saveError && (
               <Text role="alert" size="sm" c="var(--error-fg)">
-                {messages.logoutFailed}
+                {t('preferencesFailed')}
               </Text>
             )}
-            <Button color="var(--action-primary)" radius="md" loading={signingOut} onClick={logout}>
-              {messages.signOut}
+            {logoutFailed && (
+              <Text role="alert" size="sm" c="var(--error-fg)">
+                {t('logoutFailed')}
+              </Text>
+            )}
+            <Button
+              color="var(--action-primary)"
+              radius="md"
+              disabled={saving}
+              loading={signingOut}
+              onClick={logout}
+            >
+              {t('signOut')}
             </Button>
           </Stack>
         ) : state === 'network' || state === 'unavailable' ? (
           <Stack>
-            <Text role="alert">{messages[state]}</Text>
+            <Text role="alert">{t(state)}</Text>
             <Button color="var(--action-primary)" onClick={() => setState('checking')}>
-              {messages.retry}
+              {t('retry')}
             </Button>
           </Stack>
         ) : (
           <Login
-            messages={messages}
+            t={t}
             expired={state === 'expired'}
             onLogin={(user) => {
+              setSaveError(false)
               setLogoutFailed(false)
               setState(user)
             }}
@@ -114,24 +201,26 @@ export function Account({ messages, children }: { messages: Messages; children: 
         )}
         <div className="demo-link">
           <Anchor href="/?demo" c="var(--brand-primary)" fw={600} size="sm">
-            {messages.demo} <span aria-hidden="true">→</span>
+            {t('demo')} <span aria-hidden="true">→</span>
           </Anchor>
           <Text size="xs" c="dimmed">
-            {messages.demoHint}
+            {t('demoHint')}
           </Text>
         </div>
       </Paper>
-      {children}
+      {!signedIn && (
+        <Languages language={language} label={t('language')} onChange={setGuestLanguage} />
+      )}
     </main>
   )
 }
 
 function Login({
-  messages,
+  t,
   expired,
   onLogin,
 }: {
-  messages: Messages
+  t: Translate
   expired: boolean
   onLogin: (user: Identity) => void
 }) {
@@ -171,10 +260,10 @@ function Login({
   return (
     <form method="post" onSubmit={submit}>
       <Stack gap="md">
-        <Title order={1}>{messages.signIn}</Title>
+        <Title order={1}>{t('signIn')}</Title>
         <TextInput
           name="username"
-          label={messages.username}
+          label={t('username')}
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
@@ -184,7 +273,7 @@ function Login({
         />
         <PasswordInput
           name="password"
-          label={messages.password}
+          label={t('password')}
           autoComplete="current-password"
           required
           withAsterisk={false}
@@ -193,17 +282,17 @@ function Login({
           onVisibilityChange={setVisible}
           visibilityToggleFocusable
           visibilityToggleButtonProps={{
-            'aria-label': visible ? messages.hidePassword : messages.showPassword,
+            'aria-label': visible ? t('hidePassword') : t('showPassword'),
           }}
         />
         {error && (
           <Text role="alert" size="sm" c="var(--error-fg)">
-            {messages[error]}
+            {t(error)}
           </Text>
         )}
         {seconds > 0 && (
           <Text role="alert" size="sm" c="var(--error-fg)">
-            {messages.limited.replace('{seconds}', String(seconds))}
+            {t('limited', { seconds })}
           </Text>
         )}
         <Button
@@ -213,7 +302,7 @@ function Login({
           loading={busy}
           disabled={!!until}
         >
-          {messages.signIn}
+          {t('signIn')}
         </Button>
       </Stack>
     </form>

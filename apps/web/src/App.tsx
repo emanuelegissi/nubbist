@@ -1,46 +1,22 @@
 import { Button, Group, Paper, Title } from '@mantine/core'
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useState } from 'react'
-import en from '../locales/en/shell.json'
-import it from '../locales/it/shell.json'
+import { type Language, type Locale, resolvePreferences } from '@nubbist/i18n'
+import { type CSSProperties, useCallback, useEffect, useState } from 'react'
 import { Account } from './Account'
+import { Languages, type Translate, useShell } from './i18n'
 import { WidgetHost } from './WidgetHost'
 
-const catalogs = { en, it }
-type Language = keyof typeof catalogs
 type Status = 'checking' | 'connected' | 'offline'
 
 export function App() {
-  const [language, setLanguage] = useState<Language>(
-    navigator.language.split('-')[0] === 'it' ? 'it' : 'en',
-  )
-  const messages = catalogs[language]
-  useEffect(() => {
-    document.documentElement.lang = language
-  }, [language])
-
-  const languages = (
-    <Group gap={2} role="group" aria-label={messages.language} className="languages">
-      {(['en', 'it'] as const).map((code) => (
-        <button
-          type="button"
-          key={code}
-          lang={code}
-          aria-pressed={language === code}
-          onClick={() => setLanguage(code)}
-        >
-          {code === 'en' ? 'English' : 'Italiano'}
-        </button>
-      ))}
-    </Group>
-  )
-  if (new URLSearchParams(location.search).has('demo')) {
-    return <Demo language={language} languages={languages} />
-  }
-  return <Account messages={messages}>{languages}</Account>
+  return new URLSearchParams(location.search).has('demo') ? <Demo /> : <Account />
 }
 
-function Demo({ language, languages }: { language: Language; languages: ReactNode }) {
-  const messages = catalogs[language]
+function Demo() {
+  // The public examples keep their own paired language and format presets.
+  const [{ language, locale }, setDemo] = useState(() =>
+    resolvePreferences(undefined, navigator.languages),
+  )
+  const t = useShell(language)
   const [status, setStatus] = useState<Status>('checking')
   const [organization, setOrganization] = useState(false)
   const [checked, setChecked] = useState<Date>()
@@ -71,38 +47,50 @@ function Demo({ language, languages }: { language: Language; languages: ReactNod
   return (
     <>
       <header>
-        <a href="/" aria-label={messages.home} className="brand-link">
+        <a href="/" aria-label={t('home')} className="brand-link">
           <img alt="" src="/favicon.svg" width="46" height="46" />
           <strong>Nubbist</strong>
         </a>
-        <nav aria-label={messages.examples}>
+        <nav aria-label={t('examples')}>
           <button type="button" aria-pressed={!organization} onClick={() => setOrganization(false)}>
-            {messages.training}
+            {t('training')}
           </button>
           <button type="button" aria-pressed={organization} onClick={() => setOrganization(true)}>
-            {messages.organization}
+            {t('organization')}
           </button>
         </nav>
-        {languages}
+        <Languages
+          label={t('language')}
+          language={language}
+          onChange={(language) =>
+            setDemo({ language, locale: language === 'it' ? 'it-IT' : 'en-US' })
+          }
+        />
       </header>
       <main>
-        <Title order={1}>{organization ? messages.organization : messages.courses}</Title>
-        <Examples key={String(organization)} organization={organization} language={language} />
+        <Title order={1}>{organization ? t('organization') : t('courses')}</Title>
+        <Examples
+          key={String(organization)}
+          organization={organization}
+          language={language}
+          locale={locale}
+          t={t}
+        />
         <Paper className="connection" radius="lg">
           <Group className="summary" justify="space-between">
             <Title order={2} size="lg">
-              {messages.server}
+              {t('server')}
             </Title>
             <span role="status" className={status}>
               <span aria-hidden="true">
                 {{ checking: '…', connected: '✓', offline: '!' }[status]}
               </span>
-              {messages[status]}
+              {t(status)}
             </span>
           </Group>
           <Group className="details" justify="space-between">
             <span>
-              {messages.checked} {checked?.toLocaleTimeString(language) ?? '—'}
+              {t('checked')} {checked?.toLocaleTimeString(locale) ?? '—'}
             </span>
             <Button
               radius="md"
@@ -110,7 +98,7 @@ function Demo({ language, languages }: { language: Language; languages: ReactNod
               disabled={status === 'checking'}
               onClick={() => setStatus('checking')}
             >
-              {messages.retry}
+              {t('retry')}
             </Button>
           </Group>
         </Paper>
@@ -119,8 +107,17 @@ function Demo({ language, languages }: { language: Language; languages: ReactNod
   )
 }
 
-function Examples({ organization, language }: { organization: boolean; language: Language }) {
-  const messages = catalogs[language]
+function Examples({
+  organization,
+  language,
+  locale,
+  t,
+}: {
+  organization: boolean
+  language: Language
+  locale: Locale
+  t: Translate
+}) {
   const [columns, setColumns] = useState(8)
   function resize(value: number) {
     setColumns(Math.min(9, Math.max(5, value)))
@@ -140,12 +137,13 @@ function Examples({ organization, language }: { organization: boolean; language:
         onSelection={select}
         onSaved={refresh}
         language={language}
-        labels={messages}
+        locale={locale}
+        t={t}
       />
       {!organization && (
         <hr
           className="divider"
-          aria-label={messages.resize}
+          aria-label={t('resize')}
           aria-orientation="vertical"
           aria-controls="safety"
           aria-valuemin={5}
@@ -182,9 +180,10 @@ function Examples({ organization, language }: { organization: boolean; language:
         id={organization ? 'unitCard' : 'card'}
         record={record}
         language={language}
-        labels={messages}
+        locale={locale}
+        t={t}
       />
-      {!organization && <WidgetHost id="technical" language={language} labels={messages} />}
+      {!organization && <WidgetHost id="technical" language={language} locale={locale} t={t} />}
     </div>
   )
 }

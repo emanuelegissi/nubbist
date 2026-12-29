@@ -7,7 +7,8 @@
   },
   "dependencies": {
     "@nubbist/contracts": "*",
-    "@nubbist/widget-sdk": "*"
+    "@nubbist/widget-sdk": "*",
+    "@nubbist/i18n": "*"
   },
   "devDependencies": {
     "vite": "8.4.6"

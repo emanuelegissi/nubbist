@@ -7,6 +7,7 @@
     "./field": "./src/field.ts"
   },
   "dependencies": {
-    "@nubbist/contracts": "*"
+    "@nubbist/contracts": "*",
+    "@nubbist/i18n": "*"
   }
 }

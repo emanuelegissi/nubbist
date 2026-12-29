@@ -1,40 +1,14 @@
 import type { Detail } from '@nubbist/contracts'
 import { trainingExcess } from '@nubbist/contracts/training'
+import { dateFormatter } from '@nubbist/i18n'
+import { createCatalog } from '@nubbist/i18n/messages'
 import { formatNumber, initialize, loadDuration } from '@nubbist/widget-sdk'
 import './card.css'
 
-const messages = {
-  en: {
-    unitEmpty: 'Select a unit to see its details.',
-    unitLoading: 'Loading unit…',
-    unitFailed: 'Unit unavailable.',
-    type: 'Type',
-    staff: 'Staff',
-    sample: 'Sample',
-    empty: 'Select a course to see its details.',
-    loading: 'Loading course…',
-    failed: 'Course unavailable.',
-    date: 'Start date',
-    employee: 'Employee',
-    duration: 'Duration',
-    unavailable: 'Duration unavailable',
-  },
-  it: {
-    unitEmpty: 'Seleziona un’unità per visualizzarne i dettagli.',
-    unitLoading: 'Caricamento unità…',
-    unitFailed: 'Unità non disponibile.',
-    type: 'Tipo',
-    staff: 'Personale',
-    sample: 'Esempio',
-    empty: 'Seleziona un corso per visualizzarne i dettagli.',
-    loading: 'Caricamento del corso…',
-    failed: 'Corso non disponibile.',
-    date: 'Data di inizio',
-    employee: 'Dipendente',
-    duration: 'Durata',
-    unavailable: 'Durata non disponibile',
-  },
-}
+import en from '../locales/en/card.json' with { type: 'json' }
+import it from '../locales/it/card.json' with { type: 'json' }
+
+const catalog = createCatalog('card', en, it)
 
 const main = document.createElement('main')
 main.setAttribute('aria-live', 'polite')
@@ -58,7 +32,7 @@ async function start() {
     cleanup?.()
     cleanup = undefined
     const { i18n } = sdk
-    const text = messages[i18n.language]
+    const t = catalog.getFixedT(i18n.language)
     document.documentElement.lang = i18n.language
     main.classList.toggle(
       'excess',
@@ -69,8 +43,8 @@ async function start() {
     if (typeof state === 'string') {
       main.textContent =
         sdk.config.group === 'units'
-          ? { empty: text.unitEmpty, loading: text.unitLoading, failed: text.unitFailed }[state]
-          : text[state]
+          ? { empty: t('unitEmpty'), loading: t('unitLoading'), failed: t('unitFailed') }[state]
+          : t(state)
       return
     }
     const title = document.createElement('h1')
@@ -85,20 +59,15 @@ async function start() {
       return data
     }
     if ('name' in state) {
-      add(text.type, state.type)
-      add(text.staff, formatNumber(state.staff, i18n.locale, 'integer'))
+      add(t('type'), state.type)
+      add(t('staff'), formatNumber(state.staff, i18n.locale, 'integer'))
       main.replaceChildren(title, fields)
       return
     }
-    add(
-      text.date,
-      new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'medium', timeZone: i18n.timeZone }).format(
-        new Date(state.startsOn),
-      ),
-    )
-    add(text.employee, state.employee)
-    add(text.sample, formatNumber(state.sample, i18n.locale, 'decimal'))
-    const duration = add(text.duration, text.unavailable)
+    add(t('date'), dateFormatter(i18n.locale, i18n.timeZone).format(new Date(state.startsOn)))
+    add(t('employee'), state.employee)
+    add(t('sample'), formatNumber(state.sample, i18n.locale, 'decimal'))
+    const duration = add(t('duration'), t('unavailable'))
     main.replaceChildren(title, fields)
     cleanup = plugin?.render(duration, { value: state.durationSeconds, i18n })
   }

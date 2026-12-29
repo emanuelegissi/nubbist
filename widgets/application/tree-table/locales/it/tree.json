@@ -1,0 +1,14 @@
+{
+  "columns": ["Unità", "Tipo", "Personale"],
+  "tree": "Albero",
+  "flat": "Elenco",
+  "expand": "Espandi tutto",
+  "collapse": "Comprimi tutto",
+  "level": "Livello",
+  "expanded": "espanso",
+  "collapsed": "compresso",
+  "hint": "Usa ← e → sui rami. Premi Invio sul personale per modificare.",
+  "flatHint": "Premi Invio sul personale per modificare.",
+  "limit": "L’albero richiede tutte le unità (massimo {{limit}}). Usa la tabella standard per più dati.",
+  "invalid": "Impossibile visualizzare questa gerarchia."
+}
