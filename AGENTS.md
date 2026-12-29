@@ -37,14 +37,18 @@ in §2 is the reference application.
   and target frames by stable `data-widget` IDs in browser tests.
   Keep the Safety divider in the host CSS grid and preserve live frames.
   Preserve the scripts-only sandbox, per-instance channel and CSP in both modes.
-  Register the synthetic credential probe only in Playwright. Phase 1 must
-  verify real API isolation and enforce metadata policy on every connection.
+  Exercise real session isolation in Playwright with a disposable home.
+  Phase 1 must enforce metadata policy on every document connection.
 - Open `.nubbist/home.sqlite` through `openHome` before starting the demo.
   Append home migrations in `apps/server/src/home.ts`. Keep home versioning
   and owner protections separate from business databases and demo seeds.
 - Run `npm run setup-owner` once in a local terminal for first-owner setup.
   Keep passwords out of arguments and logs. Test credentials and concurrent
   setup only with synthetic users in temporary or in-memory homes.
+- Keep home open until Fastify closes. Use the same-origin `/api/auth`
+  endpoints for host sessions. Require HTTPS in deployment. Allow HTTP
+  only on loopback with `npm run dev` or `npm start -- --loopback-http`.
+  Never log cookies, passwords or tokens. Keep demo routes independent.
 - Seed `.nubbist/units.sqlite` separately from `examples/units/fixture.sql`.
   Require one complete result of up to 100 units. Expand locally, keep
   parents read-only and allow only checked staff updates. The 1,000-row

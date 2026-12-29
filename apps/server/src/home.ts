@@ -93,6 +93,31 @@ export const migrations: readonly string[] = [
     derived_key BLOB NOT NULL
   ) STRICT;
   `,
+  `
+  CREATE TABLE sessions (
+    token_digest BLOB PRIMARY KEY CHECK (length(token_digest) = 32),
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX sessions_by_user ON sessions(user_id);
+  CREATE INDEX sessions_by_expiry ON sessions(expires_at);
+
+  CREATE TRIGGER revoke_on_deactivation AFTER UPDATE OF active ON users
+  WHEN NEW.active = 0
+  BEGIN
+    DELETE FROM sessions WHERE user_id = OLD.id;
+  END;
+
+  CREATE TRIGGER revoke_on_password_change AFTER UPDATE ON local_credentials
+  BEGIN
+    DELETE FROM sessions WHERE user_id = OLD.user_id;
+  END;
+
+  CREATE TRIGGER revoke_on_credential_removal AFTER DELETE ON local_credentials
+  BEGIN
+    DELETE FROM sessions WHERE user_id = OLD.user_id;
+  END;
+  `,
 ]
 
 export function migrateHome(db: ReturnType<typeof openDatabase>, steps: readonly string[]) {

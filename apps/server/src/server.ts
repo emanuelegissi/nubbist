@@ -1,11 +1,21 @@
 import fastifyStatic from '@fastify/static'
 import Fastify from 'fastify'
+import { registerAuth } from './auth.ts'
+import { openHome } from './home.ts'
 import { registerTraining } from './training.ts'
 import { registerUnits } from './units.ts'
 import { registerWidgets } from './widgets.ts'
 
-export function createServer(webRoot?: string, fixture = ':memory:', units = ':memory:') {
+export function createServer(
+  webRoot?: string,
+  fixture = ':memory:',
+  units = ':memory:',
+  { home = ':memory:', loopbackHttp = false } = {},
+) {
   const app = Fastify()
+  const db = openHome(home)
+  app.addHook('onClose', async () => db.close())
+  app.register(registerAuth, { prefix: '/api/auth', db, loopbackHttp })
   registerWidgets(app)
   registerTraining(app, fixture)
   registerUnits(app, units)

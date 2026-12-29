@@ -40,8 +40,8 @@ check does not open a database.
 ## Home database and first owner
 
 Both startup modes initialize `.nubbist/home.sqlite` before opening the demo
-databases or listening for requests. The server closes the home connection
-after migration. Playwright uses `npm start -- --memory` to keep all three
+databases or listening for requests. Fastify keeps home open until shutdown.
+Playwright uses `npm start -- --memory` to keep all three
 databases in memory. To reset a demo, stop the server and remove only its
 `training.sqlite` or `units.sqlite` file. Keep `home.sqlite` intact.
 
@@ -52,8 +52,7 @@ or deleted. Once it has an active member, add another active owner before
 removing or deactivating the last one. No accounts or credentials are seeded.
 
 The instance defaults to language `en` and locale `en-US`. User overrides
-are nullable. The demo still uses its existing browser preferences and has
-no authentication, sessions or document registration.
+are nullable. The demo uses its existing browser preferences independently of login.
 
 Home migrations live in `apps/server/src/home.ts`. Append SQL in order,
 without transaction statements. The SQLite adapter commits all pending
@@ -87,7 +86,45 @@ Credentials use asynchronous Node.js scrypt. Profile 1 stores the algorithm,
 version, work factors (`N=131072`, `r=8`, `p=1`), a random 16-byte salt and
 a 32-byte derived key. Verification rejects unknown profiles and compares
 keys with `timingSafeEqual`. Creating an owner does not restrict access to
-the synthetic demo. Sign-in and sessions remain future work.
+the synthetic demo.
+
+### Authentication API
+
+Home schema version 3 adds server-side sessions. There is no login screen yet.
+Use the same origin as the shell. Send credentials only in the JSON request
+body. Never put passwords or tokens in URLs or logs.
+
+| Request | Successful response |
+|---|---|
+| `POST /api/auth/login` with JSON fields `username` and `password` | 200 with `id` and `username`, plus a new session cookie |
+| `GET /api/auth/me` | 200 with the current active user's `id` and `username` |
+| `POST /api/auth/logout` without a body | 204, revokes the presented session and clears the cookie |
+
+Both POSTs require an exact matching `Origin` including scheme and port.
+Missing or foreign origins return 403. Authentication failures return a
+generic 401. Authentication responses use `Cache-Control: no-store`.
+The server allows five login attempts per peer IP per fixed minute and two
+concurrent password checks across the instance. A 429 includes `Retry-After`.
+Limits are in memory and reset on restart. Clients behind a reverse proxy
+share the proxy's limit. Forwarded IP headers are ignored.
+
+**Deployment requires HTTPS.** Terminate TLS at a trusted reverse proxy
+that validates and preserves the public Host, passes Origin unchanged and
+keeps the loopback backend private. Use `npm start` without development
+flags. The `__Host-nubbist` cookie uses `Secure`, `HttpOnly`, `SameSite=Strict`
+and `Path=/`. Keep cookies and authentication bodies out of proxy logs.
+
+**Local HTTP development** uses `npm run dev` or, after building,
+`npm start -- --loopback-http`. This explicitly enables a separate
+`nubbist_dev` cookie without `Secure` only for loopback peers and hosts.
+Do not expose this mode through a reverse proxy.
+
+A session lasts eight hours from login and survives a server restart.
+Home stores only the SHA-256 digest of a random 32-byte token, the user ID
+and the expiry in Unix milliseconds. Login replaces the presented session
+and removes expired rows. Expiry is enforced on every lookup. Deactivation
+and credential changes revoke all sessions for that user. Identity lookup
+does not confer document permissions.
 
 ## Organizational structure and Tree Table
 
@@ -230,7 +267,7 @@ fixture. Vitest also checks reopening temporary SQLite files.
 - Each Table instance gets one bounded projection for a department and one
   employee. The first two enrolments in each table allow edits. The last
   shows a lock. Its duration can still be copied.
-  There is no authentication. These are local demo routes.
+  These local demo routes remain unauthenticated.
 - The host binds the group and checks the editable keys. Fastify independently
   checks the allowlist, department, employee and expected stored minutes.
   A duration edit changes only `enrolments.minutes` in a transaction.
@@ -455,10 +492,10 @@ Use `npm run format` to apply formatting locally.
 ## Next steps
 
 See the [Phase 0 review and closure](docs/phase-0-review.md). The browser
-boundary check registers a synthetic cookie-protected route only inside
-Playwright. Normal startup has no such endpoint. Phase 1 must verify real
-sessions, authenticated API isolation and mandatory metadata authorization
-on every document connection before admitting real data.
+boundary check signs in against a disposable home and verifies that sandboxed
+widgets cannot read cookies or fetch the authenticated identity. Phase 1 must
+still enforce metadata authorization on every document connection before
+admitting real data.
 
 Review the changes after each task. Keep the plan and project instructions
 with the repository so new Codex conversations can read them.

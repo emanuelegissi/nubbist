@@ -31,8 +31,11 @@ export async function verifyPassword(db: Home, userId: string, password: string)
     row.salt.length !== saltBytes ||
     !(row.derived_key instanceof Uint8Array) ||
     row.derived_key.length !== keyBytes
-  )
+  ) {
+    // Unknown accounts still incur the same scrypt work as an incorrect password.
+    await derive(password, Buffer.alloc(saltBytes))
     return false
+  }
   return timingSafeEqual(await derive(password, row.salt), row.derived_key)
 }
 

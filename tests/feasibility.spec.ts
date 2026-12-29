@@ -1,5 +1,9 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { expect, type Locator, test } from '@playwright/test'
+import { createFirstOwner } from '../apps/server/src/credentials.js'
+import { openHome } from '../apps/server/src/home.js'
 import { createServer } from '../apps/server/src/server.js'
 import { cell, clickCell, point } from './grid.js'
 
@@ -153,30 +157,42 @@ test('dragging over both frames and using the keyboard preserves the live Safety
   await expect(card.getByRole('heading')).toHaveText('First aid')
 })
 
-test('only the host reaches a test-only cookie-protected endpoint', async ({
-  page,
-  context,
-  request,
-}) => {
-  const endpoint = '/api/test-boundary'
-  expect((await request.get(endpoint)).status()).toBe(404)
-  const app = createServer(resolve('apps/web/dist'))
-  const secret = crypto.randomUUID()
-  const arrivals: boolean[] = []
-  app.get(endpoint, async (req, reply) => {
-    const authorized = req.headers.cookie === `probe=${secret}`
-    arrivals.push(authorized)
-    reply.header('Cache-Control', 'no-store')
-    return reply.code(authorized ? 200 : 401).send()
+test('only the signed-in host can reach the session API', async ({ page }) => {
+  const endpoint = '/api/auth/me'
+  const directory = mkdtempSync(resolve(tmpdir(), 'nubbist-auth-'))
+  const home = resolve(directory, 'home.sqlite')
+  const password = crypto.randomUUID()
+  const db = openHome(home)
+  try {
+    await createFirstOwner(db, 'alice', password)
+  } finally {
+    db.close()
+  }
+  const app = createServer(resolve('apps/web/dist'), undefined, undefined, {
+    home,
+    loopbackHttp: true,
+  })
+  let arrivals = 0
+  app.addHook('onRequest', async (request) => {
+    if (request.url === endpoint) arrivals++
   })
   try {
     const origin = await app.listen({ host: '127.0.0.1', port: 0 })
     await page.goto(origin)
     const host = () => page.evaluate(async (url) => (await fetch(url)).status, endpoint)
     expect(await host()).toBe(401)
-    await context.addCookies([{ url: origin, name: 'probe', value: secret, httpOnly: true }])
+    const status = await page.evaluate(async (password) => {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'alice', password }),
+      })
+      return response.status
+    }, password)
+    expect(status).toBe(200)
+    expect(await page.evaluate(() => document.cookie)).toBe('')
     expect(await host()).toBe(200)
-    expect(arrivals).toEqual([false, true])
+    expect(arrivals).toBe(2)
     for (const id of ['safety', 'technical', 'card']) {
       const frame = page.frameLocator(`[data-widget=${id}] iframe`)
       await expect(frame.locator('html')).toHaveAttribute('data-session', /.+/)
@@ -205,8 +221,12 @@ test('only the host reaches a test-only cookie-protected endpoint', async ({
       expect(blocked).toBe('connect-src')
     }
     expect(await host()).toBe(200)
-    expect(arrivals).toEqual([false, true, true])
+    expect(arrivals).toBe(3)
   } finally {
+    await page.close()
+    // Chromium can leave speculative connections open on this disposable server.
+    app.server.closeAllConnections()
     await app.close()
+    rmSync(directory, { recursive: true })
   }
 })
