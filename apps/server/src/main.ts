@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { openHome } from './home.ts'
 import { createServer } from './server.ts'
 
 const webRoot = process.argv.includes('--dev')
@@ -8,6 +9,7 @@ const webRoot = process.argv.includes('--dev')
 const directory = resolve(import.meta.dirname, '../../../.nubbist')
 const memory = process.argv.includes('--memory')
 if (!memory) mkdirSync(directory, { recursive: true })
+openHome(memory ? ':memory:' : resolve(directory, 'home.sqlite')).close()
 const server = createServer(
   webRoot,
   memory ? ':memory:' : resolve(directory, 'training.sqlite'),

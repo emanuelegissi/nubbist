@@ -39,6 +39,9 @@ in §2 is the reference application.
   Preserve the scripts-only sandbox, per-instance channel and CSP in both modes.
   Register the synthetic credential probe only in Playwright. Phase 1 must
   verify real API isolation and enforce metadata policy on every connection.
+- Open `.nubbist/home.sqlite` through `openHome` before starting the demo.
+  Append home migrations in `apps/server/src/home.ts`. Keep home versioning
+  and owner protections separate from business databases and demo seeds.
 - Seed `.nubbist/units.sqlite` separately from `examples/units/fixture.sql`.
   Require one complete result of up to 100 units. Expand locally, keep
   parents read-only and allow only checked staff updates. The 1,000-row

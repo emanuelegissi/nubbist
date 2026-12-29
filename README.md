@@ -37,6 +37,30 @@ The shell requests `GET /api/health` on load and on **Check again**.
 A response of `{"status":"ok"}` confirms the server is reachable. This
 check does not open a database.
 
+## Phase 1.1 home database
+
+Both startup modes initialize `.nubbist/home.sqlite` before opening the demo
+databases or listening for requests. The server closes the home connection
+after migration. Playwright uses `npm start -- --memory` to keep all three
+databases in memory. To reset a demo, stop the server and remove only its
+`training.sqlite` or `units.sqlite` file. Keep `home.sqlite` intact.
+
+Schema version 1 stores users, groups, many-to-many memberships and a single
+instance settings row. Users and groups have immutable text IDs independent
+of their names. The reserved `owner` group starts empty and cannot be renamed
+or deleted. Once it has an active member, add another active owner before
+removing or deactivating the last one. No accounts or credentials are seeded.
+
+The instance defaults to language `en` and locale `en-US`. User overrides
+are nullable. The demo still uses its existing browser preferences and has
+no authentication, sessions or document registration.
+
+Home migrations live in `apps/server/src/home.ts`. Append SQL in order,
+without transaction statements. The SQLite adapter commits all pending
+steps and their `PRAGMA user_version` updates together. A failure rolls back
+the batch and stops startup. A current home needs no writes. If the schema
+is newer, use a compatible server build and leave the version marker intact.
+
 ## Organizational structure and Tree Table
 
 Choose **Organizational structure** in the header. The first two branch
