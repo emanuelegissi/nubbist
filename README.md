@@ -50,6 +50,11 @@ An expired or revoked session returns to sign-in. Connection failures offer
 a retry. Too many login attempts disable submission for the server's
 `Retry-After` interval. A failed sign-out leaves the action available to retry.
 
+Any signed-in user can choose **Change password** on the account screen.
+Enter the current password and the new password twice. Success signs you out
+on every device. Sign in again with the new password. For a forgotten
+password, contact another active owner.
+
 Choose **Open the demo** from either screen or visit `/?demo` directly.
 The demo is public and independent of the session. Opening it does not
 sign you out. Select the Nubbist logo to return to the account screen.
@@ -137,6 +142,12 @@ a 32-byte derived key. Verification rejects unknown profiles and compares
 keys with `timingSafeEqual`. Creating an owner does not restrict access to
 the synthetic demo.
 
+New usernames and passwords must fit single-line browser inputs. Each
+field can occupy up to 16 KiB as a UTF-8 JSON string, including quotes
+and escapes. Login and self-service password change accept up to 33 KiB
+for the pair and JSON keys. Administrative creation and reset retain their
+16 KiB request limits.
+
 ### Authentication API
 
 Home schema version 3 adds server-side sessions.
@@ -149,6 +160,7 @@ body. Never put passwords or tokens in URLs or logs.
 | `POST /api/auth/login` with JSON fields `username` and `password` | 200 with the profile and a new session cookie |
 | `GET /api/auth/me` | 200 with the current active user's profile |
 | `POST /api/auth/preferences` | 200 with the updated profile for the current session |
+| `POST /api/auth/password` with `currentPassword` and `newPassword` | 204, changes the current user's password, revokes all their sessions and clears the cookie |
 | `POST /api/auth/logout` without a body | 204, revokes the presented session and clears the cookie |
 
 The profile contains `id`, `username`, `language`, `locale` and the boolean
@@ -166,10 +178,16 @@ Authentication and administration writes require an exact matching
 The Vite proxy preserves Host so Origin checks work in development.
 Missing or foreign origins return 403. Authentication failures return a
 generic 401. Authentication responses use `Cache-Control: no-store`.
-The server allows five login attempts per peer IP per fixed minute and two
-concurrent password checks across the instance. A 429 includes `Retry-After`.
+For a signed-in password change, the server verifies the current password
+and checks the session again inside the credential transaction. A wrong
+current password returns 400 (`incorrect_password`). The browser checks
+confirmation locally. The account ID header also guards this operation.
+
+The server allows five login attempts per peer IP and five self-service
+password change attempts per account per fixed minute. These routes share
+a limit of two concurrent password checks across the instance. A 429 includes `Retry-After`.
 Limits are in memory and reset on restart. Clients behind a reverse proxy
-share the proxy's limit. Forwarded IP headers are ignored.
+share the proxy's login limit. Forwarded IP headers are ignored.
 
 **Deployment requires HTTPS.** Terminate TLS at a trusted reverse proxy
 that validates and preserves the public Host, passes Origin unchanged and

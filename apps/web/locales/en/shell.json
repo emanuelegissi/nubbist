@@ -43,5 +43,15 @@
   "preferencesFailed": "Could not save your preferences. Please try again.",
   "example": "Example",
   "administration": "Administration",
-  "adminDenied": "You do not have access to administration."
+  "adminDenied": "You do not have access to administration.",
+  "changePassword": "Change password",
+  "currentPassword": "Current password",
+  "newPassword": "New password",
+  "confirmPassword": "Confirm new password",
+  "passwordWarning": "This signs you out on all devices. Sign in again with your new password.",
+  "passwordMismatch": "The new passwords do not match.",
+  "passwordWrong": "The current password is incorrect.",
+  "passwordInvalid": "Enter a nonempty new password that fits the size limit (16 KiB as JSON).",
+  "passwordChanged": "Password changed. Sign in again.",
+  "cancel": "Cancel"
 }

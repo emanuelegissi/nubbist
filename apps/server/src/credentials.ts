@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
+import { newUser } from '@nubbist/contracts/admin'
 import type { openHome } from './home.ts'
 
 type Home = ReturnType<typeof openHome>
@@ -74,8 +75,9 @@ export function hasOwner(db: Home) {
 }
 
 export async function createFirstOwner(db: Home, username: string, password: string) {
-  const name = username.trim()
-  if (!name || !password) throw new Error('Username and password are required')
+  const input = newUser.safeParse({ username, password })
+  if (!input.success) throw new Error('Valid username and password are required')
+  const name = input.data.username
   if (hasOwner(db)) throw new Error('Owner already configured')
 
   const id = randomUUID()

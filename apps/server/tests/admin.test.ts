@@ -316,3 +316,123 @@ test('invalid inputs and unknown targets never leak request bodies or create aud
   })
   expect(audit()).toEqual([])
 })
+
+test('credential inputs remain usable in the browser and within the login request limit', async () => {
+  const { admin, signIn, audit } = fixture()
+  for (const username of ['a'.repeat(16400), 'two\nlines', 'ì'.repeat(8192)]) {
+    expect((await admin('PATCH', 'users/b', { username })).statusCode).toBe(400)
+  }
+  expect((await admin('POST', 'users/b/password', { password: 'a\rb' })).statusCode).toBe(400)
+  expect(audit()).toEqual([])
+  expect((await signIn('bob')).statusCode).toBe(200)
+  const username = 'a'.repeat(16382)
+  expect((await admin('PATCH', 'users/b', { username })).statusCode).toBe(204)
+  expect((await signIn(username)).statusCode).toBe(200)
+})
+
+function changeRequest() {
+  return {
+    method: 'POST' as const,
+    url: '/api/auth/password',
+    headers: { ...headers, cookie: bobCookie, 'x-nubbist-user': 'b' },
+    payload: { currentPassword: password, newPassword: ' replacement ' },
+  }
+}
+
+test('self-service requires a live session, same origin, matching account and strict input', async () => {
+  const { app, me, audit } = fixture()
+  const change = changeRequest()
+  for (const [extra, expected] of [
+    [{ cookie: '' }, 401],
+    [{ origin: 'https://other.test' }, 403],
+    [{ origin: '' }, 403],
+    [{ 'x-nubbist-user': ownerId }, 409],
+  ] as const) {
+    const response = await app.inject({ ...change, headers: { ...change.headers, ...extra } })
+    expect(response.statusCode).toBe(expected)
+  }
+  for (const extra of [
+    { id: ownerId },
+    { currentPassword: '' },
+    { newPassword: '' },
+    { newPassword: 'a'.repeat(16400) },
+  ]) {
+    const response = await app.inject({ ...change, payload: { ...change.payload, ...extra } })
+    expect(response.statusCode).toBe(400)
+    expect(response.json()).toEqual({ error: 'invalid_request' })
+  }
+  expect((await me(bobCookie)).statusCode).toBe(200)
+  expect(audit()).toEqual([])
+})
+
+test('non-owner password change verifies the old password and revokes only their sessions', async () => {
+  const { app, signIn, me, audit } = fixture()
+  const change = changeRequest()
+  const second = (await signIn('bob')).cookies[0]
+  const wrong = await app.inject({
+    ...change,
+    payload: { ...change.payload, currentPassword: 'wrong' },
+  })
+  expect(wrong.statusCode).toBe(400)
+  expect(wrong.json()).toEqual({ error: 'incorrect_password' })
+  expect((await me(bobCookie)).statusCode).toBe(200)
+  const response = await app.inject(change)
+  expect(response.statusCode).toBe(204)
+  expect(response.body).toBe('')
+  expect(response.cookies[0]).toMatchObject({
+    name: '__Host-nubbist',
+    value: '',
+    maxAge: 0,
+    secure: true,
+    httpOnly: true,
+    sameSite: 'Strict',
+  })
+  expect((await me(bobCookie)).statusCode).toBe(401)
+  expect((await me(`${second.name}=${second.value}`)).statusCode).toBe(401)
+  expect((await me(ownerCookie)).statusCode).toBe(200)
+  expect((await signIn('bob')).statusCode).toBe(401)
+  expect((await signIn('bob', change.payload.newPassword)).statusCode).toBe(200)
+  expect(audit()).toEqual([])
+})
+
+test('revocation while hashing cancels a self-service password change', async () => {
+  const { app, db, signIn } = fixture()
+  const hash = credentials.hashPassword
+  const spy = vi.spyOn(credentials, 'hashPassword').mockImplementationOnce(async (secret) => {
+    const result = await hash(secret)
+    db.run("DELETE FROM sessions WHERE user_id = 'b'")
+    return result
+  })
+  try {
+    expect((await app.inject(changeRequest())).statusCode).toBe(401)
+    expect((await signIn('bob')).statusCode).toBe(200)
+  } finally {
+    spy.mockRestore()
+  }
+})
+
+test('failed session revocation rolls back the changed password', async () => {
+  const { app, db, signIn, me } = fixture()
+  db.exec(`CREATE TRIGGER stop_revoke BEFORE DELETE ON sessions
+    BEGIN SELECT RAISE(ABORT, 'synthetic rollback'); END`)
+  const result = await app.inject(changeRequest())
+  expect(result.statusCode).toBe(500)
+  expect(result.json()).toEqual({ error: 'authentication_failed' })
+  expect((await me(bobCookie)).statusCode).toBe(200)
+  expect((await signIn('bob')).statusCode).toBe(200)
+})
+
+test('incorrect password checks are limited per account without blocking login', async () => {
+  const { app, signIn } = fixture()
+  const spy = vi.spyOn(credentials, 'verifyPassword').mockResolvedValue(false)
+  try {
+    for (let i = 0; i < 5; i++) expect((await app.inject(changeRequest())).statusCode).toBe(400)
+    const result = await app.inject(changeRequest())
+    expect(result.statusCode).toBe(429)
+    expect(result.headers['retry-after']).toBeDefined()
+    expect(spy).toHaveBeenCalledTimes(5)
+  } finally {
+    spy.mockRestore()
+  }
+  expect((await signIn('bob')).statusCode).toBe(200)
+})

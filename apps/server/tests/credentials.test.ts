@@ -98,3 +98,11 @@ test('blank usernames and empty passwords are rejected', async () => {
   await expect(createFirstOwner(db, 'alice', '')).rejects.toThrow(/required/)
   expect(db.all('SELECT * FROM users')).toEqual([])
 })
+
+test('setup rejects credentials that cannot be represented on the login screen', async () => {
+  const db = openHome(':memory:')
+  onTestFinished(() => db.close())
+  await expect(createFirstOwner(db, 'ali\0ce', secret)).rejects.toThrow(/required/)
+  await expect(createFirstOwner(db, 'alice', 'a'.repeat(16400))).rejects.toThrow(/required/)
+  expect(db.all('SELECT * FROM users')).toEqual([])
+})

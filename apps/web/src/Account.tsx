@@ -1,7 +1,9 @@
 import {
   Anchor,
   Button,
+  Group,
   Loader,
+  Modal,
   NativeSelect,
   Paper,
   PasswordInput,
@@ -21,12 +23,14 @@ import {
 } from '@nubbist/i18n'
 import { type FormEvent, lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import type { AccessLoss } from './admin'
-import { authenticate, type Identity, instanceDefaults } from './auth'
+import { authenticate, changePassword, type Identity, instanceDefaults } from './auth'
 import { Languages, type Translate, useShell } from './i18n'
+import { Password } from './Password'
 
 const Administration = lazy(() => import('./Administration'))
 
-type State = 'checking' | 'anonymous' | 'expired' | 'network' | 'unavailable' | Identity
+type State =
+  'passwordChanged' | 'checking' | 'anonymous' | 'expired' | 'network' | 'unavailable' | Identity
 
 export function Account() {
   const [admin, setAdmin] = useState(() => new URLSearchParams(location.search).has('admin'))
@@ -228,6 +232,17 @@ export function Account() {
                 {t('logoutFailed')}
               </Text>
             )}
+            <ChangePassword
+              key={state.id}
+              user={state}
+              t={t}
+              disabled={saving || signingOut}
+              setSaving={setSaving}
+              onEnd={(result) => {
+                setDenied(false)
+                setState(result)
+              }}
+            />
             <Button
               color="var(--action-primary)"
               radius="md"
@@ -249,6 +264,7 @@ export function Account() {
           <Login
             t={t}
             expired={state === 'expired'}
+            changed={state === 'passwordChanged'}
             onLogin={(user) => {
               setSaveError(false)
               setLogoutFailed(false)
@@ -275,10 +291,12 @@ export function Account() {
 function Login({
   t,
   expired,
+  changed,
   onLogin,
 }: {
   t: Translate
   expired: boolean
+  changed: boolean
   onLogin: (user: Identity) => void
 }) {
   const [visible, setVisible] = useState(false)
@@ -286,20 +304,7 @@ function Login({
   const [error, setError] = useState<'expired' | 'invalid' | 'network' | 'unavailable' | null>(
     expired ? 'expired' : null,
   )
-  const [until, setUntil] = useState(0)
-  const [seconds, setSeconds] = useState(0)
-
-  useEffect(() => {
-    if (!until) return
-    function update() {
-      const left = Math.max(0, Math.ceil((until - Date.now()) / 1000))
-      setSeconds(left)
-      if (!left) setUntil(0)
-    }
-    update()
-    const timer = window.setInterval(update, 1000)
-    return () => window.clearInterval(timer)
-  }, [until])
+  const { until, setUntil, seconds } = useRetryTimer()
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -318,6 +323,11 @@ function Login({
     <form method="post" onSubmit={submit}>
       <Stack gap="md">
         <Title order={1}>{t('signIn')}</Title>
+        {changed && !error && !seconds && (
+          <Text role="status" size="sm">
+            {t('passwordChanged')}
+          </Text>
+        )}
         <TextInput
           name="username"
           label={t('username')}
@@ -363,5 +373,117 @@ function Login({
         </Button>
       </Stack>
     </form>
+  )
+}
+
+function useRetryTimer() {
+  const [until, setUntil] = useState(0)
+  const [seconds, setSeconds] = useState(0)
+
+  useEffect(() => {
+    if (!until) return
+    function update() {
+      const left = Math.max(0, Math.ceil((until - Date.now()) / 1000))
+      setSeconds(left)
+      if (!left) setUntil(0)
+    }
+    update()
+    const timer = window.setInterval(update, 1000)
+    return () => window.clearInterval(timer)
+  }, [until])
+
+  return { until, setUntil, seconds }
+}
+
+function ChangePassword({
+  user,
+  t,
+  disabled,
+  setSaving,
+  onEnd,
+}: {
+  user: Identity
+  t: Translate
+  disabled: boolean
+  setSaving: (saving: boolean) => void
+  onEnd: (result: 'expired' | 'passwordChanged') => void
+}) {
+  const [opened, setOpened] = useState(false)
+  const [error, setError] = useState<Parameters<Translate>[0]>()
+  const { until, setUntil, seconds } = useRetryTimer()
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (disabled || until) return
+    const form = new FormData(event.currentTarget)
+    const currentPassword = String(form.get('currentPassword') ?? '')
+    const newPassword = String(form.get('newPassword') ?? '')
+    if (newPassword !== form.get('confirm')) return setError('passwordMismatch')
+    setError(undefined)
+    setSaving(true)
+    const result = await changePassword(user.id, { currentPassword, newPassword })
+    setSaving(false)
+    if (result === 'passwordChanged' || result === 'expired') onEnd(result)
+    else if (typeof result === 'number') setUntil(result)
+    else setError(result)
+  }
+
+  return (
+    <>
+      <Button
+        variant="default"
+        radius="md"
+        disabled={disabled}
+        onClick={() => {
+          setError(undefined)
+          setOpened(true)
+        }}
+      >
+        {t('changePassword')}
+      </Button>
+      <Modal
+        opened={opened}
+        onClose={() => {
+          if (!disabled) setOpened(false)
+        }}
+        title={t('changePassword')}
+        centered
+        size="sm"
+        withCloseButton={false}
+      >
+        <form method="post" onSubmit={submit}>
+          <Stack gap="sm">
+            <input type="hidden" name="username" autoComplete="username" value={user.username} />
+            <Password current name="currentPassword" label={t('currentPassword')} t={t} />
+            <Password name="newPassword" label={t('newPassword')} t={t} />
+            <Password name="confirm" label={t('confirmPassword')} t={t} />
+            <Text size="sm">{t('passwordWarning')}</Text>
+            {error && (
+              <Text size="sm" role="alert" c="var(--error-fg)">
+                {t(error)}
+              </Text>
+            )}
+            {seconds > 0 && (
+              <Text size="sm" role="alert" c="var(--error-fg)">
+                {t('limited', { seconds })}
+              </Text>
+            )}
+            <Group justify="flex-end">
+              <Button variant="default" disabled={disabled} onClick={() => setOpened(false)}>
+                {t('cancel')}
+              </Button>
+              <Button
+                color="var(--action-primary)"
+                type="submit"
+                loading={disabled}
+                disabled={!!until}
+              >
+                {t('changePassword')}
+              </Button>
+            </Group>
+          </Stack>
+        </form>
+      </Modal>
+    </>
   )
 }

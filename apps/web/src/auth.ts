@@ -38,25 +38,8 @@ export async function authenticate(
   input?: FormData | { id: string; change: Partial<Preferences> },
   signal?: AbortSignal,
 ): Promise<Result> {
-  const timeout = AbortSignal.timeout(10_000)
   try {
-    const headers = new Headers()
-    if (input) headers.set('Content-Type', 'application/json')
-    const body =
-      input instanceof FormData
-        ? { username: input.get('username'), password: input.get('password') }
-        : input?.change
-    if (input && !(input instanceof FormData))
-      headers.set('X-Nubbist-User', encodeURIComponent(input.id))
-    const response = await fetch(`/api/auth/${action}`, {
-      method: action === 'me' ? 'GET' : 'POST',
-      credentials: 'same-origin',
-      cache: 'no-store',
-      redirect: 'error',
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      headers,
-      body: JSON.stringify(body),
-    })
+    const response = await send(action, input, signal)
     if (
       response.status === 401 ||
       response.status === 409 ||
@@ -85,5 +68,49 @@ export async function authenticate(
     return { status: 'unavailable' }
   } catch (error) {
     return { status: error instanceof SyntaxError ? 'unavailable' : 'network' }
+  }
+}
+
+type PasswordUpdate = { currentPassword: string; newPassword: string }
+
+function send(
+  action: string,
+  input?: FormData | { id: string; change: Partial<Preferences> | PasswordUpdate },
+  signal?: AbortSignal,
+) {
+  const timeout = AbortSignal.timeout(10_000)
+  const headers = new Headers()
+  if (input) headers.set('Content-Type', 'application/json')
+  const body =
+    input instanceof FormData
+      ? { username: input.get('username'), password: input.get('password') }
+      : input?.change
+  if (input && !(input instanceof FormData))
+    headers.set('X-Nubbist-User', encodeURIComponent(input.id))
+  return fetch(`/api/auth/${action}`, {
+    method: action === 'me' ? 'GET' : 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    redirect: 'error',
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    headers,
+    body: JSON.stringify(body),
+  })
+}
+
+export async function changePassword(id: string, change: PasswordUpdate) {
+  try {
+    const response = await send('password', { id, change })
+    if (response.status === 204) return 'passwordChanged'
+    if (response.status === 401 || response.status === 409) return 'expired'
+    if (response.status === 429) return retryAt(response.headers.get('Retry-After'))
+    if (response.status === 413) return 'passwordInvalid'
+    if (response.status === 400)
+      return (await response.json()).error === 'incorrect_password'
+        ? 'passwordWrong'
+        : 'passwordInvalid'
+    return 'unavailable'
+  } catch {
+    return 'network'
   }
 }

@@ -43,5 +43,15 @@
   "preferencesFailed": "Impossibile salvare le preferenze. Riprova.",
   "example": "Esempio",
   "administration": "Amministrazione",
-  "adminDenied": "Non hai accesso all’amministrazione."
+  "adminDenied": "Non hai accesso all’amministrazione.",
+  "changePassword": "Cambia password",
+  "currentPassword": "Password attuale",
+  "newPassword": "Nuova password",
+  "confirmPassword": "Conferma nuova password",
+  "passwordWarning": "Verrai disconnesso da tutti i dispositivi. Accedi di nuovo con la nuova password.",
+  "passwordMismatch": "Le nuove password non coincidono.",
+  "passwordWrong": "La password attuale non è corretta.",
+  "passwordInvalid": "Inserisci una nuova password non vuota entro il limite di 16 KiB in formato JSON.",
+  "passwordChanged": "Password cambiata. Accedi di nuovo.",
+  "cancel": "Annulla"
 }

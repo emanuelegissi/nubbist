@@ -1,6 +1,8 @@
 import { preferenceUpdate } from '@nubbist/contracts'
-import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { credentialFieldBytes, passwordChange } from '@nubbist/contracts/admin'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { isOwner, registerAdmin } from './admin.ts'
+import { hashPassword, storeCredential, verifyPassword } from './credentials.ts'
 import { type Home, lifetimeSeconds, login, resolveUser, revokeSession } from './sessions.ts'
 
 const failure = { error: 'authentication_failed' }
@@ -49,23 +51,30 @@ export async function registerSessionApi(
   const attempts = new Map<string, number>()
   let reset = Date.now() + 60_000
   let pending = 0
+  const bodyLimit = 2 * credentialFieldBytes + 1024
+  function limited(key: string, reply: FastifyReply) {
+    const now = Date.now()
+    if (now >= reset) {
+      attempts.clear()
+      reset = now + 60_000
+    }
+    const count = attempts.get(key) ?? 0
+    if (count >= 5 || pending >= 2) {
+      reply
+        .code(429)
+        .header('Retry-After', Math.ceil((reset - now) / 1000))
+        .send(failure)
+      return true
+    }
+    attempts.set(key, count + 1)
+    return false
+  }
+
   app.post<{ Body: { username?: unknown; password?: unknown } }>(
     '/auth/login',
-    { bodyLimit: 16 * 1024 },
+    { bodyLimit },
     async (request, reply) => {
-      const now = Date.now()
-      if (now >= reset) {
-        attempts.clear()
-        reset = now + 60_000
-      }
-      const count = attempts.get(request.ip) ?? 0
-      if (count >= 5 || pending >= 2) {
-        return reply
-          .code(429)
-          .header('Retry-After', Math.ceil((reset - now) / 1000))
-          .send(failure)
-      }
-      attempts.set(request.ip, count + 1)
+      if (limited(`login:${request.ip}`, reply)) return reply
       const { username, password } = request.body ?? {}
       if (typeof username !== 'string' || typeof password !== 'string' || !password) {
         return reply.code(401).send(failure)
@@ -81,6 +90,39 @@ export async function registerSessionApi(
       }
     },
   )
+
+  app.post('/auth/password', { bodyLimit }, async (request, reply) => {
+    const token = readToken(request)
+    const user = token && resolveUser(db, token)
+    if (!token || !user) return reply.code(401).send(failure)
+    const id = String(user.id)
+    const expected = request.headers['x-nubbist-user']
+    if (expected !== undefined && expected !== encodeURIComponent(id))
+      return reply.code(409).send({ error: 'account_changed' })
+
+    const input = passwordChange.safeParse(request.body)
+    if (!input.success) return reply.code(400).send({ error: 'invalid_request' })
+    if (limited(`password:${id}`, reply)) return reply
+    pending++
+    try {
+      const { currentPassword, newPassword } = input.data
+      if (!(await verifyPassword(db, id, currentPassword))) {
+        return reply.code(400).send({ error: 'incorrect_password' })
+      }
+      const credential = await hashPassword(newPassword)
+      let changed = false
+      db.transaction(() => {
+        // A reset or another change during scrypt also revokes this token.
+        if (resolveUser(db, token)?.id !== id) return
+        storeCredential(db, id, credential)
+        changed = true
+      })
+      if (!changed) return reply.code(401).send(failure)
+      return reply.header('Set-Cookie', cookie('', 0)).code(204).send()
+    } finally {
+      pending--
+    }
+  })
 
   app.get('/auth/defaults', async () =>
     db.get('SELECT language, locale FROM instance_settings WHERE id = 1'),

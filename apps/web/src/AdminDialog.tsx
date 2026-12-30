@@ -1,4 +1,4 @@
-import { Button, Group, Modal, PasswordInput, Stack, Text, TextInput } from '@mantine/core'
+import { Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core'
 import {
   type AdminGroup,
   type AdminUser,
@@ -8,8 +8,9 @@ import {
   passwordReset,
   userChange,
 } from '@nubbist/contracts/admin'
-import { type FormEvent, useLayoutEffect, useRef, useState } from 'react'
+import { type FormEvent, useState } from 'react'
 import { failure, type Message, type Mutation, type TranslateAdmin } from './admin'
+import { Password } from './Password'
 
 export type Edit =
   | { action: 'createUser' | 'createGroup' }
@@ -28,31 +29,6 @@ const warnings = {
   revoke: 'revokeMessage',
   deleteGroup: 'deleteMessage',
 } as const
-
-function Password({ name, label, t }: { name: string; label: string; t: TranslateAdmin }) {
-  const ref = useRef<HTMLInputElement>(null)
-  useLayoutEffect(() => {
-    const input = ref.current
-    return () => {
-      if (input) input.value = ''
-    }
-  }, [])
-  const [visible, setVisible] = useState(false)
-  return (
-    <PasswordInput
-      ref={ref}
-      name={name}
-      label={label}
-      autoComplete="new-password"
-      required
-      withAsterisk={false}
-      visible={visible}
-      onVisibilityChange={setVisible}
-      visibilityToggleFocusable
-      visibilityToggleButtonProps={{ 'aria-label': t(visible ? 'hide' : 'show') }}
-    />
-  )
-}
 
 const encode = encodeURIComponent
 

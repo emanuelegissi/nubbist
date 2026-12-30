@@ -165,3 +165,48 @@ accountTest(
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   },
 )
+
+accountTest(
+  'change password in English and Italian, clear secrets and return to sign-in',
+  async ({ page, account: { origin, password, db } }) => {
+    await page.goto(origin)
+    async function login(secret: string) {
+      await page.locator('[name=username]').fill('alice')
+      await page.locator('[name=password]').fill(secret)
+      await page.locator('[name=password]').press('Enter')
+    }
+    await login(password)
+    const dialog = page.getByRole('dialog')
+    await page.getByRole('button', { name: 'Change password' }).click()
+    const current = dialog.getByLabel('Current password', { exact: true })
+    await expect(current).toHaveAttribute('autocomplete', 'current-password')
+    await current.fill(password)
+    await dialog.getByLabel('New password', { exact: true }).fill('temporary')
+    await dialog.getByLabel('Confirm new password').fill('different')
+    await dialog.getByRole('button', { name: 'Change password' }).click()
+    await expect(dialog.getByRole('alert')).toContainText('do not match')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await page.getByLabel('Language').selectOption('it')
+    await page.getByRole('button', { name: 'Cambia password' }).click()
+    for (const field of ['currentPassword', 'newPassword', 'confirm']) {
+      await expect(dialog.locator(`[name=${field}]`)).toHaveValue('')
+    }
+    const replacement = crypto.randomUUID()
+    const old = dialog.getByLabel('Password attuale', { exact: true })
+    await old.fill('incorrect')
+    await dialog.getByLabel('Nuova password', { exact: true }).fill(replacement)
+    const confirm = dialog.getByLabel('Conferma nuova password')
+    await confirm.fill(replacement)
+    await confirm.press('Enter')
+    await expect(dialog.getByRole('alert')).toContainText('non è corretta')
+    await old.fill(password)
+    await confirm.press('Enter')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in')
+    await expect(page.getByRole('status')).toContainText('Password changed')
+    expect(db.all('SELECT 1 FROM sessions')).toEqual([])
+    await login(replacement)
+    await expect(page.getByRole('heading')).toHaveText('alice')
+    await expect(page.getByRole('button', { name: 'Cambia password' })).toBeVisible()
+  },
+)
