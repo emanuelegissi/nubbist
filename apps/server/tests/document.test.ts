@@ -1,0 +1,301 @@
+import { randomUUID } from 'node:crypto'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, onTestFinished, test, vi } from 'vitest'
+import { openManagedDocument } from '../src/document.js'
+import { managedDocumentPath } from '../src/registry.js'
+import * as sqlite from '../src/sqlite.js'
+
+const training = readFileSync(
+  new URL('../../../examples/training/schema.sql', import.meta.url),
+  'utf8',
+)
+const denial = expect.objectContaining({ errcode: 23 })
+
+function fixture(extra = '') {
+  const root = mkdtempSync(join(tmpdir(), 'nubbist-doc-'))
+  onTestFinished(() => rmSync(root, { recursive: true }))
+  mkdirSync(join(root, 'documents'))
+  const id = randomUUID()
+  const path = join(root, managedDocumentPath(id))
+  // Offline fixture preparation and evidence only. Business calls use the protected facade.
+  function offline<T>(work: (db: ReturnType<typeof sqlite.openDatabase>) => T) {
+    const db = sqlite.openDatabase(path)
+    try {
+      return work(db)
+    } finally {
+      db.close()
+    }
+  }
+  offline((db) =>
+    db.exec(`${training}
+ PRAGMA application_id=1234;
+ PRAGMA user_version=79;
+ INSERT INTO departments VALUES (1,'Safety');
+ ${extra}`),
+  )
+  function inspect() {
+    return offline((db) => ({
+      ddl: db.all('SELECT type,name,sql FROM sqlite_schema ORDER BY name'),
+      rows: db.all('SELECT * FROM departments'),
+      version: db.get('PRAGMA user_version'),
+      app: db.get('PRAGMA application_id'),
+    }))
+  }
+  const open = (mode: 'initialize' | 'reopen' = 'reopen') => openManagedDocument(root, id, mode)
+  const settings = () => offline((db) => db.all('SELECT * FROM _nubbist_settings'))
+  return { root, id, path, offline, inspect, open, settings }
+}
+
+test('metadata initialization and reopen preserve business DDL, records and SQLite markers', () => {
+  const { id, open, inspect, settings } = fixture()
+  const before = inspect()
+  expect(() => open()).toThrow('missing_metadata')
+  open('initialize').close()
+  expect(() => open('initialize')).toThrow('reserved_name')
+  open().close()
+  open().close()
+  const after = inspect()
+  expect(after.ddl.filter((row) => row.name === '_nubbist_settings')).toHaveLength(1)
+  expect({ ...after, ddl: after.ddl.filter((row) => row.name !== '_nubbist_settings') }).toEqual(
+    before,
+  )
+  expect(settings()).toEqual([{ id: 1n, document_id: id, format_version: 1n }])
+})
+
+test.each([
+  'CREATE TABLE _NuBBist_settings (data TEXT);',
+  'CREATE VIEW _NUBBIST_business AS SELECT id FROM departments;',
+  'CREATE TRIGGER _nubbist_private AFTER DELETE ON departments BEGIN SELECT 1; END;',
+  'CREATE INDEX _Nubbist_index ON departments(name);',
+  'CREATE TABLE ordinary (id INTEGER, "_nuBBist_tag" TEXT);',
+  'CREATE VIEW ordinary AS SELECT id AS _nubbist_tag FROM departments;',
+])('ordinary initialization rejects reserved names and rolls back: %s', (sql) => {
+  const { open, inspect } = fixture(sql)
+  const before = inspect()
+  expect(() => open('initialize')).toThrow('reserved_name')
+  expect(inspect()).toEqual(before)
+})
+
+test('direct access, schema changes, connection settings and transaction control are denied', () => {
+  const { id, open, settings } = fixture()
+  const db = open('initialize')
+  try {
+    expect(Object.keys(db).sort()).toEqual(['close', 'query', 'write'])
+    for (const sql of [
+      'SELECT * FROM _NUBBIST_Settings',
+      'SELECT count(*) FROM main._nubbist_settings',
+      'SELECT 1 FROM _nubbist_settings',
+      'SELECT * FROM sqlite_schema',
+      'PRAGMA table_list',
+      "UPDATE departments SET name='bad' RETURNING name",
+    ]) {
+      expect(() => db.query(sql)).toThrow(denial)
+    }
+    for (const sql of [
+      'DELETE FROM _nubbist_settings',
+      "UPDATE _nubbist_settings SET document_id='changed'",
+      "INSERT OR REPLACE INTO _nubbist_settings VALUES(1,'changed',12)",
+      'DROP TABLE _nubbist_settings',
+      'ALTER TABLE departments RENAME TO new_name',
+      'PRAGMA user_version=0',
+      'PRAGMA trusted_schema=ON',
+      'PRAGMA foreign_keys=OFF',
+      "ATTACH ':memory:' AS other",
+      'COMMIT',
+    ])
+      expect(() => db.write([{ sql }])).toThrow(denial)
+    expect(() => db.query("SELECT load_extension('missing')")).toThrow()
+    expect(() => db.query("SELECT * FROM pragma_table_info('_nubbist_settings')")).toThrow()
+    expect(db.query('SELECT name FROM departments')).toEqual([{ name: 'Safety' }])
+  } finally {
+    db.close()
+  }
+  expect(settings()).toEqual([{ id: 1n, document_id: id, format_version: 1n }])
+})
+
+test('nested views and triggers cannot expose or change metadata, including through a cascade', () => {
+  const { open, settings, id } = fixture(`
+ CREATE VIEW exposed AS SELECT document_id FROM _nubbist_settings;
+ CREATE VIEW nested AS SELECT * FROM exposed;
+ CREATE TABLE log(value TEXT);
+ CREATE TRIGGER copy AFTER INSERT ON log BEGIN INSERT INTO log SELECT * FROM nested; END;
+ CREATE TRIGGER relay AFTER UPDATE ON departments BEGIN INSERT INTO log VALUES(new.name); END;
+ CREATE TABLE child(id INTEGER REFERENCES departments ON DELETE CASCADE);
+ INSERT INTO child VALUES(1);
+ CREATE TRIGGER corrupt AFTER DELETE ON child BEGIN UPDATE _nubbist_settings SET format_version=5; END;
+ CREATE VIEW labels AS SELECT name FROM departments;
+ CREATE TRIGGER hide INSTEAD OF DELETE ON labels BEGIN DELETE FROM _nubbist_settings; END;
+ CREATE TABLE link(ref INTEGER REFERENCES _nubbist_settings(id));
+ `)
+  for (const mode of ['initialize', 'reopen'] as const) {
+    const db = open(mode)
+    try {
+      for (const view of ['exposed', 'nested'])
+        expect(() => db.query(`SELECT * FROM ${view}`)).toThrow(denial)
+      for (const sql of [
+        "INSERT INTO log VALUES ('copy')",
+        "UPDATE departments SET name='updated' WHERE id=1",
+        'DELETE FROM departments WHERE id=1',
+        'DELETE FROM labels',
+        'INSERT INTO link VALUES(1)',
+      ]) {
+        expect(() =>
+          db.write([{ sql: "INSERT INTO departments VALUES(2,'first')" }, { sql }]),
+        ).toThrow(denial)
+        expect(db.query('SELECT * FROM departments')).toEqual([{ id: 1n, name: 'Safety' }])
+        expect(db.query('SELECT * FROM child')).toEqual([{ id: 1n }])
+        expect(db.query('SELECT * FROM log')).toEqual([])
+      }
+    } finally {
+      db.close()
+    }
+    expect(settings()).toEqual([{ id: 1n, document_id: id, format_version: 1n }])
+  }
+})
+
+test('ordinary views, triggers and writes work after rollback, deferred commit failure and recovery', () => {
+  const { open, path, root } = fixture(`
+ CREATE VIEW labels AS SELECT upper(name) AS label FROM departments;
+ CREATE TABLE log(id INTEGER);
+ CREATE TRIGGER record AFTER INSERT ON departments BEGIN INSERT INTO log VALUES(new.id); END;
+ CREATE TABLE child(ref INTEGER REFERENCES departments DEFERRABLE INITIALLY DEFERRED);
+ `)
+  const db = open('initialize')
+  try {
+    expect(() =>
+      db.write([
+        { sql: "INSERT INTO departments VALUES(2,'rollback')" },
+        { sql: 'INSERT INTO child VALUES(999)' },
+      ]),
+    ).toThrow(/FOREIGN KEY/)
+    expect(db.query('SELECT * FROM log')).toEqual([])
+    expect(() => db.query('SELECT * FROM _nubbist_settings')).toThrow(denial)
+    db.write([
+      { sql: 'INSERT INTO departments VALUES(?,?)', values: [2n, 'Technical'] },
+      { sql: 'INSERT INTO child VALUES(2)' },
+    ])
+    expect(db.query('SELECT * FROM log')).toEqual([{ id: 2n }])
+    expect(db.query('SELECT * FROM labels ORDER BY label')).toEqual([
+      { label: 'SAFETY' },
+      { label: 'TECHNICAL' },
+    ])
+  } finally {
+    db.close()
+  }
+  const backup = join(root, 'backup.sqlite')
+  copyFileSync(path, backup)
+  open().close()
+  copyFileSync(backup, path)
+  const recovered = open()
+  try {
+    expect(recovered.query('SELECT count(*) AS n FROM departments')).toEqual([{ n: 2n }])
+    expect(() => recovered.write([{ sql: 'DELETE FROM _nubbist_settings' }])).toThrow(denial)
+  } finally {
+    recovered.close()
+  }
+})
+
+test('recovery rejects mismatched identity, unexpected schema and future metadata without rewriting it', () => {
+  const { open, offline, settings, id } = fixture()
+  open('initialize').close()
+  offline((db) => db.run('UPDATE _nubbist_settings SET format_version=99'))
+  expect(() => open()).toThrow('unsupported_metadata_version')
+  expect(settings()[0].format_version).toBe(99n)
+  offline((db) => db.run("UPDATE _nubbist_settings SET format_version=1,document_id='different'"))
+  expect(() => open()).toThrow('invalid_metadata')
+  offline((db) => db.run('UPDATE _nubbist_settings SET document_id=?', id))
+  offline((db) => db.exec('ALTER TABLE _nubbist_settings ADD COLUMN extra TEXT'))
+  expect(() => open()).toThrow('invalid_metadata')
+})
+
+test.each(['throws', 'ignored'])(
+  'policy installation failure (%s) closes the connection and prevents initialization or reopen',
+  (failure) => {
+    const { open, inspect } = fixture()
+    for (const mode of ['initialize', 'reopen'] as const) {
+      const before = inspect()
+      const original = sqlite.openDatabase
+      const closed = vi.fn()
+      const spy = vi.spyOn(sqlite, 'openDatabase').mockImplementationOnce((path, mode) => {
+        const db = original(path, mode)
+        return {
+          ...db,
+          close() {
+            closed()
+            db.close()
+          },
+          setAuthorizer() {
+            if (failure === 'throws') throw new Error('installation failed')
+          },
+        }
+      })
+      try {
+        expect(() => open(mode)).toThrow(/installation failed|metadata_policy_failed/)
+        expect(closed).toHaveBeenCalledOnce()
+      } finally {
+        spy.mockRestore()
+      }
+      expect(inspect()).toEqual(before)
+      const db = open(mode)
+      try {
+        expect(() => db.query('SELECT * FROM _nubbist_settings')).toThrow(denial)
+      } finally {
+        db.close()
+      }
+    }
+  },
+)
+
+test('trusted schema stays off and approved business foreign-key cascades still work', () => {
+  const { open } = fixture(`
+  CREATE TABLE assignments (department_id INTEGER REFERENCES departments ON DELETE CASCADE);
+  INSERT INTO assignments VALUES (1);
+ `)
+  const original = sqlite.openDatabase
+  const spy = vi.spyOn(sqlite, 'openDatabase').mockImplementationOnce((path, mode) => {
+    const db = original(path, mode)
+    expect(mode).toBe('managed')
+    expect(db.get('PRAGMA trusted_schema')?.trusted_schema).toBe(0n)
+    return db
+  })
+  try {
+    const db = open('initialize')
+    try {
+      db.write([{ sql: 'DELETE FROM departments WHERE id=?', values: [1] }])
+      expect(db.query('SELECT * FROM assignments')).toEqual([])
+      expect(() => db.query('SELECT count(*) FROM _nubbist_settings')).toThrow(denial)
+    } finally {
+      db.close()
+    }
+    expect(spy).toHaveBeenCalledOnce()
+  } finally {
+    spy.mockRestore()
+  }
+})
+
+test('the final enforcement check rolls back creation if the policy fails to protect settings', () => {
+  const { open, inspect } = fixture()
+  const before = inspect()
+  const original = sqlite.openDatabase
+  const spy = vi.spyOn(sqlite, 'openDatabase').mockImplementationOnce((path, mode) => {
+    const db = original(path, mode)
+    return {
+      ...db,
+      setAuthorizer(callback) {
+        db.setAuthorizer((action, object, ...rest) =>
+          object === '_nubbist_settings'
+            ? sqlite.constants.SQLITE_OK
+            : (callback?.(action, object, ...rest) ?? sqlite.constants.SQLITE_DENY),
+        )
+      },
+    }
+  })
+  try {
+    expect(() => open('initialize')).toThrow('metadata_policy_failed')
+  } finally {
+    spy.mockRestore()
+  }
+  expect(inspect()).toEqual(before)
+})

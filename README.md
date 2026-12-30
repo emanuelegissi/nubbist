@@ -382,12 +382,57 @@ declared parent key. `ambiguous_relationship` flags unresolved targets,
 multiple paths to one parent or overlapping child fields. Review
 `trigger_review` and `referential_action_review` before enabling any writes.
 `reserved_name` flags the case-insensitive `_nubbist_` prefix on sources,
-columns, indexes or triggers for rejection during future import.
+columns, indexes or triggers. Managed initialization rejects these collisions.
 
 Inspection neither executes trigger bodies nor evaluates view results.
 It does not certify stored values, analyze indirect effects, install metadata
 or admit documents. Full value codecs are deferred to Phase 1.8. See the
 [identity review](docs/phase-1-identity-review.md) for the remaining gates.
+
+## Managed document metadata protection
+
+`apps/server/src/document.ts` exports the internal
+`openManagedDocument(instanceDirectory, id, mode)` factory. It derives
+the path from a canonical registry ID and requires an existing private
+copy in `documents/`. The caller must control the instance directory and
+keep the file under exclusive service management. Staged snapshots remain
+read-only and separate. No HTTP route installs metadata or opens a document.
+
+- Use `initialize` only for an ordinary import on a validated private copy.
+  Initialization rejects pre-existing reserved objects, including a table
+  that looks like Nubbist settings. It checks column names too. The first
+  migration adds one STRICT table, `_nubbist_settings`, with one row storing
+  the document ID and metadata format version 1. SQLite's `application_id`
+  and `user_version` remain under business application control.
+- The default `reopen` path also applies after an offline restore. It checks
+  the settings definition, singleton row, expected document ID and supported
+  version. Missing, mismatched or newer metadata stops the open. Recovery
+  never initializes missing settings. Append future migrations in version
+  order and update the metadata version in the same transaction.
+- Every open disables extension loading and trusted schema, enables
+  defensive mode and foreign keys, and installs a connection-wide SQLite
+  authorizer. A denial check runs before setup and a second checks the
+  actual settings table before commit. Failures close the connection and
+  roll back pending changes. Only fixed setup SQL has maintenance privileges.
+- Internal business code receives `query(sql, ...values)`,
+  `write([{ sql, values }, ...])` and `close()`. Use one server-authored
+  statement per entry with bound values. The adapter owns transaction
+  control and rolls back an entire write batch on failure. Always close
+  the connection in a `finally` block.
+
+The policy checks [SQLite authorizer actions](https://sqlite.org/c3ref/set_authorizer.html)
+during statement preparation, including indirect access through views,
+triggers and foreign-key actions. Business access is limited to known
+ordinary tables and views and a small set of built-in functions. It excludes
+reserved objects, SQLite catalogs, virtual and shadow tables, schema changes,
+PRAGMAs, attachment and user transaction commands. Some existing SQL may
+therefore require review before use.
+
+This phase does not move staged files into managed storage, implement a
+restore workflow, grant access or change registry state. Documents remain
+closed pending review. Row and field authorization, admission and the
+value codecs are separate work. The managed interface is internal and must
+never accept client SQL.
 
 ## Organizational structure and Tree Table
 
@@ -749,16 +794,17 @@ Use `npm run format` to apply formatting locally.
   Bind large keys as `bigint` before any precision is lost. JSON transport
   will need an explicit representation.
 - The SQLite authorizer identified the originating view and trigger and
-  denied a metadata read and update with code 23. The test installs a
-  policy for one synthetic table. Production access rules remain open.
+  denied a metadata read and update with code 23. The Phase 0 test uses
+  one synthetic table. Managed copies now use the connection-wide policy
+  described in [managed document metadata protection](#managed-document-metadata-protection).
 
 ## Next steps
 
 See the [Phase 0 review and closure](docs/phase-0-review.md). The browser
 boundary check signs in against a disposable home and verifies that sandboxed
-widgets cannot read cookies or fetch the authenticated identity. Phase 1 must
-still enforce metadata authorization on every document connection before
-admitting real data.
+widgets cannot read cookies or fetch the authenticated identity. Before
+admitting real data, integrate the managed factory with snapshot import
+and verify default-deny isolation across documents.
 
 Review the changes after each task. Keep the plan and project instructions
 with the repository so new Codex conversations can read them.

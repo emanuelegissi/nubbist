@@ -11,7 +11,7 @@ function validateBindings(values: SQLInputValue[]) {
   }
 }
 
-export function openDatabase(path: string, mode?: 'snapshot') {
+export function openDatabase(path: string, mode?: 'snapshot' | 'managed') {
   const db = new DatabaseSync(path, {
     readOnly: mode === 'snapshot',
     allowExtension: false,
@@ -20,7 +20,7 @@ export function openDatabase(path: string, mode?: 'snapshot') {
     readBigInts: true,
   })
 
-  if (mode === 'snapshot') {
+  if (mode === 'snapshot' || mode === 'managed') {
     try {
       db.exec('PRAGMA trusted_schema = OFF')
       if (db.prepare('PRAGMA trusted_schema').get()?.trusted_schema !== 0n)

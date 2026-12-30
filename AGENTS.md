@@ -44,7 +44,10 @@ in §2 is the reference application.
   Keep the Safety divider in the host CSS grid and preserve live frames.
   Preserve the scripts-only sandbox, per-instance channel and CSP in both modes.
   Exercise real session isolation in Playwright with a disposable home.
-  Phase 1 must enforce metadata policy on every document connection.
+  Use `openManagedDocument` in `apps/server/src/document.ts` for every
+  managed copy, including reopen and recovery. Keep setup SQL private
+  and the authorizer installed. Never use the raw SQLite adapter for
+  business access to a managed document. Keep snapshot inspection read-only.
 - Open `.nubbist/home.sqlite` through `openHome` before starting the demo.
   Append home migrations in `apps/server/src/home.ts`. Keep home versioning
   and owner protections separate from business databases and demo seeds.

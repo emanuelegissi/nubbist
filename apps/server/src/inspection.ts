@@ -31,9 +31,13 @@ function affinity(type: string, strict: boolean): Affinity {
   return 'NUMERIC'
 }
 
+export function isReservedName(name: string) {
+  return /^_nubbist_/i.test(name)
+}
+
 // PRAGMA arguments do not support bind parameters. Quote a single SQL literal,
 // including embedded apostrophes, and always qualify the main database.
-function pragma(
+export function schemaPragma(
   db: Database,
   kind: 'table_xinfo' | 'index_list' | 'index_xinfo' | 'foreign_key_list',
   name: string,
@@ -50,10 +54,10 @@ function byName(a: { name: string }, b: { name: string }) {
 }
 
 function indexesFor(db: Database, table: string, definitions: Map<string, string | null>) {
-  return pragma(db, 'index_list', table)
+  return schemaPragma(db, 'index_list', table)
     .map((index) => {
       const name = String(index.name)
-      const terms = pragma(db, 'index_xinfo', name)
+      const terms = schemaPragma(db, 'index_xinfo', name)
         .map((term) => ({
           sequence: Number(term.seqno),
           column: textOrNull(term.name),
@@ -118,7 +122,7 @@ function describe(
   const indexes = indexesFor(db, name, definitions)
   let rows: Row[] = []
   try {
-    rows = pragma(db, 'table_xinfo', name)
+    rows = schemaPragma(db, 'table_xinfo', name)
   } catch (error) {
     // A view can reference a missing source. Do not query it to infer a shape.
     if (kind !== 'view' && kind !== 'virtual') throw error
@@ -137,7 +141,7 @@ function describe(
     .filter((column) => column.primaryKeyPosition > 0)
     .sort((a, b) => a.primaryKeyPosition - b.primaryKeyPosition)
   function checkName(kind: string, name: string) {
-    if (/^_nubbist_/i.test(name)) diagnostics.push({ code: 'reserved_name', kind, name })
+    if (isReservedName(name)) diagnostics.push({ code: 'reserved_name', kind, name })
   }
   checkName(kind, name)
   for (const index of indexes) checkName('index', index.name)
@@ -207,7 +211,7 @@ function relationships(
   parents: Map<string, ReturnType<typeof describe>>,
 ) {
   const groups = new Map<number, Row[]>()
-  for (const row of pragma(db, 'foreign_key_list', source.name)) {
+  for (const row of schemaPragma(db, 'foreign_key_list', source.name)) {
     const id = Number(row.id)
     const group = groups.get(id) ?? []
     group.push(row)
