@@ -293,6 +293,9 @@ membership on every operation.
   embedded control characters are rejected.
 - `list()` returns registration metadata ordered by name and ID. `get(id)`
   returns one registration or `undefined` for an unknown valid ID.
+- `report(id)` returns the import-time schema report for owner review.
+  Home schema version 6 adds `documents.inspection_json`. Earlier entries
+  retain their state and return `undefined` for the report.
 - `rename(id, name)` preserves the ID, registering user, timestamp and state.
   Creation and effective renames commit with their `document.register` and
   `document.rename` audit entries. Unchanged names produce no audit entry.
@@ -428,11 +431,42 @@ reserved objects, SQLite catalogs, virtual and shadow tables, schema changes,
 PRAGMAs, attachment and user transaction commands. Some existing SQL may
 therefore require review before use.
 
-This phase does not move staged files into managed storage, implement a
-restore workflow, grant access or change registry state. Documents remain
-closed pending review. Row and field authorization, admission and the
-value codecs are separate work. The managed interface is internal and must
-never accept client SQL.
+The managed interface is internal and must never accept client SQL.
+
+## Internal document import and recovery
+
+`importDocument(home, token, name, bytes, { instanceDirectory, maxBytes })`
+in `apps/server/src/import.ts` takes the same standalone snapshot bytes
+and optional size limit as staging. Supply the private directory containing
+`home.sqlite`. Run one service per instance on a local filesystem supporting
+hard links and file and directory synchronization.
+
+1. Staging checks active ownership and validates a private copy. Inspection
+   rejects reserved names, an empty source list or any `unsupported` source.
+   Read-only tables, views and fields requiring mapping remain eligible for
+   review. The original snapshot stays unchanged.
+2. The registry allocates a UUID. The importer installs a private copy under
+   `.import-<id>/documents/<id>.sqlite`, initializes protected metadata and
+   verifies a fresh managed open. It publishes the verified file exclusively
+   at `documents/<id>.sqlite` using a hard link. Existing files are never
+   replaced.
+3. The administrative transaction rechecks the session and owner membership
+   and commits the `pending_review` registration, report and `document.import`
+   audit entry together. The importer then removes temporary files.
+
+Success returns `{ ok: true, id, report }`. Failure returns
+`{ ok: false, code }`. Either can include `cleanupPending: true` if cleanup
+needs attention. Do not retry a successful import. A remaining hard link
+can prevent a managed open until cleanup completes.
+
+After binding its port, the server retries interrupted cleanup. It removes
+an unregistered managed file only when the private copy and final path
+identify the same file on the same device. Committed files survive recovery.
+Unexpected workspace contents or a mismatch with a registered file require
+operator inspection. The server logs a warning if cleanup remains incomplete.
+
+Import grants no access. There is no upload route, import UI, runtime query
+API or admission workflow. Row and field authorization remain separate work.
 
 ## Organizational structure and Tree Table
 
@@ -803,8 +837,8 @@ Use `npm run format` to apply formatting locally.
 See the [Phase 0 review and closure](docs/phase-0-review.md). The browser
 boundary check signs in against a disposable home and verifies that sandboxed
 widgets cannot read cookies or fetch the authenticated identity. Before
-admitting real data, integrate the managed factory with snapshot import
-and verify default-deny isolation across documents.
+admitting real data, implement document access controls and verify
+default-deny isolation across documents.
 
 Review the changes after each task. Keep the plan and project instructions
 with the repository so new Codex conversations can read them.

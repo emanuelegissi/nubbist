@@ -5,7 +5,7 @@ import { administration } from './admin.ts'
 import type { Home } from './sessions.ts'
 import { openDatabase } from './sqlite.ts'
 
-type Failure = {
+export type SnapshotFailure = {
   ok: false
   code:
     | 'authentication_failed'
@@ -86,7 +86,7 @@ export function stageSnapshot(
     instanceDirectory,
     maxBytes = 64 * 1024 * 1024,
   }: { instanceDirectory: string; maxBytes?: number },
-): Staged | Failure {
+): Staged | SnapshotFailure {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1)
     throw new RangeError('Invalid snapshot size limit')
   const admin = administration(home, token)

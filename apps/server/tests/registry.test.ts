@@ -21,7 +21,7 @@ function fixture() {
   return { db, token, registry, audit }
 }
 
-test('v4 upgrades without losing sessions or audit and v5 persists only home metadata', async () => {
+test('v4 upgrades without losing sessions or audit and the registry persists only home metadata', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'nubbist-registry-'))
   const home = join(directory, 'home.sqlite')
   onTestFinished(() => rmSync(directory, { recursive: true }))
@@ -35,7 +35,7 @@ test('v4 upgrades without losing sessions or audit and v5 persists only home met
   const db = openHome(home)
   let id: string
   try {
-    expect(db.get('PRAGMA user_version')?.user_version).toBe(5n)
+    expect(db.get('PRAGMA user_version')?.user_version).toBe(BigInt(migrations.length))
     const registry = documentRegistry(db, token)
     expect(registry.list()).toEqual([])
     id = registry.create('Training')

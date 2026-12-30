@@ -1,7 +1,9 @@
+import { dirname } from 'node:path'
 import fastifyStatic from '@fastify/static'
 import Fastify from 'fastify'
 import { registerSessionApi } from './auth.ts'
 import { openHome } from './home.ts'
+import { recoverDocumentImports } from './import.ts'
 import { registerTraining } from './training.ts'
 import { registerUnits } from './units.ts'
 import { registerWidgets } from './widgets.ts'
@@ -15,6 +17,15 @@ export function createServer(
   const app = Fastify()
   const db = openHome(home)
   app.addHook('onClose', async () => db.close())
+  if (home !== ':memory:') {
+    app.addHook('onListen', async () => {
+      try {
+        recoverDocumentImports(db, dirname(home))
+      } catch {
+        console.error('Document import cleanup incomplete. Check instance storage before retrying.')
+      }
+    })
+  }
   app.register(registerSessionApi, { prefix: '/api', db, loopbackHttp })
   registerWidgets(app)
   registerTraining(app, fixture)

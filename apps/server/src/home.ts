@@ -144,6 +144,10 @@ export const migrations: readonly string[] = [
     SELECT RAISE(ABORT, 'Document ID is immutable');
   END;
   `,
+  `
+  ALTER TABLE documents ADD COLUMN inspection_json TEXT
+    CHECK (inspection_json IS NULL OR json_valid(inspection_json));
+  `,
 ]
 
 export function migrateHome(db: ReturnType<typeof openDatabase>, steps: readonly string[]) {

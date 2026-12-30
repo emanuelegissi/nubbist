@@ -1,13 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import { administration } from './admin.ts'
+import type { SchemaReport } from './inspection.ts'
 import type { Home } from './sessions.ts'
 
-function documentId(id: string) {
-  if (
-    typeof id !== 'string' ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)
+export function isDocumentId(id: string) {
+  return (
+    typeof id === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)
   )
-    throw new Error('Invalid document ID')
+}
+
+function documentId(id: string) {
+  if (!isDocumentId(id)) throw new Error('Invalid document ID')
   return id
 }
 
@@ -42,18 +46,34 @@ function registration(row: NonNullable<ReturnType<Home['get']>>) {
 export function documentRegistry(db: Home, token: string) {
   const admin = administration(db, token)
   return {
-    create(value: string) {
+    create(value: string, imported?: { report: SchemaReport; prepare: (id: string) => undefined }) {
+      admin.owner()
+      const name = documentName(value)
       const id = randomUUID()
-      admin.write('document.register', id, (actor, now) => {
+      if (imported) {
+        if (db.get('SELECT 1 FROM documents WHERE id = ?', id)) throw new Error('document_exists')
+        imported.prepare(id)
+      }
+      admin.write(imported ? 'document.import' : 'document.register', id, (actor, now) => {
         db.run(
-          'INSERT INTO documents (id, name, registered_at, registered_by) VALUES (?, ?, ?, ?)',
+          'INSERT INTO documents (id, name, registered_at, registered_by, inspection_json) VALUES (?, ?, ?, ?, ?)',
           id,
-          documentName(value),
+          name,
           now,
           actor,
+          imported ? JSON.stringify(imported.report) : null,
         )
       })
       return id
+    },
+
+    report(id: string): SchemaReport | undefined {
+      admin.owner()
+      const json = db.get(
+        'SELECT inspection_json FROM documents WHERE id = ?',
+        documentId(id),
+      )?.inspection_json
+      if (typeof json === 'string') return JSON.parse(json)
     },
 
     list() {
