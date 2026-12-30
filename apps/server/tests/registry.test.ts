@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,27 +6,10 @@ import { expect, onTestFinished, test } from 'vitest'
 import { migrateHome, migrations, openHome } from '../src/home.js'
 import { documentRegistry, managedDocumentPath } from '../src/registry.js'
 import { createServer } from '../src/server.js'
-import { type Home, revokeSession } from '../src/sessions.js'
+import { revokeSession } from '../src/sessions.js'
 import { openDatabase } from '../src/sqlite.js'
 
-function session(db: Home, user: string) {
-  const token = randomBytes(32).toString('base64url')
-  db.run(
-    'INSERT INTO sessions VALUES (?, ?, ?)',
-    createHash('sha256').update(token).digest(),
-    user,
-    Date.now() + 60000,
-  )
-  return token
-}
-
-function seed(db: Home) {
-  db.exec(`
-    INSERT INTO users (id, username) VALUES ('a','alice'), ('b','bob');
-    INSERT INTO memberships VALUES ('owner','a');
-  `)
-  return session(db, 'a')
-}
+import { seed, session } from './owner.js'
 
 function fixture() {
   const db = openHome(':memory:')

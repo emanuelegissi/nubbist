@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createServer } from './server.ts'
+import { cleanupAbandonedSnapshots } from './snapshots.ts'
 
 const webRoot = process.argv.includes('--dev')
   ? undefined
@@ -21,4 +22,6 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, () => server.close())
 }
 const address = await server.listen({ host: '127.0.0.1', port: 3000 })
+// Only sweep after acquiring the service port so a second launch cannot disrupt staging.
+if (!memory) cleanupAbandonedSnapshots(directory)
 console.log(`Nubbist: ${address}`)

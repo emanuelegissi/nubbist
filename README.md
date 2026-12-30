@@ -299,10 +299,52 @@ membership on every operation.
 
 `managedDocumentPath(id)` accepts only a canonical lowercase UUIDv4 and
 derives `documents/<document-id>.sqlite` relative to the instance directory.
-No filesystem path is accepted or stored. This phase creates no document
-files or directories and opens no document connections. There is no registry
-HTTP endpoint, UI, import, schema inspection or admission yet. See the
-[identity review](docs/phase-1-identity-review.md) for admission prerequisites.
+The registry accepts and stores no filesystem path. It creates no managed
+file and opens no document connection.
+
+## Internal SQLite snapshot staging
+
+**Supply a consistent standalone SQLite snapshot.** Use a completed SQLite
+backup or a standalone export from a stopped database. Never copy a live
+main file in isolation or submit an image that depends on a WAL or journal.
+The service cannot infer whether a missing sidecar held newer commits.
+
+`stageSnapshot(home, token, bytes, { instanceDirectory, maxBytes })` in
+`apps/server/src/snapshots.ts` takes a complete byte array. The server
+supplies the existing private instance directory and a positive integer
+byte limit (default 64 MiB). The service accepts no source path or upload
+name. It checks the active owner session before staging and again before
+returning success.
+
+- Staging creates a private `.snapshot-<uuid>/` directory under the instance
+  directory and writes `snapshot.sqlite` exclusively (0700 directory and
+  0600 file on POSIX). SQLite opens only this copy, read-only, with
+  defensive mode enabled, extension loading disabled and trusted schema off.
+- Validation checks the exact page extent, runs `PRAGMA integrity_check` and
+  `PRAGMA foreign_key_check`, and reads the original `application_id` and
+  `user_version`. It closes the validation connection before returning.
+- Success returns `ok: true`, the private `path`, both markers as
+  `applicationId` and `userVersion` (bigints), and `dispose()`. The internal
+  caller must dispose of the copy in a `finally` block after use. Never
+  expose the path to clients. Failure removes the copy. Persistent server
+  startup sweeps abandoned staging directories and their SQLite sidecars
+  after binding the service port. Directories with unexpected names or
+  extra files are left alone.
+- Failures return `ok: false` and a stable `code`. Authorization uses
+  `authentication_failed` or `owner_required`. Input and storage failures
+  use `snapshot_empty`, `snapshot_too_large`, `snapshot_invalid` or
+  `snapshot_storage_failed`. Reported integrity and foreign-key violations
+  use `snapshot_integrity_failed` and `snapshot_foreign_key_failed`.
+
+The input is already buffered and validation is synchronous. A future
+upload boundary must enforce its own size limit before buffering. Passing
+these checks does not certify business rules. In a local read-only test,
+SQLite returned `ok` for a row inserted with CHECK enforcement disabled.
+
+Staging never registers a document, adds metadata, grants access or writes
+under `documents/`. There is no upload route or import UI. Schema inspection,
+metadata protection and admission remain pending. See the
+[identity review](docs/phase-1-identity-review.md) for the remaining gates.
 
 ## Organizational structure and Tree Table
 

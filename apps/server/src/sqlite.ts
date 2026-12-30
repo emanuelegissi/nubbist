@@ -11,11 +11,25 @@ function validateBindings(values: SQLInputValue[]) {
   }
 }
 
-export function openDatabase(path: string) {
+export function openDatabase(path: string, mode?: 'snapshot') {
   const db = new DatabaseSync(path, {
+    readOnly: mode === 'snapshot',
+    allowExtension: false,
+    defensive: true,
     enableForeignKeyConstraints: true,
     readBigInts: true,
   })
+
+  if (mode === 'snapshot') {
+    try {
+      db.exec('PRAGMA trusted_schema = OFF')
+      if (db.prepare('PRAGMA trusted_schema').get()?.trusted_schema !== 0n)
+        throw new Error('Cannot disable trusted schema')
+    } catch (error) {
+      db.close()
+      throw error
+    }
+  }
 
   return {
     close: db.close.bind(db),
