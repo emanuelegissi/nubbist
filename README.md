@@ -342,8 +342,51 @@ these checks does not certify business rules. In a local read-only test,
 SQLite returned `ok` for a row inserted with CHECK enforcement disabled.
 
 Staging never registers a document, adds metadata, grants access or writes
-under `documents/`. There is no upload route or import UI. Schema inspection,
-metadata protection and admission remain pending. See the
+under `documents/`. There is no upload route or import UI.
+
+## Internal schema inspection
+
+Pass the original successful staging result to `inspectSchema(snapshot)`
+in `apps/server/src/inspection.ts` before calling `snapshot.dispose()`.
+Copied or disposed handles fail with `snapshot_unavailable`. Inspection
+opens a fresh read-only connection to the private copy and closes it
+before returning. Authorization remains at the staging boundary.
+
+The internal `SchemaReport` lists main database sources in name order,
+excluding SQLite's own `sqlite_` objects. Each source includes DDL, kind,
+STRICT and WITHOUT ROWID flags, columns, ordered primary key, indexes,
+triggers, foreign keys, compatibility and diagnostic codes. SQL definitions
+and defaults are retained as text. The inspector reads no business rows.
+
+| Compatibility | Structural meaning |
+|---|---|
+| `potentially_editable` | Ordinary table with a declared non-null primary key of integer or text affinity, including composite keys, and no outstanding column mapping requirement |
+| `read_only` | View, missing primary key or a primary key with a nullable component |
+| `requires_mapping` | Otherwise eligible table with an untyped column, STRICT ANY or unsupported key affinity |
+| `unsupported` | Virtual or shadow table, unavailable column metadata or a reserved name collision |
+
+A true INTEGER PRIMARY KEY supplies a non-null identity. An incidental
+rowid never does. The inspector checks for a separate primary key index
+to handle the [inline DESC exception](https://sqlite.org/lang_createtable.html#rowid).
+It reports UNIQUE constraints, partial predicates in index SQL, expression
+terms and auxiliary index columns without choosing an alternative key.
+Hidden columns appear only in `hiddenColumns`. Primary keys and generated
+columns are excluded from updates. The `writable` flag describes structural
+eligibility only. It grants no permissions.
+
+The report follows [SQLite affinity rules](https://sqlite.org/datatype3.html#determination_of_column_affinity)
+and uses `NONE` for the [non-coercing STRICT ANY case](https://sqlite.org/stricttables.html#the_any_datatype).
+`untyped_column` and `strict_any` require explicit mapping. Composite foreign
+keys retain component order. Omitted parent columns resolve against the
+declared parent key. `ambiguous_relationship` flags unresolved targets,
+multiple paths to one parent or overlapping child fields. Review
+`trigger_review` and `referential_action_review` before enabling any writes.
+`reserved_name` flags the case-insensitive `_nubbist_` prefix on sources,
+columns, indexes or triggers for rejection during future import.
+
+Inspection neither executes trigger bodies nor evaluates view results.
+It does not certify stored values, analyze indirect effects, install metadata
+or admit documents. Full value codecs are deferred to Phase 1.8. See the
 [identity review](docs/phase-1-identity-review.md) for the remaining gates.
 
 ## Organizational structure and Tree Table

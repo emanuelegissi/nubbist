@@ -18,12 +18,21 @@ type Failure = {
     | 'snapshot_storage_failed'
 }
 
-type Staged = {
+export type Staged = {
   ok: true
-  path: string
+  readonly path: string
   applicationId: bigint
   userVersion: bigint
   dispose: () => void
+}
+
+// Only the original, undisposed staging result can reopen its private copy.
+const stagedPaths = new WeakMap<Staged, string>()
+
+export function openStagedSnapshot(snapshot: Staged) {
+  const path = stagedPaths.get(snapshot)
+  if (!path) throw new Error('snapshot_unavailable')
+  return openDatabase(path, 'snapshot')
 }
 
 // Single-service startup only. Each private directory includes any SQLite sidecars.
@@ -102,8 +111,17 @@ export function stageSnapshot(
     }
     if (!result.ok) return result
     admin.owner()
+    const staged: Staged = {
+      ...result,
+      path,
+      dispose() {
+        stagedPaths.delete(staged)
+        dispose()
+      },
+    }
+    stagedPaths.set(staged, path)
     cleanup = undefined
-    return { ...result, path, dispose }
+    return staged
   } catch (error) {
     if (
       error instanceof Error &&
