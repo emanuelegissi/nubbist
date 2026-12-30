@@ -1,6 +1,6 @@
 import { preferenceUpdate } from '@nubbist/contracts'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
-import { registerAdmin } from './admin.ts'
+import { isOwner, registerAdmin } from './admin.ts'
 import { type Home, lifetimeSeconds, login, resolveUser, revokeSession } from './sessions.ts'
 
 const failure = { error: 'authentication_failed' }
@@ -42,6 +42,10 @@ export async function registerSessionApi(
 
   app.register(registerAdmin, { prefix: '/admin', db, readToken })
 
+  function profile(user: NonNullable<ReturnType<typeof resolveUser>>) {
+    return { ...user, isOwner: isOwner(db, String(user.id)) }
+  }
+
   const attempts = new Map<string, number>()
   let reset = Date.now() + 60_000
   let pending = 0
@@ -71,7 +75,7 @@ export async function registerSessionApi(
         const session = await login(db, username.trim(), password, readToken(request))
         if (!session?.user) return reply.code(401).send(failure)
         reply.header('Set-Cookie', cookie(session.token, lifetimeSeconds))
-        return session.user
+        return profile(session.user)
       } finally {
         pending--
       }
@@ -108,13 +112,13 @@ export async function registerSessionApi(
       )
     })
     if (mismatch) return reply.code(409).send({ error: 'account_changed' })
-    return user ?? reply.code(401).send(failure)
+    return user ? profile(user) : reply.code(401).send(failure)
   })
 
   app.get('/auth/me', async (request, reply) => {
     const token = readToken(request)
     const user = token && resolveUser(db, token)
-    return user || reply.code(401).send(failure)
+    return user ? profile(user) : reply.code(401).send(failure)
   })
 
   app.post('/auth/logout', async (request, reply) => {

@@ -19,13 +19,18 @@ import {
   type Preferences,
   resolvePreferences,
 } from '@nubbist/i18n'
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import type { AccessLoss } from './admin'
 import { authenticate, type Identity, instanceDefaults } from './auth'
 import { Languages, type Translate, useShell } from './i18n'
+
+const Administration = lazy(() => import('./Administration'))
 
 type State = 'checking' | 'anonymous' | 'expired' | 'network' | 'unavailable' | Identity
 
 export function Account() {
+  const [admin, setAdmin] = useState(() => new URLSearchParams(location.search).has('admin'))
+  const [denied, setDenied] = useState(false)
   const [defaults, setDefaults] = useState<Awaited<ReturnType<typeof instanceDefaults>>>()
   const [guestLanguage, setGuestLanguage] = useState<Language>()
   const [saving, setSaving] = useState(false)
@@ -44,6 +49,18 @@ export function Account() {
     defaults,
   )
   const t = useShell(language)
+
+  const leaveAdmin = useCallback((reason: AccessLoss) => {
+    window.history.replaceState(null, '', '/')
+    setAdmin(false)
+    setDenied(reason === 'denied')
+    if (reason === 'expired') setState('expired')
+    else if (reason === 'changed') setState('checking')
+    else
+      setState((current) =>
+        typeof current === 'object' ? { ...current, isOwner: false } : current,
+      )
+  }, [])
 
   async function save(change: Partial<Preferences>) {
     if (!signedIn || saving) return
@@ -65,6 +82,12 @@ export function Account() {
       current = controller
       const result = await authenticate('me', undefined, controller.signal)
       if (controller.signal.aborted) return
+      if (admin && result.status === 'authenticated' && !result.user.isOwner) {
+        setState(result.user)
+        leaveAdmin('denied')
+        return
+      }
+      if (admin && signedIn && result.status === 'anonymous') return leaveAdmin('expired')
       if (result.status === 'authenticated') setState(result.user)
       else if (result.status === 'anonymous') setState(signedIn ? 'expired' : 'anonymous')
       else setState(result.status === 'network' ? 'network' : 'unavailable')
@@ -87,14 +110,31 @@ export function Account() {
       window.removeEventListener('pageshow', refresh)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [checking, signedIn, signingOut, saving])
+  }, [checking, signedIn, signingOut, saving, admin, leaveAdmin])
 
   async function logout() {
     setSigningOut(true)
     const result = await authenticate('logout')
     setSigningOut(false)
     setLogoutFailed(result.status !== 'anonymous')
-    if (result.status === 'anonymous') setState('anonymous')
+    if (result.status === 'anonymous') {
+      setDenied(false)
+      setState('anonymous')
+    }
+  }
+
+  if (admin && signedIn && state.isOwner) {
+    return (
+      <Suspense fallback={<main role="status">{t('loading')}</main>}>
+        <Administration
+          key={state.id}
+          actor={state.id}
+          language={language}
+          locale={locale}
+          onAccessLost={leaveAdmin}
+        />
+      </Suspense>
+    )
   }
 
   return (
@@ -119,6 +159,23 @@ export function Account() {
                 {state.username}
               </Title>
             </div>
+            {state.isOwner ? (
+              <Button
+                component="a"
+                href="/?admin"
+                variant="light"
+                color="var(--brand-primary)"
+                radius="md"
+              >
+                {t('administration')}
+              </Button>
+            ) : (
+              (denied || admin) && (
+                <Text role="alert" size="sm" c="var(--error-fg)">
+                  {t('adminDenied')}
+                </Text>
+              )
+            )}
             <NativeSelect
               label={t('language')}
               value={state.language ?? ''}

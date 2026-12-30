@@ -41,5 +41,7 @@
   "en-US": "Inglese (Stati Uniti)",
   "it-IT": "Italiano (Italia)",
   "preferencesFailed": "Impossibile salvare le preferenze. Riprova.",
-  "example": "Esempio"
+  "example": "Esempio",
+  "administration": "Amministrazione",
+  "adminDenied": "Non hai accesso all’amministrazione."
 }

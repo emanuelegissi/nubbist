@@ -1,7 +1,7 @@
 import { preferences } from '@nubbist/contracts'
 import type { Preferences } from '@nubbist/i18n'
 
-export type Identity = { id: string; username: string } & Preferences
+export type Identity = { id: string; username: string; isOwner: boolean } & Preferences
 
 export async function instanceDefaults() {
   try {
@@ -75,6 +75,7 @@ export async function authenticate(
           user: {
             id: user.id,
             username: user.username,
+            isOwner: user.isOwner === true,
             language: preferences.shape.language.catch(null).parse(user.language),
             locale: preferences.shape.locale.catch(null).parse(user.locale),
           },

@@ -52,6 +52,7 @@ test('fixed translators fall back to English without changing formatting', () =>
 test.each([
   ['packages/i18n', 'common'],
   ['apps/web', 'shell'],
+  ['apps/web', 'admin'],
   ['widgets/application/card', 'card'],
   ['widgets/application/table', 'table'],
   ['widgets/application/tree-table', 'tree'],

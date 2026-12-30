@@ -1,0 +1,99 @@
+.admin {
+  max-width: 58rem;
+  padding-block: 1.5rem;
+}
+.admin h1 {
+  font-size: clamp(1.45rem, 5vw, 2rem);
+  letter-spacing: -0.035em;
+}
+.admin-panel {
+  border: 1px solid #ebdeda;
+  box-shadow: 0 8px 32px #301d290a;
+  overflow: hidden;
+}
+.admin-tools {
+  padding: 1rem;
+  justify-content: flex-end;
+}
+.admin-tools .mantine-TextInput-root {
+  flex: 1 1 14rem;
+}
+.admin thead {
+  background: #faf6f4;
+  color: #705f67;
+}
+.admin td,
+.admin th,
+.admin-dialog {
+  overflow-wrap: anywhere;
+}
+.admin tr > :last-child {
+  text-align: right;
+  width: 7rem;
+}
+.admin [role="status"] {
+  margin: 0.75rem;
+}
+.member-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 48vh;
+  overflow: auto;
+}
+.member-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-bottom: 1px solid #ebdeda;
+  padding: 0.3rem 0;
+}
+.member-list button {
+  flex-shrink: 0;
+}
+@media (max-width: 38rem) {
+  .admin {
+    padding-block: 0;
+  }
+  .admin-tools .mantine-TextInput-root {
+    flex-basis: 100%;
+  }
+  .admin-tools button {
+    flex-grow: 1;
+  }
+  .admin table,
+  .admin tbody {
+    display: block;
+  }
+  .admin thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .admin tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 0.65rem 0.85rem;
+    border-top: 1px solid #ebdeda;
+  }
+  .admin tbody tr > * {
+    padding: 0.15rem 0;
+    border: none;
+  }
+  .admin tbody tr > :last-child {
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+  }
+  .admin td[data-label] {
+    grid-column: 1 / -1;
+  }
+  .admin td[data-label]::before {
+    content: attr(data-label) " · ";
+    color: #705f67;
+  }
+}

@@ -41,5 +41,7 @@
   "en-US": "English (United States)",
   "it-IT": "Italian (Italy)",
   "preferencesFailed": "Could not save your preferences. Please try again.",
-  "example": "Example"
+  "example": "Example",
+  "administration": "Administration",
+  "adminDenied": "You do not have access to administration."
 }

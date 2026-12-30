@@ -50,7 +50,13 @@ test('v2 upgrades, issues only an opaque cookie and resolves identity after rest
   expect(db.get('PRAGMA user_version')?.user_version).toBe(4n)
   const response = await app.inject(login)
   expect(response.statusCode).toBe(200)
-  expect(response.json()).toEqual({ id, username: 'alice', language: null, locale: null })
+  expect(response.json()).toEqual({
+    id,
+    username: 'alice',
+    language: null,
+    locale: null,
+    isOwner: true,
+  })
   expect(response.headers['cache-control']).toBe('no-store')
   const cookie = response.cookies[0]
   expect(cookie).toMatchObject({
@@ -82,7 +88,13 @@ test('v2 upgrades, issues only an opaque cookie and resolves identity after rest
       url: me,
       headers: { cookie: `other=x; ${cookie.name}=${cookie.value}` },
     })
-    expect(identity.json()).toEqual({ id, username: 'alice', language: null, locale: null })
+    expect(identity.json()).toEqual({
+      id,
+      username: 'alice',
+      language: null,
+      locale: null,
+      isOwner: true,
+    })
     expect(identity.headers['cache-control']).toBe('no-store')
   } finally {
     await restarted.close()
@@ -241,12 +253,14 @@ test('preferences survive logout and restart, remain per-user and reset independ
   ).toEqual({
     id,
     username: 'alice',
+    isOwner: true,
     language: 'en',
     locale: 'it-IT',
   })
   expect((await app.inject({ url: me, headers: bobHeaders })).json()).toEqual({
     id: 'b',
     username: 'bob',
+    isOwner: false,
     language: null,
     locale: null,
   })

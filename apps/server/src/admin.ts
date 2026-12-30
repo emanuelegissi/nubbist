@@ -24,6 +24,10 @@ const conflicts = new Map([
   ['Cannot deactivate the last active owner', 'last_active_owner'],
 ])
 
+export function isOwner(db: Home, id: string) {
+  return !!db.get('SELECT 1 FROM active_owners WHERE user_id = ?', id)
+}
+
 export async function registerAdmin(app: FastifyInstance, { db, readToken }: Options) {
   app.setErrorHandler((error, _, reply) => {
     if (error instanceof AdminError) return reply.code(error.status).send({ error: error.message })
@@ -39,8 +43,12 @@ export async function registerAdmin(app: FastifyInstance, { db, readToken }: Opt
     const token = readToken(request)
     const user = token && resolveUser(db, token)
     if (!user) throw new AdminError(401, 'authentication_failed')
-    if (!db.get('SELECT 1 FROM active_owners WHERE user_id = ?', user.id)) {
+    if (!isOwner(db, String(user.id))) {
       throw new AdminError(403, 'owner_required')
+    }
+    const expected = request.headers['x-nubbist-user']
+    if (expected !== undefined && expected !== encodeURIComponent(String(user.id))) {
+      throw new AdminError(409, 'account_changed')
     }
     return user.id
   }

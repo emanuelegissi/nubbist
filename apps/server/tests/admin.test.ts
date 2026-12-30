@@ -180,14 +180,29 @@ test('groups keep stable IDs and must be empty before deletion', async () => {
   ])
 })
 
+test('a stale administration tab cannot write as a different owner', async () => {
+  const { app, audit } = fixture()
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/admin/groups',
+    headers: { ...headers, cookie: ownerCookie, 'x-nubbist-user': 'b' },
+    payload: { name: 'staff' },
+  })
+  expect(response.statusCode).toBe(409)
+  expect(response.json()).toEqual({ error: 'account_changed' })
+  expect(audit()).toEqual([])
+})
+
 test('existing sessions gain and lose owner access immediately, including self-removal', async () => {
   const { admin, me, audit } = fixture()
   const path = 'groups/owner/members/b'
+  expect((await me(bobCookie)).json().isOwner).toBe(false)
   expect((await admin('PUT', path)).statusCode).toBe(204)
+  expect((await me(bobCookie)).json().isOwner).toBe(true)
   expect((await admin('GET', 'users', undefined, bobCookie)).statusCode).toBe(200)
   expect((await admin('DELETE', path, undefined, bobCookie)).statusCode).toBe(204)
   expect((await admin('GET', 'users', undefined, bobCookie)).statusCode).toBe(403)
-  expect((await me(bobCookie)).statusCode).toBe(200)
+  expect((await me(bobCookie)).json().isOwner).toBe(false)
   expect(audit().map((row) => row.actor_id)).toEqual([ownerId, 'b'])
 })
 

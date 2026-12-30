@@ -151,7 +151,9 @@ body. Never put passwords or tokens in URLs or logs.
 | `POST /api/auth/preferences` | 200 with the updated profile for the current session |
 | `POST /api/auth/logout` without a body | 204, revokes the presented session and clears the cookie |
 
-The profile contains `id`, `username`, `language` and `locale`. Send one or
+The profile contains `id`, `username`, `language`, `locale` and the boolean
+`isOwner`. The latter reflects active ownership at request time and controls
+navigation only. Send one or
 both preference fields as JSON. For example, `{"language":"en","locale":"it-IT"}`
 selects English messages and Italian formats. Sending `{"locale":null}`
 resets only the format. Unsupported values, unrelated keys and empty
@@ -187,13 +189,34 @@ and removes expired rows. Expiry is enforced on every lookup. Deactivation
 and credential changes revoke all sessions for that user. Identity lookup
 does not confer document permissions.
 
-## User and group administration API
+## User and group administration
+
+Active owners can select **Administration** on their account screen
+(`/?admin`). The screen uses the account language and regional formats.
+Use **Back to account** to change preferences or sign out.
+
+- **Users** lets you search by username, create an account with an initial
+  password and use the row menu to rename, activate or deactivate it,
+  reset its password, revoke sessions or edit group memberships.
+- **Groups** shows member counts and lets you create groups, rename them,
+  manage members and delete empty groups. The protected `owner` group
+  cannot be renamed or deleted. Before removing or deactivating the last
+  active owner, add or activate another owner.
+
+Each membership change requires confirmation and takes effect immediately.
+The screen reloads both lists after each successful change. Use **Refresh**
+to see changes made elsewhere. If the session ends or ownership is lost,
+the next identity check or denied administration request clears the screen.
+Closing a password dialog clears both password fields.
+
+### Administration API
 
 These endpoints require a valid session and current membership in the
 protected `owner` group. The server checks active ownership on every
 request and checks again inside each write transaction. Membership changes
-apply to existing sessions immediately. The shell has no administration
-screen yet.
+apply to existing sessions immediately. The shell includes the same
+`X-Nubbist-User` header as preference updates. A mismatch returns 409
+(`account_changed`) and prompts the shell to check the session again.
 
 Use the same cookie and Origin rules as the authentication API. The paths
 below are relative to `/api/admin`. Path parameters are stable IDs. Send
