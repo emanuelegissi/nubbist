@@ -129,6 +129,21 @@ export const migrations: readonly string[] = [
     created_at INTEGER NOT NULL
   ) STRICT;
   `,
+  `
+  CREATE TABLE documents (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    registered_at INTEGER NOT NULL,
+    registered_by TEXT NOT NULL REFERENCES users(id),
+    state TEXT NOT NULL DEFAULT 'pending_review' CHECK (state = 'pending_review')
+  ) STRICT;
+
+  CREATE TRIGGER stable_document_id BEFORE UPDATE OF id ON documents
+  WHEN NEW.id <> OLD.id
+  BEGIN
+    SELECT RAISE(ABORT, 'Document ID is immutable');
+  END;
+  `,
 ]
 
 export function migrateHome(db: ReturnType<typeof openDatabase>, steps: readonly string[]) {

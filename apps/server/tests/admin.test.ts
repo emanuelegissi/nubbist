@@ -76,7 +76,7 @@ function fixture() {
 
 test('every admin route requires an active owner and every write requires the same origin', async () => {
   const { admin, app, audit, db } = fixture()
-  expect(db.get('PRAGMA user_version')?.user_version).toBe(4n)
+  expect(db.get('PRAGMA user_version')?.user_version).toBe(BigInt(migrations.length))
   for (const [method, path] of [
     ['GET', 'users'],
     ['POST', 'users'],

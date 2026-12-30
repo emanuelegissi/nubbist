@@ -28,6 +28,45 @@ export function isOwner(db: Home, id: string) {
   return !!db.get('SELECT 1 FROM active_owners WHERE user_id = ?', id)
 }
 
+export function administration(db: Home, token: string | undefined, expected?: string | string[]) {
+  function owner() {
+    const user = token && resolveUser(db, token)
+    if (!user) throw new AdminError(401, 'authentication_failed')
+    if (!isOwner(db, String(user.id))) {
+      throw new AdminError(403, 'owner_required')
+    }
+    if (expected !== undefined && expected !== encodeURIComponent(String(user.id))) {
+      throw new AdminError(409, 'account_changed')
+    }
+    return String(user.id)
+  }
+
+  function write(
+    action: string,
+    target: string,
+    change: (actor: string, now: number) => false | undefined,
+    member?: string,
+  ) {
+    db.transaction(() => {
+      // Password derivation can take time. Recheck the live session and membership at commit.
+      const actor = owner()
+      const now = Date.now()
+      if (change(actor, now) === false) return
+      db.run(
+        `INSERT INTO admin_audit (actor_id, action, target_id, member_id, created_at)
+         VALUES (?, ?, ?, ?, ?)`,
+        actor,
+        action,
+        target,
+        member ?? null,
+        now,
+      )
+    })
+  }
+
+  return { owner, write }
+}
+
 export async function registerAdmin(app: FastifyInstance, { db, readToken }: Options) {
   app.setErrorHandler((error, _, reply) => {
     if (error instanceof AdminError) return reply.code(error.status).send({ error: error.message })
@@ -39,46 +78,13 @@ export async function registerAdmin(app: FastifyInstance, { db, readToken }: Opt
     return reply.code(500).send({ error: 'admin_failed' })
   })
 
-  function owner(request: FastifyRequest) {
-    const token = readToken(request)
-    const user = token && resolveUser(db, token)
-    if (!user) throw new AdminError(401, 'authentication_failed')
-    if (!isOwner(db, String(user.id))) {
-      throw new AdminError(403, 'owner_required')
-    }
-    const expected = request.headers['x-nubbist-user']
-    if (expected !== undefined && expected !== encodeURIComponent(String(user.id))) {
-      throw new AdminError(409, 'account_changed')
-    }
-    return user.id
+  function admin(request: FastifyRequest) {
+    return administration(db, readToken(request), request.headers['x-nubbist-user'])
   }
 
   app.addHook('preHandler', async (request) => {
-    owner(request)
+    admin(request).owner()
   })
-
-  function write(
-    request: FastifyRequest,
-    action: string,
-    target: string,
-    change: () => false | undefined,
-    member?: string,
-  ) {
-    db.transaction(() => {
-      // Password derivation can take time. Recheck the live session and membership at commit.
-      const actor = owner(request)
-      if (change() === false) return
-      db.run(
-        `INSERT INTO admin_audit (actor_id, action, target_id, member_id, created_at)
-         VALUES (?, ?, ?, ?, ?)`,
-        actor,
-        action,
-        target,
-        member ?? null,
-        Date.now(),
-      )
-    })
-  }
 
   function requireUser(id: string) {
     const user = db.get('SELECT username, active FROM users WHERE id = ?', id)
@@ -104,7 +110,7 @@ export async function registerAdmin(app: FastifyInstance, { db, readToken }: Opt
     const { username, password } = input.data
     const id = randomUUID()
     const credential = await hashPassword(password)
-    write(request, 'user.create', id, () => {
+    admin(request).write('user.create', id, () => {
       db.run('INSERT INTO users (id, username) VALUES (?, ?)', id, username)
       storeCredential(db, id, credential)
     })
@@ -117,12 +123,12 @@ export async function registerAdmin(app: FastifyInstance, { db, readToken }: Opt
     if (!input.success) throw new AdminError(400, 'invalid_request')
     const change = input.data
     if ('username' in change) {
-      write(request, 'user.rename', id, () => {
+      admin(request).write('user.rename', id, () => {
         if (requireUser(id).username === change.username) return false
         db.run('UPDATE users SET username = ? WHERE id = ?', change.username, id)
       })
     } else {
-      write(request, change.active ? 'user.activate' : 'user.deactivate', id, () => {
+      admin(request).write(change.active ? 'user.activate' : 'user.deactivate', id, () => {
         if ((requireUser(id).active === 1n) === change.active) return false
         db.run('UPDATE users SET active = ? WHERE id = ?', Number(change.active), id)
       })
@@ -135,7 +141,7 @@ export async function registerAdmin(app: FastifyInstance, { db, readToken }: Opt
     const input = passwordReset.safeParse(request.body)
     if (!input.success) throw new AdminError(400, 'invalid_request')
     const credential = await hashPassword(input.data.password)
-    write(request, 'user.reset_password', id, () => {
+    admin(request).write('user.reset_password', id, () => {
       requireUser(id)
       storeCredential(db, id, credential)
     })
@@ -144,7 +150,7 @@ export async function registerAdmin(app: FastifyInstance, { db, readToken }: Opt
 
   app.delete<Target>('/users/:id/sessions', async (request, reply) => {
     const { id } = request.params
-    write(request, 'user.revoke_sessions', id, () => {
+    admin(request).write('user.revoke_sessions', id, () => {
       requireUser(id)
       if (!db.run('DELETE FROM sessions WHERE user_id = ?', id).changes) return false
     })
@@ -163,7 +169,7 @@ export async function registerAdmin(app: FastifyInstance, { db, readToken }: Opt
     if (!input.success) throw new AdminError(400, 'invalid_request')
     const id = randomUUID()
     const { name } = input.data
-    write(request, 'group.create', id, () => {
+    admin(request).write('group.create', id, () => {
       db.run('INSERT INTO groups (id, name) VALUES (?, ?)', id, name)
     })
     return reply.code(201).send({ id, name })
@@ -173,7 +179,7 @@ export async function registerAdmin(app: FastifyInstance, { db, readToken }: Opt
     const { id } = request.params
     const input = groupName.safeParse(request.body)
     if (!input.success) throw new AdminError(400, 'invalid_request')
-    write(request, 'group.rename', id, () => {
+    admin(request).write('group.rename', id, () => {
       if (id === 'owner') throw new AdminError(409, 'protected_group')
       if (requireGroup(id).name === input.data.name) return false
       db.run('UPDATE groups SET name = ? WHERE id = ?', input.data.name, id)
@@ -183,7 +189,7 @@ export async function registerAdmin(app: FastifyInstance, { db, readToken }: Opt
 
   app.delete<Target>('/groups/:id', async (request, reply) => {
     const { id } = request.params
-    write(request, 'group.delete', id, () => {
+    admin(request).write('group.delete', id, () => {
       if (id === 'owner') throw new AdminError(409, 'protected_group')
       requireGroup(id)
       if (db.get('SELECT 1 FROM memberships WHERE group_id = ?', id))
@@ -199,8 +205,7 @@ export async function registerAdmin(app: FastifyInstance, { db, readToken }: Opt
     async handler(request, reply) {
       const { id, memberId } = request.params
       const add = request.method === 'PUT'
-      write(
-        request,
+      admin(request).write(
         add ? 'membership.add' : 'membership.remove',
         id,
         () => {

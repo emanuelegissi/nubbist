@@ -58,7 +58,7 @@ password, contact another active owner.
 Choose **Open the demo** from either screen or visit `/?demo` directly.
 The demo is public and independent of the session. Opening it does not
 sign you out. Select the Nubbist logo to return to the account screen.
-There is no document registry yet.
+The demo uses separate fixtures and never reads the document registry.
 
 The demo requests `GET /api/health` on load and on **Check again**.
 A response of `{"status":"ok"}` confirms the server is reachable. This
@@ -276,6 +276,33 @@ target ID, member ID for membership changes and Unix time in milliseconds.
 Only actual changes produce entries. Reads, rejected requests and
 unchanged values do not. Audit rows retain group IDs after deletion.
 Passwords, credential material, cookies and request bodies are excluded.
+
+## Internal document registry
+
+Home schema version 5 adds `documents`. Every entry starts closed in
+`pending_review`, the only allowed state. Registration records the stable
+user ID of the registering owner and the Unix timestamp in milliseconds.
+Neither registration nor instance ownership grants access to contents.
+
+The internal `documentRegistry(db, token)` service in
+`apps/server/src/registry.ts` checks the live session and active owner
+membership on every operation.
+
+- `create(name)` returns a server-generated UUIDv4. Display names may repeat.
+  Names are trimmed and must be nonempty. Dot segments, path separators and
+  embedded control characters are rejected.
+- `list()` returns registration metadata ordered by name and ID. `get(id)`
+  returns one registration or `undefined` for an unknown valid ID.
+- `rename(id, name)` preserves the ID, registering user, timestamp and state.
+  Creation and effective renames commit with their `document.register` and
+  `document.rename` audit entries. Unchanged names produce no audit entry.
+
+`managedDocumentPath(id)` accepts only a canonical lowercase UUIDv4 and
+derives `documents/<document-id>.sqlite` relative to the instance directory.
+No filesystem path is accepted or stored. This phase creates no document
+files or directories and opens no document connections. There is no registry
+HTTP endpoint, UI, import, schema inspection or admission yet. See the
+[identity review](docs/phase-1-identity-review.md) for admission prerequisites.
 
 ## Organizational structure and Tree Table
 

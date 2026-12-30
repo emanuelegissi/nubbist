@@ -14,7 +14,7 @@ function temporaryHome() {
 test('a clean home has defaults and an empty owner group', () => {
   const db = openHome(':memory:')
   onTestFinished(() => db.close())
-  expect(db.get('PRAGMA user_version')?.user_version).toBe(4n)
+  expect(db.get('PRAGMA user_version')?.user_version).toBe(BigInt(migrations.length))
   expect(db.all('SELECT * FROM instance_settings')).toEqual([
     { id: 1n, language: 'en', locale: 'en-US' },
   ])
@@ -139,7 +139,7 @@ test('version 1 upgrades without replacing owners or inventing credentials', () 
   }
   const upgraded = openHome(path)
   onTestFinished(() => upgraded.close())
-  expect(upgraded.get('PRAGMA user_version')?.user_version).toBe(4n)
+  expect(upgraded.get('PRAGMA user_version')?.user_version).toBe(BigInt(migrations.length))
   expect(upgraded.all('SELECT * FROM active_owners')).toEqual([{ user_id: 'u' }])
   expect(upgraded.all('SELECT * FROM local_credentials')).toEqual([])
 })
