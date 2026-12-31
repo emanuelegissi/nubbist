@@ -97,3 +97,32 @@
     color: #705f67;
   }
 }
+
+.upload {
+  padding: 1rem;
+  background: #faf6f4;
+}
+.upload .mantine-TextInput-root {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+.upload input[type="file"] {
+  padding-block: 0.3rem;
+}
+.schema {
+  max-height: 45vh;
+  overflow: auto;
+}
+.schema details {
+  padding: 0.5rem;
+  border-bottom: 1px solid #ebdeda;
+}
+.schema summary {
+  cursor: pointer;
+}
+.schema pre {
+  padding: 0.5rem;
+  background: #faf6f4;
+  white-space: pre-wrap;
+  font-size: 0.8rem;
+}

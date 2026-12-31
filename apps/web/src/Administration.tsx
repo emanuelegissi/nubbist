@@ -26,6 +26,7 @@ import {
   type Mutation,
   type TranslateAdmin,
 } from './admin'
+import { Documents } from './Documents'
 import './admin.css'
 
 const i18n = createCatalog('admin', en, it)
@@ -43,6 +44,7 @@ export default function Administration({
 }) {
   const { t: translate } = useTranslation('admin', { i18n, lng: language })
   const t: TranslateAdmin = (key, values) => translate(key, values ?? {})
+  const [uploading, setUploading] = useState(false)
   const [tab, setTab] = useState('users')
   const [search, setSearch] = useState('')
   const [data, setData] = useState<Directory>()
@@ -204,11 +206,24 @@ export default function Administration({
           color="var(--brand-primary)"
         >
           <Tabs.List>
-            <Tabs.Tab value="users">{t('users')}</Tabs.Tab>
-            <Tabs.Tab value="groups">{t('groups')}</Tabs.Tab>
+            <Tabs.Tab disabled={uploading} value="users">
+              {t('users')}
+            </Tabs.Tab>
+            <Tabs.Tab disabled={uploading} value="groups">
+              {t('groups')}
+            </Tabs.Tab>
+            <Tabs.Tab value="documents">{t('documents')}</Tabs.Tab>
           </Tabs.List>
           <Tabs.Panel value={tab}>
-            {error ? (
+            {tab === 'documents' ? (
+              <Documents
+                client={client}
+                t={t}
+                locale={locale}
+                uploading={uploading}
+                setUploading={setUploading}
+              />
+            ) : error ? (
               <Group p="md">
                 <Text role="alert" c="var(--error-fg)">
                   {t(error)}

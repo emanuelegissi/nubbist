@@ -1,8 +1,8 @@
 # Nubbist implementation roadmap
 
-**31 December 2026 · Phase 1 in progress · Next 1.7f.2**
+**31 December 2026 · Phase 1 in progress · Next 1.7f.3**
 
-The owner upload API is complete. The administration UI is next.
+Owners can upload and review snapshots. Admission controls are next.
 
 This file owns sequencing and progress. The [development plan](Nubbist-development-plan.md)
 owns requirements, architecture and release scope. Use §12 for phase exits,
@@ -18,7 +18,7 @@ specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
 `npm run check -- -- --workers=2` passed Biome, type checking, 390 Vitest
-tests, production builds and 40 Playwright tests. Two workers avoid the
+tests, production builds and 46 Playwright tests. Two workers avoid the
 previous handoff's unexplained timeouts with eight. Hosted CI and manual
 deployment remain unverified.
 
@@ -39,25 +39,20 @@ deployment remain unverified.
 | 1.7d · Reserved metadata protection | `e9ec18a` | `src/document.ts` and document tests verify protected opens, nested views and triggers, rollback, reopen and recovery. |
 | 1.7e.1 · Import and registration | `166b11b` | `src/import.ts` and import tests verify internal snapshot import, business DDL and data preservation, reports, audit and recovery. |
 | 1.7e.2 · Admission and isolation | `1798780` | `src/admission.ts`, `tests/admission.test.ts` and `feasibility.spec.ts` verify same-schema directory isolation, explicit grants, live membership, restart, rollback and widget denial. Runtime exposes only ID and name. |
-| 1.7f.1 · Owner snapshot upload API | Working tree | `src/admin.ts` and `tests/upload.test.ts` verify pre-buffer authorization, account checks, stream limits, revocation, protected pending import, report, audit, rollback and cleanup outcomes. No grants or automatic activation. |
+| 1.7f.1 · Owner snapshot upload API | `90c1fac` | `src/admin.ts` and `tests/upload.test.ts` verify pre-buffer authorization, account checks, stream limits, revocation, protected pending import, report, audit, rollback and cleanup outcomes. No grants or automatic activation. |
+| 1.7f.2 · Upload and review UI | Working tree | `apps/web/src/Documents.tsx` and `documents.spec.ts` cover bilingual keyboard upload, inspection, explicit activation, suspension, retained grants, lost responses, cleanup warnings, missing reports, account changes and access loss. |
 
 ## Next milestone · 1.7f — Document management interface
 
-Use §§2, 4, 6, 8 and 10. **Next** starts only 1.7f.2.
+Use §§2, 4, 6, 8 and 10. **Next** starts only 1.7f.3.
 
 The [upload API](../README.md#owner-snapshot-upload) buffers up to 64 MiB
-per request by default and imports synchronously. A compiled loopback check
-confirmed 413 for an oversized chunked request and no registration or work
-files after an interrupted transfer. Losing the response after commit can
-still leave the client uncertain. A 201 with `cleanupPending` is committed.
+per request by default and imports synchronously. The UI allows five minutes
+for uploads and refreshes the list on uncertain outcomes. Names may repeat,
+so check IDs and times before retrying. A 201 with `cleanupPending` is committed.
+Review displays the stored import report. Schema comparison remains open.
+Manual screen-reader checks and large-upload timing remain unverified.
 
-- **1.7f.2 · Upload and review UI.** Extend owner administration with a compact,
-  keyboard-accessible English/Italian upload, list and report flow. Exercise
-  explicit activation, return to review, retained grants, errors, account
-  changes and access loss in Playwright. Preserve authored names and schema text.
-  Account for the JSON-only client and its 15-second timeout in
-  `apps/web/src/admin.ts`. After an uncertain upload result, check the list
-  before retrying.
 - **1.7f.3 · Admission UI.** List and change direct and group grants by stable ID.
   Test revocation, overlapping grants, pending state, denied access and
   `group_has_grants` feedback in both languages. Keep the public demo separate.

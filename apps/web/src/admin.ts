@@ -1,4 +1,11 @@
-import { adminGroups, adminUsers, type Directory } from '@nubbist/contracts/admin'
+import {
+  adminDocuments,
+  adminGroups,
+  adminUsers,
+  type Directory,
+  inspectionReport,
+  uploadedDocument,
+} from '@nubbist/contracts/admin'
 import type en from '../locales/en/admin.json'
 
 export type Message = keyof typeof en
@@ -16,6 +23,19 @@ const errors = [
   'group_not_found',
   'invalid_request',
   'forbidden',
+  'invalid_document_name',
+  'snapshot_empty',
+  'snapshot_too_large',
+  'snapshot_invalid',
+  'snapshot_integrity_failed',
+  'snapshot_foreign_key_failed',
+  'reserved_name',
+  'incompatible_schema',
+  'document_not_found',
+  'report_not_found',
+  'incomplete_registration',
+  'document_unavailable',
+  'cleanupFailed',
 ] as const
 
 export function adminClient(
@@ -23,29 +43,49 @@ export function adminClient(
   signal: AbortSignal,
   onAccessLost: (reason: AccessLoss) => void,
 ) {
-  async function request(path: string, method = 'GET', body?: object) {
+  async function request(
+    path: string,
+    method = 'GET',
+    body?: object,
+    upload?: { name: string; file: File },
+  ) {
     const headers = new Headers({ 'X-Nubbist-User': encodeURIComponent(actor) })
-    if (body) headers.set('Content-Type', 'application/json')
+    if (upload) {
+      headers.set('Content-Type', 'application/octet-stream')
+      headers.set('X-Nubbist-Document-Name', encodeURIComponent(upload.name))
+    } else if (body) headers.set('Content-Type', 'application/json')
     const response = await fetch(`/api/admin/${path}`, {
       method,
       headers,
-      body: JSON.stringify(body),
+      body: upload?.file ?? JSON.stringify(body),
       credentials: 'same-origin',
       cache: 'no-store',
       redirect: 'error',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(upload ? 300_000 : 15_000)]),
     })
     if (response.ok) return response
-    const code = (await response.json().catch(() => null))?.error
+    const result = await response.json().catch(() => null)
+    const code = result?.error
     if (!signal.aborted) {
       if (response.status === 401) onAccessLost('expired')
       else if (response.status === 403 && code !== 'forbidden') onAccessLost('denied')
       else if (code === 'account_changed') onAccessLost('changed')
     }
+    if (result?.cleanupPending) throw new Error('cleanupFailed')
     throw new Error(errors.find((value) => value === code) ?? 'admin_failed')
   }
 
   return {
+    async documents() {
+      return adminDocuments.parse(await (await request('documents')).json())
+    },
+    async report(id: string) {
+      return inspectionReport.parse(await (await request(`documents/${id}/report`)).json())
+    },
+    async upload(name: string, file: File) {
+      const response = await request('documents', 'POST', undefined, { name, file })
+      return uploadedDocument.parse(await response.json())
+    },
     async load(): Promise<Directory> {
       const [users, groups] = await Promise.all([request('users'), request('groups')])
       return {

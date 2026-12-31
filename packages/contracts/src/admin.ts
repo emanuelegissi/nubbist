@@ -40,3 +40,68 @@ export type AdminGroup = z.infer<typeof adminGroups>['groups'][number]
 export type Directory = z.infer<typeof adminGroups> & { users: AdminUser[] }
 
 export const documentChange = z.strictObject({ state: z.enum(['pending_review', 'active']) })
+
+export const adminDocuments = z.array(
+  documentChange.extend({
+    id: z.uuid(),
+    name: z.string(),
+    registeredAt: z.number(),
+    registeredBy: z.string(),
+  }),
+)
+export type AdminDocument = z.infer<typeof adminDocuments>[number]
+export const uploadedDocument = z.object({ id: z.uuid(), cleanupPending: z.boolean().optional() })
+
+// Validate the review fields the shell displays. SQL is authored text only.
+const reportColumn = z.object({
+  name: z.string(),
+  declaredType: z.string(),
+  affinity: z.string(),
+  nullable: z.boolean(),
+})
+const definition = z.object({ name: z.string(), sql: z.string().nullable() })
+export const inspectionReport = z.object({
+  sources: z
+    .array(
+      definition.extend({
+        kind: z.enum(['table', 'view']),
+        strict: z.boolean(),
+        compatibility: z.enum(['potentially_editable', 'requires_mapping', 'read_only']),
+        primaryKey: z.array(z.string()),
+        columns: z.array(reportColumn).min(1),
+        indexes: z.array(definition),
+        triggers: z.array(definition),
+        foreignKeys: z.array(
+          z.object({
+            id: z.number(),
+            table: z.string(),
+            onDelete: z.string(),
+            onUpdate: z.string(),
+            columns: z.array(z.object({ from: z.string(), to: z.string().nullable() })),
+          }),
+        ),
+        diagnostics: z.array(
+          z.object({
+            code: z.enum([
+              'view',
+              'missing_primary_key',
+              'nullable_primary_key',
+              'unsupported_identity',
+              'untyped_column',
+              'strict_any',
+              'hidden_column',
+              'generated_column',
+              'trigger_review',
+              'ambiguous_relationship',
+              'referential_action_review',
+            ]),
+            column: z.string().optional(),
+            trigger: z.string().optional(),
+            foreignKey: z.number().optional(),
+          }),
+        ),
+      }),
+    )
+    .min(1),
+})
+export type InspectionReport = z.infer<typeof inspectionReport>

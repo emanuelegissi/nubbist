@@ -207,7 +207,7 @@ and removes expired rows. Expiry is enforced on every lookup. Deactivation
 and credential changes revoke all sessions for that user. Identity lookup
 does not confer document permissions.
 
-## User and group administration
+## Owner administration
 
 Active owners can select **Administration** on their account screen
 (`/?admin`). The screen uses the account language and regional formats.
@@ -220,12 +220,36 @@ Use **Back to account** to change preferences or sign out.
   manage members and delete empty groups. The protected `owner` group
   cannot be renamed or deleted. Before removing or deactivating the last
   active owner, add or activate another owner.
+- **Documents** lists registered documents by name and stable ID. Use
+  **Refresh** to see changes by other owners.
 
 Each membership change requires confirmation and takes effect immediately.
 The screen reloads both lists after each successful change. Use **Refresh**
 to see changes made elsewhere. If the session ends or ownership is lost,
 the next identity check or denied administration request clears the screen.
 Closing a password dialog clears both password fields.
+
+### Upload and review a document
+
+1. Open **Administration → Documents**. Enter a display name and choose a
+   [standalone SQLite backup](#internal-sqlite-snapshot-staging). Select
+   **Upload**. The server limit defaults to 64 MiB. Keep the page open
+   until the result appears.
+2. Select **Review** on the pending registration. Expand each table or view
+   with Enter or Space to inspect keys, column types, relationships, warnings
+   and SQL definitions. This report describes the schema at import time.
+   Names and definitions stay in their authored language. Escape closes
+   the report without changing state.
+3. Choose **Activate document** to allow admission through existing grants.
+   An unavailable report blocks activation. **Return to review** suspends
+   access and retains grants for reactivation. Grant editing is currently
+   available through the [owner API](#owner-review).
+
+The shell waits up to five minutes for an upload. If the result is uncertain,
+it clears the selection and refreshes the list. Check the ID and registration
+time before trying again, since names can repeat. If cleanup is pending after
+a successful import, keep the registration and follow the
+[recovery instructions](#internal-document-import-and-recovery).
 
 ### Administration API
 
@@ -466,8 +490,7 @@ identify the same file on the same device. Committed files survive recovery.
 Unexpected workspace contents or a mismatch with a registered file require
 operator inspection. The server logs a warning if cleanup remains incomplete.
 
-Import grants no access. The document management UI and business queries
-remain future work.
+Import grants no access. Business queries remain future work.
 
 ### Owner snapshot upload
 
