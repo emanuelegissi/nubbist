@@ -1,7 +1,9 @@
 import { preferenceUpdate } from '@nubbist/contracts'
 import { credentialFieldBytes, passwordChange } from '@nubbist/contracts/admin'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import { isOwner, registerAdmin } from './admin.ts'
+import { registerAdmin } from './admin.ts'
+import { isOwner } from './administration.ts'
+import { registerRuntimeDocuments } from './admission.ts'
 import { hashPassword, storeCredential, verifyPassword } from './credentials.ts'
 import { type Home, lifetimeSeconds, login, resolveUser, revokeSession } from './sessions.ts'
 
@@ -16,7 +18,11 @@ function loopback(request: FastifyRequest) {
 
 export async function registerSessionApi(
   app: FastifyInstance,
-  { db, loopbackHttp }: { db: Home; loopbackHttp: boolean },
+  {
+    db,
+    loopbackHttp,
+    instanceDirectory,
+  }: { db: Home; loopbackHttp: boolean; instanceDirectory?: string },
 ) {
   const name = loopbackHttp ? 'nubbist_dev' : '__Host-nubbist'
   const attributes = `Path=/; HttpOnly; SameSite=Strict${loopbackHttp ? '' : '; Secure'}`
@@ -42,7 +48,8 @@ export async function registerSessionApi(
     reply.code(status && status >= 400 && status < 500 ? status : 500).send(failure)
   })
 
-  app.register(registerAdmin, { prefix: '/admin', db, readToken })
+  app.register(registerAdmin, { prefix: '/admin', db, readToken, instanceDirectory })
+  registerRuntimeDocuments(app, db, readToken)
 
   function profile(user: NonNullable<ReturnType<typeof resolveUser>>) {
     return { ...user, isOwner: isOwner(db, String(user.id)) }

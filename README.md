@@ -250,7 +250,7 @@ the listed fields as JSON, without additional properties.
 | `GET /groups` | Returns `groups` with `id` and `name`, and `memberships` with `groupId` and `userId` |
 | `POST /groups` | Supply `name` to create an empty group |
 | `PATCH /groups/:id` | Supply `name` to rename a group |
-| `DELETE /groups/:id` | Delete an empty, unprotected group |
+| `DELETE /groups/:id` | Delete an empty, unprotected group after revoking its document grants |
 | `PUT /groups/:id/members/:memberId` | Add a user by ID |
 | `DELETE /groups/:id/members/:memberId` | Remove a user by ID |
 
@@ -280,7 +280,7 @@ Passwords, credential material, cookies and request bodies are excluded.
 ## Internal document registry
 
 Home schema version 5 adds `documents`. Every entry starts closed in
-`pending_review`, the only allowed state. Registration records the stable
+`pending_review`. Registration records the stable
 user ID of the registering owner and the Unix timestamp in milliseconds.
 Neither registration nor instance ownership grants access to contents.
 
@@ -399,7 +399,8 @@ or admit documents. Full value codecs are deferred to Phase 1.8. See the
 the path from a canonical registry ID and requires an existing private
 copy in `documents/`. The caller must control the instance directory and
 keep the file under exclusive service management. Staged snapshots remain
-read-only and separate. No HTTP route installs metadata or opens a document.
+read-only and separate. Owner activation reopens the installed copy through
+this factory. The runtime directory reads only home metadata.
 
 - Use `initialize` only for an ordinary import on a validated private copy.
   Initialization rejects pre-existing reserved objects, including a table
@@ -465,8 +466,63 @@ identify the same file on the same device. Committed files survive recovery.
 Unexpected workspace contents or a mismatch with a registered file require
 operator inspection. The server logs a warning if cleanup remains incomplete.
 
-Import grants no access. There is no upload route, import UI, runtime query
-API or admission workflow. Row and field authorization remain separate work.
+Import grants no access. There is no HTTP upload, document management UI
+or business data query endpoint.
+
+## Document admission and isolation
+
+Home migration 7 preserves registrations and inspection reports, allows
+`pending_review` and `active`, and starts with no document grants. Each
+grant references one document and exactly one existing user or group by
+stable ID. A group with grants cannot be deleted (`409 group_has_grants`).
+
+### Owner review
+
+These routes use the session, Origin and optional account header checks
+of the [administration API](#administration-api). Paths are relative to
+`/api/admin`. Review the stored schema report before approving activation.
+
+| Method and path | Behavior |
+|---|---|
+| `GET /documents` | List registrations by name and ID with state, registering user ID and registration time in milliseconds |
+| `GET /documents/:id/report` | Read the import-time inspection report, or 404 if absent |
+| `PATCH /documents/:id` | Send only `{"state":"active"}` to approve or `{"state":"pending_review"}` to suspend |
+| `GET /documents/:id/grants` | List grants with `userId` and `groupId`, exactly one non-null |
+| `PUT /documents/:id/grants/users/:userId` | Grant direct admission without a body |
+| `PUT /documents/:id/grants/groups/:groupId` | Grant admission through current membership without a body |
+| `DELETE` on either grant path | Revoke that grant without a body |
+
+Activation requires an inspection report with supported sources and a
+successful protected reopen under the expected document ID. A placeholder
+or incomplete report returns 409 (`incomplete_registration`). A missing,
+mismatched or inaccessible copy returns 409 (`document_unavailable`).
+This is an owner review decision based on the saved report. The service
+does not repeat snapshot inspection or detect every subsequent schema change.
+
+Successful writes return 204. Repeating the same decision has no further
+effect. Effective state changes and grant changes commit with
+`document.activate`, `document.pending_review`, `document.grant` or
+`document.revoke` audit records. The target is the document ID. For grants,
+`member_id` identifies a user and `subject_group_id` identifies a group.
+Suspension preserves grants. Review them before reactivation, which makes
+them effective again.
+
+### Signed-in directory
+
+`GET /api/documents` lists only active documents admitted to the current
+user directly or through a current group. `GET /api/documents/:id` applies
+the same check. Both return only `id` and `name` per document. The
+directory does not open files or expose paths, reports, grants or records.
+Missing, pending and ungranted IDs give the same 404. Missing, expired,
+revoked and inactive sessions receive 401. Membership and grant changes
+apply on the next request. Any remaining grant still permits admission.
+
+Owners need an explicit grant like everyone else. Admission conveys no
+schema inspection, management, design or business data privileges. There
+is no owner override. `apps/server/tests/admission.test.ts` exercises two
+same-schema imports with distinct synthetic records, ID substitution,
+migration, restart, revocations and audit rollback. Phase 1.9 must test
+the same boundary for business records once authorized queries exist.
 
 ## Organizational structure and Tree Table
 
@@ -836,9 +892,9 @@ Use `npm run format` to apply formatting locally.
 
 See the [Phase 0 review and closure](docs/phase-0-review.md). The browser
 boundary check signs in against a disposable home and verifies that sandboxed
-widgets cannot read cookies or fetch the authenticated identity. Before
-admitting real data, implement document access controls and verify
-default-deny isolation across documents.
+widgets cannot read cookies or fetch the authenticated identity or document
+directory. Continue using synthetic data. Full value codecs and authorized
+business queries remain Phase 1 work.
 
 Review the changes after each task. Keep the plan and project instructions
 with the repository so new Codex conversations can read them.

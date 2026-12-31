@@ -71,12 +71,11 @@ test('v4 upgrades without losing sessions or audit and the registry persists onl
       cookie: `__Host-nubbist=${token}`,
     }
     expect((await app.inject({ url: '/api/auth/me', headers })).json().isOwner).toBe(true)
-    for (const url of [
-      '/api/documents',
-      '/api/admin/documents',
-      `/api/documents/${id}`,
-      `/${managedDocumentPath(id)}`,
-    ]) {
+    expect((await app.inject({ url: '/api/documents', headers })).json()).toEqual([])
+    expect((await app.inject({ url: '/api/admin/documents', headers })).json()).toMatchObject([
+      { id, state: 'pending_review' },
+    ])
+    for (const url of [`/api/documents/${id}`, `/${managedDocumentPath(id)}`]) {
       expect((await app.inject({ url, headers })).statusCode).toBe(404)
     }
     expect(

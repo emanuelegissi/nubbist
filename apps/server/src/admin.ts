@@ -1,20 +1,18 @@
 import { randomUUID } from 'node:crypto'
 import { groupName, newUser, passwordReset, userChange } from '@nubbist/contracts/admin'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { AdminError, administration } from './administration.ts'
+import { registerDocumentAdmin } from './admission.ts'
 import { hashPassword, storeCredential } from './credentials.ts'
-import { type Home, resolveUser } from './sessions.ts'
+import type { Home } from './sessions.ts'
 
-type Options = { db: Home; readToken: (request: FastifyRequest) => string | undefined }
+type Options = {
+  instanceDirectory?: string
+  db: Home
+  readToken: (request: FastifyRequest) => string | undefined
+}
 type Target = { Params: { id: string } }
 type Membership = { Params: { id: string; memberId: string } }
-
-class AdminError extends Error {
-  readonly status: number
-  constructor(status: number, code: string) {
-    super(code)
-    this.status = status
-  }
-}
 
 // Translate only known home constraints. Never expose SQL, parser errors or request bodies.
 const conflicts = new Map([
@@ -24,50 +22,10 @@ const conflicts = new Map([
   ['Cannot deactivate the last active owner', 'last_active_owner'],
 ])
 
-export function isOwner(db: Home, id: string) {
-  return !!db.get('SELECT 1 FROM active_owners WHERE user_id = ?', id)
-}
-
-export function administration(db: Home, token: string | undefined, expected?: string | string[]) {
-  function owner() {
-    const user = token && resolveUser(db, token)
-    if (!user) throw new AdminError(401, 'authentication_failed')
-    if (!isOwner(db, String(user.id))) {
-      throw new AdminError(403, 'owner_required')
-    }
-    if (expected !== undefined && expected !== encodeURIComponent(String(user.id))) {
-      throw new AdminError(409, 'account_changed')
-    }
-    return String(user.id)
-  }
-
-  function write(
-    action: string,
-    target: string,
-    change: (actor: string, now: number) => false | undefined,
-    member?: string,
-  ) {
-    db.transaction(() => {
-      // Password derivation can take time. Recheck the live session and membership at commit.
-      const actor = owner()
-      const now = Date.now()
-      if (change(actor, now) === false) return
-      db.run(
-        `INSERT INTO admin_audit (actor_id, action, target_id, member_id, created_at)
-         VALUES (?, ?, ?, ?, ?)`,
-        actor,
-        action,
-        target,
-        member ?? null,
-        now,
-      )
-    })
-  }
-
-  return { owner, write }
-}
-
-export async function registerAdmin(app: FastifyInstance, { db, readToken }: Options) {
+export async function registerAdmin(
+  app: FastifyInstance,
+  { db, readToken, instanceDirectory }: Options,
+) {
   app.setErrorHandler((error, _, reply) => {
     if (error instanceof AdminError) return reply.code(error.status).send({ error: error.message })
     const conflict = error instanceof Error && conflicts.get(error.message)
@@ -85,6 +43,8 @@ export async function registerAdmin(app: FastifyInstance, { db, readToken }: Opt
   app.addHook('preHandler', async (request) => {
     admin(request).owner()
   })
+
+  registerDocumentAdmin(app, db, readToken, instanceDirectory)
 
   function requireUser(id: string) {
     const user = db.get('SELECT username, active FROM users WHERE id = ?', id)
@@ -194,6 +154,8 @@ export async function registerAdmin(app: FastifyInstance, { db, readToken }: Opt
       requireGroup(id)
       if (db.get('SELECT 1 FROM memberships WHERE group_id = ?', id))
         throw new AdminError(409, 'group_not_empty')
+      if (db.get('SELECT 1 FROM document_grants WHERE group_id = ?', id))
+        throw new AdminError(409, 'group_has_grants')
       db.run('DELETE FROM groups WHERE id = ?', id)
     })
     return reply.code(204).send()

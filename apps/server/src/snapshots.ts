@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { administration } from './admin.ts'
+import { administration } from './administration.ts'
 import type { Home } from './sessions.ts'
 import { openDatabase } from './sqlite.ts'
 

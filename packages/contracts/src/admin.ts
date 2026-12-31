@@ -38,3 +38,5 @@ export const adminGroups = z.object({
 export type AdminUser = z.infer<typeof adminUsers>[number]
 export type AdminGroup = z.infer<typeof adminGroups>['groups'][number]
 export type Directory = z.infer<typeof adminGroups> & { users: AdminUser[] }
+
+export const documentChange = z.strictObject({ state: z.enum(['pending_review', 'active']) })

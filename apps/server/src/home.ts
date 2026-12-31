@@ -148,6 +148,37 @@ export const migrations: readonly string[] = [
   ALTER TABLE documents ADD COLUMN inspection_json TEXT
     CHECK (inspection_json IS NULL OR json_valid(inspection_json));
   `,
+  `
+  -- Rebuild to widen the v5 state constraint. Keep every v6 report verbatim.
+  CREATE TABLE documents_v7 (
+    id TEXT PRIMARY KEY CHECK (length(id) = 36),
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    registered_at INTEGER NOT NULL,
+    registered_by TEXT NOT NULL REFERENCES users(id),
+    state TEXT NOT NULL DEFAULT 'pending_review' CHECK (state IN ('pending_review','active')),
+    inspection_json TEXT CHECK (inspection_json IS NULL OR json_valid(inspection_json)),
+    CHECK (state <> 'active' OR inspection_json IS NOT NULL)
+  ) STRICT;
+  INSERT INTO documents_v7 SELECT id, name, registered_at, registered_by, state, inspection_json FROM documents;
+  DROP TABLE documents;
+  ALTER TABLE documents_v7 RENAME TO documents;
+  CREATE TRIGGER stable_document_id BEFORE UPDATE OF id ON documents
+  WHEN NEW.id <> OLD.id
+  BEGIN
+    SELECT RAISE(ABORT, 'Document ID is immutable');
+  END;
+
+  CREATE TABLE document_grants (
+    document_id TEXT NOT NULL REFERENCES documents(id),
+    user_id TEXT REFERENCES users(id),
+    group_id TEXT REFERENCES groups(id),
+    CHECK ((user_id IS NULL) <> (group_id IS NULL)),
+    UNIQUE (document_id, user_id),
+    UNIQUE (document_id, group_id)
+  ) STRICT;
+  -- Like target_id, keep the historical group ID even after deletion.
+  ALTER TABLE admin_audit ADD COLUMN subject_group_id TEXT;
+  `,
 ]
 
 export function migrateHome(db: ReturnType<typeof openDatabase>, steps: readonly string[]) {

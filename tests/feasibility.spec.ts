@@ -157,8 +157,8 @@ test('dragging over both frames and using the keyboard preserves the live Safety
   await expect(card.getByRole('heading')).toHaveText('First aid')
 })
 
-test('only the signed-in host can reach the session API', async ({ page }) => {
-  const endpoint = '/api/auth/me'
+test('only the signed-in host can reach the session and document APIs', async ({ page }) => {
+  const endpoints = ['/api/auth/me', '/api/documents']
   const directory = mkdtempSync(resolve(tmpdir(), 'nubbist-auth-'))
   const home = resolve(directory, 'home.sqlite')
   const password = crypto.randomUUID()
@@ -174,13 +174,17 @@ test('only the signed-in host can reach the session API', async ({ page }) => {
   })
   let arrivals = 0
   app.addHook('onRequest', async (request) => {
-    if (request.url === endpoint) arrivals++
+    if (endpoints.includes(request.url)) arrivals++
   })
   try {
     const origin = await app.listen({ host: '127.0.0.1', port: 0 })
     await page.goto(`${origin}/?demo`)
-    const host = () => page.evaluate(async (url) => (await fetch(url)).status, endpoint)
-    expect(await host()).toBe(401)
+    const host = () =>
+      page.evaluate(
+        (urls) => Promise.all(urls.map(async (url) => (await fetch(url)).status)),
+        endpoints,
+      )
+    expect(await host()).toEqual([401, 401])
     const status = await page.evaluate(async (password) => {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
@@ -191,8 +195,8 @@ test('only the signed-in host can reach the session API', async ({ page }) => {
     }, password)
     expect(status).toBe(200)
     expect(await page.evaluate(() => document.cookie)).toBe('')
-    expect(await host()).toBe(200)
-    expect(arrivals).toBe(2)
+    expect(await host()).toEqual([200, 200])
+    expect(arrivals).toBe(4)
     for (const id of ['safety', 'technical', 'card']) {
       const frame = page.frameLocator(`[data-widget=${id}] iframe`)
       await expect(frame.locator('html')).toHaveAttribute('data-session', /.+/)
@@ -205,23 +209,25 @@ test('only the signed-in host can reach the session API', async ({ page }) => {
           }
         }),
       ).toBe('SecurityError')
-      const blocked = await frame.locator('body').evaluate(async (_, url) => {
-        const violation = new Promise<string>((resolve) => {
-          document.addEventListener('securitypolicyviolation', (event) => {
-            if (event.blockedURI === url) resolve(event.effectiveDirective)
+      for (const endpoint of endpoints) {
+        const blocked = await frame.locator('body').evaluate(async (_, url) => {
+          const violation = new Promise<string>((resolve) => {
+            document.addEventListener('securitypolicyviolation', (event) => {
+              if (event.blockedURI === url) resolve(event.effectiveDirective)
+            })
           })
-        })
-        try {
-          await fetch(url, { credentials: 'include', mode: 'no-cors' })
-          return false
-        } catch {
-          return violation
-        }
-      }, origin + endpoint)
-      expect(blocked).toBe('connect-src')
+          try {
+            await fetch(url, { credentials: 'include', mode: 'no-cors' })
+            return false
+          } catch {
+            return violation
+          }
+        }, origin + endpoint)
+        expect(blocked).toBe('connect-src')
+      }
     }
-    expect(await host()).toBe(200)
-    expect(arrivals).toBe(3)
+    expect(await host()).toEqual([200, 200])
+    expect(arrivals).toBe(6)
   } finally {
     await page.close()
     // Chromium can leave speculative connections open on this disposable server.

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { administration } from './admin.ts'
+import { administration } from './administration.ts'
 import type { SchemaReport } from './inspection.ts'
 import type { Home } from './sessions.ts'
 
@@ -36,14 +36,14 @@ function registration(row: NonNullable<ReturnType<Home['get']>>) {
     typeof name !== 'string' ||
     typeof registeredAt !== 'bigint' ||
     typeof registeredBy !== 'string' ||
-    state !== 'pending_review'
+    (state !== 'pending_review' && state !== 'active')
   )
     throw new Error('Invalid document registration')
   return { id: documentId(id), name, registeredAt, registeredBy, state } as const
 }
 
 // Only registration metadata is available here. There is no document connection.
-export function documentRegistry(db: Home, token: string) {
+export function documentRegistry(db: Home, token: string | undefined) {
   const admin = administration(db, token)
   return {
     create(value: string, imported?: { report: SchemaReport; prepare: (id: string) => undefined }) {

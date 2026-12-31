@@ -63,6 +63,11 @@ in §2 is the reference application.
   transaction after asynchronous hashing. Commit each change and its
   ID-only audit record together. Keep credentials and session data out of
   administration responses and audit rows.
+- Keep document admission in home. Check active state, live session and
+  direct or current group grants on each runtime request, including for
+  owners. Expose only ID and name. Activation requires an inspection
+  report and a protected managed reopen. Keep grants when suspending.
+  Verify record-level isolation in Phase 1.9 when authorized queries exist.
 - Keep the account shell at `/` and the public synthetic demo at `/?demo`.
   Preserve Host in the Vite proxy for same-origin auth POSTs. Keep identity
   in React state and session tokens exclusively in HttpOnly cookies.

@@ -26,7 +26,12 @@ export function createServer(
       }
     })
   }
-  app.register(registerSessionApi, { prefix: '/api', db, loopbackHttp })
+  app.register(registerSessionApi, {
+    prefix: '/api',
+    db,
+    loopbackHttp,
+    instanceDirectory: home === ':memory:' ? undefined : dirname(home),
+  })
   registerWidgets(app)
   registerTraining(app, fixture)
   registerUnits(app, units)
