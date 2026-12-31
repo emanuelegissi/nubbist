@@ -1,4 +1,4 @@
-import { own, reject, type Scalar, same, type Term, term } from './values.ts'
+import { own, reject, type Scalar, same, type Term, term, valueState } from './values.ts'
 
 export function unary(op: string, arg: Term) {
   if (!['!', '-', '+'].includes(op)) reject('syntax')
@@ -88,11 +88,30 @@ function total(seconds: number, unit: number) {
 // its arguments. Evaluate all arguments so NULL cannot mask a failed read.
 type ScalarFunction = { description: string; example: string } & (
   | { signature: 'numeric'; arity: number; apply: (...args: number[]) => number }
+  | { signature: 'state'; state: 'valid' | 'invalid' | 'error' }
   | { signature: 'predicate'; apply: (value: Scalar) => boolean }
   | { signature: 'matching'; apply: (left: Scalar, right: Scalar) => Scalar }
 )
 
 const functions: Readonly<Record<string, ScalarFunction>> = {
+  ISVALID: {
+    signature: 'state',
+    state: 'valid',
+    description: 'Test for a valid non-NULL value.',
+    example: 'ISVALID(record.durationSeconds)',
+  },
+  ISINVALID: {
+    signature: 'state',
+    state: 'invalid',
+    description: 'Test for an incompatible input.',
+    example: 'ISINVALID(record.durationSeconds)',
+  },
+  ISERROR: {
+    signature: 'state',
+    state: 'error',
+    description: 'Test for a failed calculation.',
+    example: 'ISERROR(record.durationSeconds / 60)',
+  },
   ISNULL: {
     signature: 'predicate',
     description: 'Test for NULL.',
@@ -148,6 +167,9 @@ const functions: Readonly<Record<string, ScalarFunction>> = {
 export function scalarCall(id: string, args: Term[]) {
   const fn = own(functions, id)
   switch (fn.signature) {
+    case 'state':
+      if (args.length !== 1) reject('type')
+      return term('boolean', (run) => valueState(args[0], run) === fn.state)
     case 'predicate':
       if (args.length !== 1) reject('type')
       return term('boolean', (run) => fn.apply(args[0].get(run)))

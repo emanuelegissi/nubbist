@@ -1054,6 +1054,28 @@ schema, a synthetic provider, expected values and error codes.
   runtime types fail as `invalid`. The exported `failed` symbol represents
   a failed calculation. Optional chaining and fallback cannot mask these errors.
 
+### Value-state checks
+
+Use `ISVALID(record.durationSeconds) ? record.durationSeconds / 3600 : null`
+to calculate hours only for a valid duration. The interpreter checks both
+branches when binding and evaluates only the selected branch.
+
+| Input | `ISVALID` | `ISINVALID` | `ISERROR` |
+|---|---|---|---|
+| Valid value, including zero, false or empty text | true | false | false |
+| NULL | false | false | false |
+| Incompatible input field | false | true | false |
+| Failed calculation or ambiguous lookup | false | false | true |
+
+Use `ISNULL` for genuine NULL. An incompatible field and arithmetic using
+that field have different states. For example, if a numeric field contains
+text, `ISINVALID(record.durationSeconds)` and
+`ISERROR(record.durationSeconds / 60)` both return true.
+
+These checks propagate binding errors, unavailable inputs and resource
+limits. They apply to the synthetic interpreter only. Access policies must
+exclude fallback functions.
+
 ### Text operations
 
 `record.full_name.trim().toLowerCase().includes("rossi")` trims whitespace
@@ -1124,7 +1146,7 @@ tracking, a formula editor and extensible functions remain deferred.
 
 ### Verification and performance
 
-`npm run check` compares 120 values and 62 error outcomes in Node and
+`npm run check` compares 149 values and 68 error outcomes in Node and
 headless Chromium using a standalone test bundle. jsep's declarations
 use a CommonJS export assignment. The package checks its implementation
 with TypeScript's Preserve module mode and exposes a parser-independent

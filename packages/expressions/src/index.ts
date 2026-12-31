@@ -7,6 +7,7 @@ import {
   checked,
   type Fields,
   failed,
+  inputTerm,
   own,
   type Row,
   type Run,
@@ -131,7 +132,7 @@ export const prepare: typeof publicPrepare = (source, schema) => {
     if (object.type === 'Identifier' && typeof variable(name(object)) !== 'string') {
       const { type, get } = field(node)
       if (typeof type !== 'string') reject('type')
-      return term(type, (run) => scalar(get(run), type))
+      return inputTerm(type, (run) => scalar(get(run), type))
     }
     if (
       object.type === 'CallExpression' &&
@@ -141,7 +142,7 @@ export const prepare: typeof publicPrepare = (source, schema) => {
     ) {
       const query = lookup(object, 'lookupOne')
       const type = own(query.fields, key)
-      return term(type, (run) => {
+      return inputTerm(type, (run) => {
         const rows = query.rows(run)
         if (rows.length > 1) reject('ambiguous')
         return rows.length ? read(rows[0], key, type) : null
@@ -153,7 +154,7 @@ export const prepare: typeof publicPrepare = (source, schema) => {
       if (typeof ref.type !== 'string') {
         if (!('one' in ref.type)) reject('type')
         const kind = own(ref.type.one, key)
-        return term(kind, (run) => {
+        return inputTerm(kind, (run) => {
           const related = ref.get(run)
           return related === null ? null : read(row(related), key, kind)
         })
@@ -217,7 +218,7 @@ export const prepare: typeof publicPrepare = (source, schema) => {
         const key = name(n)
         const kind = variable(key)
         if (typeof kind !== 'string') reject('type')
-        return term(kind, (run) => read(run.values, key, kind))
+        return inputTerm(kind, (run) => read(run.values, key, kind))
       }
       case 'MemberExpression':
         return access(n, filter)

@@ -69,7 +69,7 @@ export interface Run extends Context {
   step(): void
 }
 export type Type = Kind | 'null'
-export type Term = { type: Type; get(run: Run): Scalar }
+export type Term = { input?: boolean; type: Type; get(run: Run): Scalar }
 export function term(type: Type, get: Term['get']): Term {
   return {
     type,
@@ -79,6 +79,23 @@ export function term(type: Type, get: Term['get']): Term {
     },
   }
 }
+export function inputTerm(type: Kind, get: Term['get']): Term {
+  return { ...term(type, get), input: true }
+}
+
+// Only a direct input can itself be incompatible. A computation using
+// incompatible data has failed. Keep access and resource failures distinct.
+export function valueState(arg: Term, run: Run) {
+  try {
+    return arg.get(run) === null ? 'null' : 'valid'
+  } catch (error) {
+    if (!(error instanceof ExpressionError)) throw error
+    if (error.code === 'invalid') return arg.input ? 'invalid' : 'error'
+    if (error.code === 'calculation' || error.code === 'ambiguous') return 'error'
+    throw error
+  }
+}
+
 export function same(a: Type, b: Type): Type {
   if (a === 'null') return b
   if (b !== 'null' && a !== b) reject('type')

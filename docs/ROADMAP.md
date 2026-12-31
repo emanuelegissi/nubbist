@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**31 December 2026 · Phase 2 in progress · Next 2.5**
+**31 December 2026 · Phase 2 in progress · Next 2.6**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -17,7 +17,7 @@ Completion here applies to the named increment. Server paths below are
 relative to `apps/server`. Browser specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 528 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 563 Vitest
 tests, production builds and 51 Playwright tests.
 Hosted CI and manual deployment remain unverified.
 
@@ -53,7 +53,8 @@ Hosted CI and manual deployment remain unverified.
 | 2.1 · Typed scalar registry | `0667c1f` | [Restricted expressions](../README.md#restricted-expressions) covers seven interpreter functions in `packages/expressions/src/operations.ts`, including `NULLIF`. Node and Chromium agree on 85 values and 32 errors in `packages/expressions/tests/examples.ts`. SQL and policy integration remain deferred. |
 | 2.2 · Text operations | `ecafa13` | [Text members](../README.md#text-operations) bind by receiver type. Node and Chromium agree on 102 values and 45 errors including UTF-16 length, case expansion, substring matching, NULL and rejected calls. Declared length fields have separate regression coverage. Interpreter only. |
 | 2.3 · Numeric aggregates | `f11c497` | [Aggregate semantics](../README.md#lookups-and-trust-boundary) for `MIN`, `MAX` and `SUM` share a bounded scan in `packages/expressions/src/index.ts`. Node and Chromium agree on 113 values and 53 errors, including empty sets, NULL, zero and failed inputs. Synthetic lookups and drafts only. |
-| 2.4 · Entity existence checks | Working tree | [Synthetic lookups](../README.md#lookups-and-trust-boundary) reuse bounded equality filters and stop at the first match. Node and Chromium agree on 120 values and 62 errors, including composite keys, NULL, inaccessible fields and limits. Production queries remain disabled. |
+| 2.4 · Entity existence checks | `19b2600` | [Synthetic lookups](../README.md#lookups-and-trust-boundary) reuse bounded equality filters and stop at the first match. Node and Chromium agree on 120 values and 62 errors, including composite keys, NULL, inaccessible fields and limits. Production queries remain disabled. |
+| 2.5 · Value-state checks | Working tree | [State predicates](../README.md#value-state-checks) distinguish valid values, NULL, incompatible fields and failed calculations. Shared Node and Chromium tests cover 149 values and 68 errors including unavailable inputs and limits. Synthetic interpreter only. |
 
 ### Document management limitations
 
@@ -100,7 +101,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.5 · Value-state checks | Next | Cover §5 and §9 `ISVALID`, `ISINVALID` and `ISERROR` in the shared interpreter. Verify explicit fallbacks and distinguish NULL, incompatible and failed values without masking unavailable inputs or limits. |
+| 2.6 · Expression contexts | Next | Bind a restricted policy subset under §§8–9. Reject unsupported functions, fallback handlers, draft state, lookups and aggregates even in inactive branches. Keep enforcement and SQL separate. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |

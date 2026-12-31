@@ -195,7 +195,32 @@ for (const a of [true, false, null])
     ])
   }
 
+for (const [source, state] of [
+  ['value', 'ISVALID'],
+  ['false', 'ISVALID'],
+  ['""', 'ISVALID'],
+  ['record.notes', 'ISNULL'],
+  ['record.invalid', 'ISINVALID'],
+  ['record.error', 'ISERROR'],
+  ['record.invalid + 1', 'ISERROR'],
+  ['1 / 0', 'ISERROR'],
+  ['employees.lookupOne({department_id:1}).full_name', 'ISERROR'],
+]) {
+  for (const fn of ['ISVALID', 'ISINVALID', 'ISERROR'])
+    examples.push([`${fn}(${source})`, fn === state])
+}
+examples.push(
+  ['ISVALID(record.durationSeconds) ? record.durationSeconds / 3600 : null', 8.5],
+  ['ISVALID(record.invalid) ? record.invalid / 3600 : null', null],
+)
+
 export const errors = [
+  ['ISVALID(record.absent)', 'unavailable'],
+  ['ISINVALID(record.private_notes)', 'binding'],
+  ['ISERROR(record.absent)', 'unavailable'],
+  ['ISERROR(oversized.exists({id:1}))', 'limit'],
+  ['ISVALID(1,2)', 'type'],
+  ['true ? true : ISERROR("x" - 1)', 'type'],
   ['oversized.exists({id:1})', 'limit'],
   ['employees.exists({id:record.absent})', 'unavailable'],
   ['employees.exists({id:"11"})', 'type'],
