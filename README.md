@@ -656,6 +656,29 @@ These helpers perform conversion only. The synthetic training protocol
 still expects valid durations. Managed document queries, compatibility
 reports and widget rendering of mixed cell states remain separate work.
 
+## Dates, clock times and instants
+
+The temporal mappings in `@nubbist/contracts/codecs` check Gregorian dates
+from year 0001 through 9999 and use whole seconds for clock times.
+
+| Codec | SQLite storage | Semantic example |
+|---|---|---|
+| `dateOnly` | ISO TEXT | `2028-02-29` |
+| `timeOnly` | 24-hour TEXT | `23:59:59` |
+| `utcInstant` | UTC TEXT with a required Z | `1969-12-31T23:59:59Z` |
+| `unixSeconds` | INTEGER seconds since the Unix epoch | `-1` decodes to `1969-12-31T23:59:59Z` |
+
+Invalid days, 24-hour rollover and leap seconds fail validation. Both
+instant codecs require UTC semantic values. They reject local timestamps,
+numeric offsets and fractional seconds. Select the storage mapping explicitly.
+
+Training Table and Card use the SDK’s `formatDateOnly` for course dates.
+The same calendar day appears in every time zone. The SDK also exposes
+`dateInput` and `parseDateOnly` for numeric input. For example, 27 December
+2026 uses `12/27/2026` in en-US and `27/12/2026` in it-IT. Pass the locale
+from the start of the edit. Invalid input returns `undefined` without
+trying another region. Training dates remain read-only.
+
 ## Organizational structure and Tree Table
 
 Choose **Organizational structure** in the header. The first two branch

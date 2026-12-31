@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from 'vitest'
-import { dateFormatter, formatNumber, resolvePreferences } from '../src/index.ts'
+import {
+  dateFormatter,
+  dateInput,
+  formatDateOnly,
+  formatNumber,
+  parseDateOnly,
+  resolvePreferences,
+} from '../src/index.ts'
 import { createCatalog } from '../src/messages.ts'
 
 test('language and regional format resolve independently in preference order', () => {
@@ -74,4 +81,38 @@ test.each([
     })
   }
   expect(shape('it')).toEqual(shape('en'))
+})
+
+test('calendar display and numeric input preserve the day in each region', () => {
+  expect(formatDateOnly('2027-02-08', 'en-US')).toBe('Feb 8, 2027')
+  expect(formatDateOnly('2027-02-08', 'it-IT')).toBe('8 feb 2027')
+  expect(dateInput('2026-12-27', 'en-US')).toBe('12/27/2026')
+  expect(dateInput('2026-12-27', 'it-IT')).toBe('27/12/2026')
+  for (const locale of ['en-US', 'it-IT'] as const) {
+    for (const day of [
+      '0001-01-01',
+      '0099-12-31',
+      '2000-02-29',
+      '2026-03-29',
+      '2026-10-25',
+      '9999-12-31',
+    ])
+      expect(parseDateOnly(dateInput(day, locale), locale)).toBe(day)
+  }
+})
+test('date input uses just the selected region and rejects calendar rollover', () => {
+  expect(parseDateOnly('2/3/2028', 'en-US')).toBe('2028-02-03')
+  expect(parseDateOnly('2/3/2028', 'it-IT')).toBe('2028-03-02')
+  expect(parseDateOnly('27/12/2026', 'en-US')).toBeUndefined()
+  expect(parseDateOnly('12/27/2026', 'it-IT')).toBeUndefined()
+  for (const text of [
+    '29/02/1900',
+    '31/04/2027',
+    '01/01/00',
+    '01/01/0000',
+    '01/01/2027Z',
+    '2027-01-01',
+  ])
+    expect(parseDateOnly(text, 'it-IT')).toBeUndefined()
+  expect(() => formatDateOnly('2027-02-29', 'en-US')).toThrow('invalid_date')
 })

@@ -56,3 +56,35 @@ const integers = {
 export function formatNumber(value: number, locale: Locale, kind: 'integer' | 'decimal') {
   return (kind === 'integer' ? integers : decimals)[locale].format(value)
 }
+
+// A calendar date never passes through the user's or document's time zone.
+export function isCalendarDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
+
+const calendarDates = {
+  'en-US': dateFormatter('en-US', 'UTC'),
+  'it-IT': dateFormatter('it-IT', 'UTC'),
+}
+
+export function formatDateOnly(value: string, locale: Locale) {
+  if (!isCalendarDate(value)) throw new RangeError('invalid_date')
+  return calendarDates[locale].format(new Date(`${value}T00:00:00Z`))
+}
+
+export function dateInput(value: string, locale: Locale) {
+  if (!isCalendarDate(value)) throw new RangeError('invalid_date')
+  const [year, month, day] = value.split('-')
+  return locale === 'en-US' ? `${month}/${day}/${year}` : `${day}/${month}/${year}`
+}
+
+export function parseDateOnly(text: string, locale: Locale) {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim())
+  if (!match) return
+  const [, first, second, year] = match
+  const [month, day] = locale === 'en-US' ? [first, second] : [second, first]
+  const value = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+  if (isCalendarDate(value)) return value
+}

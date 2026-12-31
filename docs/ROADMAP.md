@@ -1,8 +1,8 @@
 # Nubbist implementation roadmap
 
-**31 December 2026 · Phase 1 in progress · Next 1.8c**
+**31 December 2026 · Phase 1 in progress · Next 1.8d**
 
-REAL and scaled INTEGER conversion is complete. Dates and times are next.
+Date and time conversion is complete. Remaining storage mappings are next.
 
 This file owns sequencing and progress. The [development plan](Nubbist-development-plan.md)
 owns requirements, architecture and release scope. Use §12 for phase exits,
@@ -17,7 +17,7 @@ tests and review. Server paths below are relative to `apps/server`. Browser
 specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 409 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 417 Vitest
 tests, production builds and 51 Playwright tests. An earlier run timed out
 in the password rollback test. The complete rerun passed with unchanged
 timeouts. Hosted CI and manual deployment remain unverified.
@@ -43,7 +43,8 @@ timeouts. Hosted CI and manual deployment remain unverified.
 | 1.7f.2 · Upload and review UI | `fc089de` | `apps/web/src/Documents.tsx` and `documents.spec.ts` cover bilingual keyboard upload, inspection, explicit activation, suspension, retained grants, lost responses, cleanup warnings, missing reports, account changes and access loss. |
 | 1.7f.3 · Admission UI | `b6c5412` | `apps/web/src/Admission.tsx` and `documents.spec.ts` verify direct and group grants, pending state, overlapping access, last-grant revocation, owner loss and blocked group deletion in English and Italian. Refresh follows activation and group rename by stable ID. |
 | 1.8a · INTEGER codecs and cell states | `ff3b286` | `packages/contracts/src/codecs.ts`, `src/training.ts` and `tests/codecs.test.ts` cover signed 64-bit JSON round trips, integer Booleans, exact seconds and minutes, mixed storage in ordinary and STRICT tables, safe diagnostics and omission versus NULL. |
-| 1.8b · Numbers and scaled integers | Working tree | `packages/contracts/src/codecs.ts`, `src/training.ts` and `tests/codecs.test.ts` cover REAL, exact unit and scale, signed limits, JSON and STRICT SQLite round trips, percentages, excess precision and non-finite inputs. `feasibility.spec.ts` verifies typing, paste and locale changes in Sample. |
+| 1.8b · Numbers and scaled integers | `e562c86` | `packages/contracts/src/codecs.ts`, `src/training.ts` and `tests/codecs.test.ts` cover REAL, exact unit and scale, signed limits, JSON and STRICT SQLite round trips, percentages, excess precision and non-finite inputs. `feasibility.spec.ts` verifies typing, paste and locale changes in Sample. |
+| 1.8c · Dates and times | Working tree | `tests/codecs.test.ts` and `packages/i18n/tests/i18n.test.ts` cover STRICT SQLite round trips, UTC instants, Unix seconds, invalid calendars and regional input. Both suites passed in America/Los_Angeles and Pacific/Kiritimati. Table and Card share SDK date-only display. |
 
 ### Document management limitations
 
@@ -72,9 +73,10 @@ Use §§4, 5, 7, 8, 9 and 12. Separate exact conversion from regional input,
 calendar handling and authorized diagnostics. Keep additional date patterns,
 time units and decimal TEXT storage in 1.0 per §14.
 
-- **1.8c · Dates and times.** Verify ISO calendar validity, time-zone
-  independent date-only values, regional display and input, and explicit
-  instant conventions including Unix seconds.
+[Temporal codecs](../README.md#dates-clock-times-and-instants) support
+years 0001–9999 and whole seconds. Instants use UTC. Regional date entry
+is available through SDK helpers. Training dates remain read-only.
+
 - **1.8d · Remaining storage mappings.** Cover text, empty strings,
   Boolean tokens, choice and reference codes, JSON and read-only binary
   handling. Keep relationship and key contracts coordinated with 1.9.

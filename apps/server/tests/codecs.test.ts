@@ -1,6 +1,7 @@
 import {
   booleanInteger,
   ConversionError,
+  dateOnly,
   decodeCell,
   durationMinutes,
   durationSeconds,
@@ -8,6 +9,9 @@ import {
   int64,
   real,
   scaledInteger,
+  timeOnly,
+  unixSeconds,
+  utcInstant,
 } from '@nubbist/contracts/codecs'
 import { expect, onTestFinished, test } from 'vitest'
 import { openDatabase } from '../src/sqlite.js'
@@ -282,4 +286,61 @@ test('scale and unit are explicit and cannot silently round or reinterpret an ed
     expect(decodeCell(codec, stored)).toEqual({ state: 'invalid', reason: 'storage_class' })
   expect(encodeField(codec, {}, 'price', true)).toBeUndefined()
   expect(encodeField(codec, { price: null }, 'price', true)).toBeNull()
+})
+
+test.each([
+  ['0001-01-01T00:00:00Z', -62135596800n],
+  ['1969-12-31T23:59:59Z', -1n],
+  ['1970-01-01T00:00:00Z', 0n],
+  ['2000-02-29T12:34:56Z', 951827696n],
+  ['9999-12-31T23:59:59Z', 253402300799n],
+] as const)('ISO fields and Unix seconds round trip %s in STRICT SQLite', (instant, seconds) => {
+  const db = database()
+  db.exec('CREATE TABLE moments(day TEXT, clock TEXT, instant TEXT, epoch INTEGER) STRICT')
+  const day = instant.slice(0, 10)
+  const clock = instant.slice(11, 19)
+  db.run(
+    'INSERT INTO moments VALUES(?,?,?,?)',
+    dateOnly.encode(day),
+    timeOnly.encode(clock),
+    utcInstant.encode(instant),
+    unixSeconds.encode(instant),
+  )
+  const row = db.get('SELECT * FROM moments')
+  expect(row).toEqual({ day, clock, instant, epoch: seconds })
+  expect(dateOnly.decode(row?.day)).toBe(day)
+  expect(timeOnly.decode(row?.clock)).toBe(clock)
+  expect(utcInstant.decode(row?.instant)).toBe(instant)
+  expect(unixSeconds.decode(row?.epoch)).toBe(instant)
+})
+
+test('temporal codecs reject invalid calendars, rollover and implicit instant conventions', () => {
+  for (const value of [
+    '0000-01-01',
+    '1900-02-29',
+    '2027-04-31',
+    '2027-13-01',
+    '2027-1-2',
+    '2027-01-01T00:00:00Z',
+  ]) {
+    expect(decodeCell(dateOnly, value).state).toBe('invalid')
+    expect(() => dateOnly.encode(value)).toThrow('invalid_value')
+  }
+  for (const value of ['24:00:00', '12:60:00', '23:59:60', '03:15', '12:00:00Z'])
+    expect(() => timeOnly.encode(value)).toThrow('invalid_value')
+  for (const value of [
+    '2027-02-29T12:00:00Z',
+    '2027-01-01T24:00:00Z',
+    '2027-01-01T00:00:00',
+    '2027-01-01T00:00:00+01:00',
+    '2027-01-01T00:00:00.001Z',
+  ]) {
+    expect(() => utcInstant.encode(value)).toThrow('invalid_value')
+    expect(() => unixSeconds.encode(value)).toThrow('invalid_value')
+  }
+  expect(decodeCell(unixSeconds, 0).state).toBe('invalid')
+  expect(decodeCell(dateOnly, 0n).state).toBe('invalid')
+  expect(decodeCell(timeOnly, null)).toEqual({ state: 'null' })
+  for (const value of [-62135596801n, 253402300800n])
+    expect(decodeCell(unixSeconds, value)).toEqual({ state: 'error', message: 'overflow' })
 })

@@ -1,8 +1,7 @@
 import type { Detail } from '@nubbist/contracts'
 import { trainingExcess } from '@nubbist/contracts/training'
-import { dateFormatter } from '@nubbist/i18n'
 import { createCatalog } from '@nubbist/i18n/messages'
-import { formatNumber, initialize, loadDuration } from '@nubbist/widget-sdk'
+import { formatDateOnly, formatNumber, initialize, loadDuration } from '@nubbist/widget-sdk'
 import './card.css'
 
 import en from '../locales/en/card.json' with { type: 'json' }
@@ -64,7 +63,7 @@ async function start() {
       main.replaceChildren(title, fields)
       return
     }
-    add(t('date'), dateFormatter(i18n.locale, i18n.timeZone).format(new Date(state.startsOn)))
+    add(t('date'), formatDateOnly(state.startsOn, i18n.locale))
     add(t('employee'), state.employee)
     add(t('sample'), formatNumber(state.sample, i18n.locale, 'decimal'))
     const duration = add(t('duration'), t('unavailable'))

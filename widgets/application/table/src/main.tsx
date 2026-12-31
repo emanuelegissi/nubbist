@@ -1,17 +1,17 @@
 import type { Course, LocaleContext } from '@nubbist/contracts'
 import { trainingExcess } from '@nubbist/contracts/training'
-import { dateFormatter } from '@nubbist/i18n'
 import { createCatalog } from '@nubbist/i18n/messages'
 import { type Cell, Grid } from '@nubbist/table'
 import {
   type FieldPlugin,
+  formatDateOnly,
   formatNumber,
   initialize,
   loadDuration,
   numberEditor,
   type WidgetContext,
 } from '@nubbist/widget-sdk'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import en from '../locales/en/table.json' with { type: 'json' }
@@ -29,7 +29,6 @@ function Table({ sdk, rows: initialRows, plugin, locale }: Props) {
   const [rows, setRows] = useState(initialRows)
   const [draft, setDraft] = useState<{ key: string; seconds: number }>()
   const t = catalog.getFixedT(locale.language)
-  const dates = useMemo(() => dateFormatter(locale.locale, locale.timeZone), [locale])
 
   function cell(row: Course, x: number): Cell {
     const seconds = draft?.key === row.key ? draft.seconds : row.durationSeconds
@@ -37,7 +36,7 @@ function Table({ sdk, rows: initialRows, plugin, locale }: Props) {
     const background = excess ? '#fff2d8' : undefined
     if (x === 0) return { text: row.title, background }
     if (x === 1) return { text: row.employee, background }
-    if (x === 3) return { text: dates.format(new Date(row.startsOn)), background }
+    if (x === 3) return { text: formatDateOnly(row.startsOn, locale.locale), background }
     if (x === 4)
       return {
         text: formatNumber(row.sample, locale.locale, 'decimal'),

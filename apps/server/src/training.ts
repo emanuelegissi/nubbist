@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { detail, durationUpdate, recordKey, records, sampleUpdate } from '@nubbist/contracts'
-import { durationMinutes, real } from '@nubbist/contracts/codecs'
+import { dateOnly, durationMinutes, real } from '@nubbist/contracts/codecs'
 import type { FastifyInstance } from 'fastify'
 import { openDatabase } from './sqlite.ts'
 
@@ -43,11 +43,12 @@ export function registerTraining(app: FastifyInstance, path: string) {
     PRIMARY KEY(course_id,employee_id));
     INSERT INTO samples SELECT course_id, employee_id, 1234.56 FROM enrolments;`)
 
-  function project({ minutes, sample, ...row }: Record<string, unknown>) {
+  function project({ minutes, sample, startsOn, ...row }: Record<string, unknown>) {
     return detail.parse({
       ...row,
       durationSeconds: durationMinutes.decode(minutes),
       sample: real.decode(sample),
+      startsOn: dateOnly.decode(startsOn),
     })
   }
   const projection = `

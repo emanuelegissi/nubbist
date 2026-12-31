@@ -1,3 +1,5 @@
+export { dateInput, formatDateOnly, parseDateOnly } from '@nubbist/i18n'
+
 import type { LocaleContext } from '@nubbist/contracts'
 import { connect, type WidgetContext } from './session'
 

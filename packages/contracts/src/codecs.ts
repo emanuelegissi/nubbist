@@ -1,3 +1,5 @@
+import { isCalendarDate } from '@nubbist/i18n'
+
 // SQLite storage classes arrive as distinct JS types with readBigInts enabled.
 // Each codec must check its inputs at runtime, including values from JSON.
 export interface FieldCodec<Storage, Value> {
@@ -156,4 +158,44 @@ export function encodeField<Storage, Value>(
   if (entry.value !== null) return codec.encode(entry.value)
   if (!nullable) throw new ConversionError('null_not_allowed')
   return null
+}
+
+function isoText(valid: (text: string) => boolean): FieldCodec<string, string> {
+  function check(value: string) {
+    if (typeof value !== 'string' || !valid(value)) throw new ConversionError('invalid_value')
+    return value
+  }
+  return {
+    decode(stored) {
+      if (typeof stored !== 'string') throw new ConversionError('storage_class')
+      return check(stored)
+    },
+    encode: check,
+  }
+}
+
+export const dateOnly = isoText(isCalendarDate)
+const clock = /^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/
+export const timeOnly = isoText((text) => clock.test(text))
+
+// One instant convention for both storage mappings: UTC, whole seconds.
+export const utcInstant = isoText(
+  (text) =>
+    text.length === 20 &&
+    text[10] === 'T' &&
+    text[19] === 'Z' &&
+    isCalendarDate(text.slice(0, 10)) &&
+    clock.test(text.slice(11, 19)),
+)
+const firstSecond = BigInt(Date.parse('0001-01-01T00:00:00Z') / 1000)
+const lastSecond = BigInt(Date.parse('9999-12-31T23:59:59Z') / 1000)
+export const unixSeconds: FieldCodec<bigint, string> = {
+  decode(stored) {
+    const seconds = integer(stored)
+    if (seconds < firstSecond || seconds > lastSecond) throw new ConversionError('overflow')
+    return new Date(Number(seconds) * 1000).toISOString().replace('.000Z', 'Z')
+  },
+  encode(value) {
+    return BigInt(Date.parse(utcInstant.encode(value)) / 1000)
+  },
 }
