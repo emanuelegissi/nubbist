@@ -6,7 +6,7 @@
   "dependencies": {
     "@glideapps/glide-data-grid": "6.0.3",
     "lodash": "4.18.1",
-    "marked": "4.3.0",
+    "marked": "18.4.4",
     "react-responsive-carousel": "3.2.23",
     "@nubbist/contracts": "*",
     "react": "18.3.1",
