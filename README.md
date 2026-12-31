@@ -511,6 +511,10 @@ hard links and file and directory synchronization.
    rejects reserved names, an empty source list or any `unsupported` source.
    Read-only tables, views and fields requiring mapping remain eligible for
    review. The original snapshot stays unchanged.
+   A snapshot containing an `_nubbist_packages` table in any letter case
+   returns HTTP 400 with `reserved_name`. Phase 1 rejects the entire upload
+   before registration. It never evaluates manifests, approves digests or
+   installs embedded assets.
 2. The registry allocates a UUID. The importer installs a private copy under
    `.import-<id>/documents/<id>.sqlite`, initializes protected metadata and
    verifies a fresh managed open. It publishes the verified file exclusively
@@ -1113,13 +1117,21 @@ npx playwright install chromium --only-shell
 npm run check
 ```
 
-GitHub Actions runs the same checks on pull requests and pushes to `main`.
+GitHub Actions runs the same full check on pull requests, pushes to `main`
+and nightly at 02:17 UTC with `main` as the default branch. The nightly
+workflow calls `ci.yml`. If pull requests later use a shorter browser run,
+keep the full suite in the nightly workflow. Dependabot checks npm and
+GitHub Actions weekly.
 
 1. `npm run lint` checks formatting, lint rules and import boundaries with Biome.
 2. `npm run typecheck` checks the applications, packages, widget and tests.
 3. `npm test` runs SQLite, Fastify, protocol, SDK, hierarchy, expression and field plugin tests with Vitest.
 4. `npm run build` compiles the service and builds the shell, Table, Tree Table, Card and field separately.
-5. `npm run test:e2e` starts the compiled service and runs Chromium smoke tests.
+5. `npm run test:e2e` starts the compiled service and runs the full Chromium suite.
+
+For a narrower Vitest run, use `npm run test:unit` for packages, widgets,
+web and server codecs, or `npm run test:integration` for the remaining
+server tests. Restart tests require loopback access.
 
 Use `npm run format` to apply formatting locally.
 

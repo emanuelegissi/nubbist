@@ -1,8 +1,8 @@
 # Nubbist implementation roadmap
 
-**31 December 2026 · Phase 1 in progress · Next 1.10b**
+**31 December 2026 · Phase 1 in progress · Next 1.10c**
 
-Internal schema comparison is complete. Package validation and nightly CI are next.
+Package rejection and nightly CI are covered. The Phase 1 exit review is next.
 
 This file owns sequencing and progress. The [development plan](Nubbist-development-plan.md)
 owns requirements, architecture and release scope. Use §12 for phase exits,
@@ -17,7 +17,7 @@ tests and review. Server paths below are relative to `apps/server`. Browser
 specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 440 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 442 Vitest
 tests, production builds and 51 Playwright tests.
 Hosted CI and manual deployment remain unverified.
 
@@ -47,7 +47,8 @@ Hosted CI and manual deployment remain unverified.
 | 1.8d · Remaining storage mappings | `1f3308b` | `packages/contracts/src/codecs.ts` and `tests/codecs.test.ts` verify exact text, explicit Boolean tokens, typed choice and reference components, JSON syntax and preservation, and read-only BLOBs including NULL write rejection. |
 | 1.8e · Permission-aware compatibility | `775ada1` | `src/compatibility.ts` and six cases in `tests/compatibility.test.ts` verify mixed SQLite storage, default denial, authorized counts, partial scans and bounded examples with separate diagnostic permission. |
 | 1.9 · Authorized read-only queries | `a9c3c86` | `packages/contracts/src/query.ts`, `src/courses.ts` and admission tests verify a test-only grant, protected reopen, two-document record isolation, revocation, redaction and bounded paging with exact signed keys. |
-| 1.10a · Schema comparison | Working tree | `src/comparison.ts` and six cases in `tests/inspection.test.ts` compare inspection reports and grant-specific bindings. New, removed, remapped and changed targets are excluded from retained approvals. |
+| 1.10a · Schema comparison | `e8f71f9` | `src/comparison.ts` and six cases in `tests/inspection.test.ts` compare inspection reports and grant-specific bindings. New, removed, remapped and changed targets are excluded from retained approvals. |
+| 1.10b · Package boundary and nightly CI | Working tree | Two cases in `tests/upload.test.ts` verify HTTP 400 and cleanup for reserved package tables. Separate Vitest commands passed 295 unit and 147 integration cases. Nightly reuses the full CI workflow. All three GitHub YAML files parsed locally. |
 
 ### Document management limitations
 
@@ -94,7 +95,6 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 1.10b · Package boundary and nightly CI | Planned | Reconcile imported package validation with rejection of reserved objects. Add the full available nightly suite. |
 | 1.10c · Phase 1 review | Planned | Reconcile §12 obligations, rerun exit tests, record outstanding risks and issue a readiness decision. |
 | 2 · Authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
@@ -115,13 +115,13 @@ with a review and decision before expanding the architecture.
   requires complete reports and server-owned bindings. It flags all views
   after schema changes. It does not persist approvals, replace live checks
   or update the owner UI. Identical definitions cannot reveal data changes.
-- **Packages.** The importer rejects reserved objects. Reconcile package
-  rejection with §12 in 1.10b. Keep installation in Phase 3 and portable
-  transfer in Phase 6.
-- **CI.** Only `.github/workflows/ci.yml` exists. The root check combines
-  unit and integration cases under `npm test` and runs the full browser suite.
-  Reconcile §11's separate scripts, missing Dependabot configuration and
-  nightly coverage in 1.10. Release automation belongs to Phase 6.
+- **Packages.** Phase 1 enforces §12 at the snapshot boundary by rejecting
+  reserved package tables before registration. Manifest and digest validation
+  remain deferred to installation in Phase 3 and portable transfer in Phase 6.
+- **CI.** Nightly runs the available suite on default branch `main`.
+  Dependabot is configured weekly. Expand §11 coverage as concurrent edits,
+  plugin compatibility, transfer, accessibility scans and containers become
+  available. Release automation belongs to Phase 6.
 - **Product decisions.** The TODO request to remove thousands separators
   conflicts with §5 and tested locale examples. Preserve grouping pending
   a decision. Palette, compactness and logo items remain unscheduled.

@@ -14,7 +14,7 @@ const url = '/api/admin/documents'
 const name = 'Città, formazione'
 const nameHeader = 'x-nubbist-document-name'
 
-function fixture() {
+function fixture(extraSchema = '') {
   const root = mkdtempSync(join(tmpdir(), 'nubbist-upload-'))
   const home = join(root, 'home.sqlite')
   const db = openHome(home)
@@ -24,6 +24,7 @@ function fixture() {
   source.exec(
     "CREATE TABLE courses(id INTEGER PRIMARY KEY, title TEXT); INSERT INTO courses VALUES(1,'Safety')",
   )
+  if (extraSchema) source.exec(extraSchema)
   source.close()
   const bytes = readFileSync(path)
   const app = createServer(undefined, undefined, undefined, {
@@ -63,6 +64,21 @@ function fixture() {
   }
   return { db, root, path, bytes, post, get, clean }
 }
+
+test.each([
+  ['_nubbist_packages', '{"name":"example"}'],
+  ['_NuBbIsT_PaCkAgEs', 'invalid JSON'],
+])(
+  'rejects embedded %s before registration regardless of manifest content',
+  async (table, manifest) => {
+    const f = fixture(`CREATE TABLE ${table}(manifest TEXT, asset BLOB);
+    INSERT INTO ${table} VALUES('${manifest}', X'0001')`)
+    const response = await f.post()
+    expect(response.statusCode).toBe(400)
+    expect(response.json()).toEqual({ error: 'reserved_name' })
+    f.clean()
+  },
+)
 
 test('an exact-limit snapshot creates one protected pending copy, report and audit without admission', async () => {
   const f = fixture()

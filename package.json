@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "vitest run apps packages widgets",
+    "test:unit": "vitest run packages widgets apps/web apps/server/tests/codecs.test.ts",
+    "test:integration": "vitest run apps/server --exclude apps/server/tests/codecs.test.ts",
     "typecheck": "tsc --noEmit && tsc -p apps/web --noEmit && tsc -p widgets/application/table --noEmit && tsc -p widgets/application/tree-table --noEmit && tsc -p packages/expressions --noEmit",
     "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run test:e2e",
     "format": "biome format --write .",
