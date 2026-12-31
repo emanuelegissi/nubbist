@@ -1,8 +1,9 @@
 # Nubbist implementation roadmap
 
-**31 December 2026 · Phase 1 in progress · Next 1.10c**
+**31 December 2026 · Phase 1 complete · Next 2.1**
 
-Package rejection and nightly CI are covered. The Phase 1 exit review is next.
+[Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
+Keep production record queries disabled until authorization is enforced.
 
 This file owns sequencing and progress. The [development plan](Nubbist-development-plan.md)
 owns requirements, architecture and release scope. Use §12 for phase exits,
@@ -12,9 +13,8 @@ and milestone evidence in the reviews. Update this tracker after each increment.
 
 ## Verified complete
 
-Completion here applies to the named increment. Phase 1 still needs its exit
-tests and review. Server paths below are relative to `apps/server`. Browser
-specs live under root `tests/`.
+Completion here applies to the named increment. Server paths below are
+relative to `apps/server`. Browser specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
 `npm run check -- -- --workers=2` passed Biome, type checking, 442 Vitest
@@ -31,7 +31,7 @@ Hosted CI and manual deployment remain unverified.
 | 1.5 · Internationalization and preferences | `0b28821` | `packages/i18n`, auth and browser tests cover bundled English/Italian catalogs, independent overrides, fallback and reset. |
 | 1.6a · Administration API | `a50386c` | `src/admin.ts`, `src/administration.ts` and admin tests verify live ownership, user/group changes and transactional audit. |
 | 1.6b · Administration UI | `ad10988` | `apps/web/src/Administration.tsx`, `AdminDialog.tsx` and `admin.spec.ts` cover localized user and group management and access loss. |
-| 1.6c · Identity and authentication review | `adfedbd` | [Identity review](phase-1-identity-review.md) and password change regressions. **GO WITH CONDITIONS** for registration. Remaining exit work is tracked below. |
+| 1.6c · Identity and authentication review | `adfedbd` | [Identity review](phase-1-identity-review.md) and password change regressions. **GO WITH CONDITIONS** for registration. The phase exit review follows below. |
 | 1.7a · Document registry | `237be8b` | `src/registry.ts` and registry tests verify stable IDs, closed registration, provenance and audited rename. |
 | 1.7b · Snapshot staging and validation | `062e0a3` | `src/snapshots.ts` and snapshot tests verify private bounded staging, integrity, foreign keys and cleanup. Input is already buffered. |
 | 1.7c · Schema inspection and compatibility | `27084c0` | `src/inspection.ts` and inspection tests verify read-only structural classification. Value-level compatibility remains in 1.8. |
@@ -48,7 +48,8 @@ Hosted CI and manual deployment remain unverified.
 | 1.8e · Permission-aware compatibility | `775ada1` | `src/compatibility.ts` and six cases in `tests/compatibility.test.ts` verify mixed SQLite storage, default denial, authorized counts, partial scans and bounded examples with separate diagnostic permission. |
 | 1.9 · Authorized read-only queries | `a9c3c86` | `packages/contracts/src/query.ts`, `src/courses.ts` and admission tests verify a test-only grant, protected reopen, two-document record isolation, revocation, redaction and bounded paging with exact signed keys. |
 | 1.10a · Schema comparison | `e8f71f9` | `src/comparison.ts` and six cases in `tests/inspection.test.ts` compare inspection reports and grant-specific bindings. New, removed, remapped and changed targets are excluded from retained approvals. |
-| 1.10b · Package boundary and nightly CI | Working tree | Two cases in `tests/upload.test.ts` verify HTTP 400 and cleanup for reserved package tables. Separate Vitest commands passed 295 unit and 147 integration cases. Nightly reuses the full CI workflow. All three GitHub YAML files parsed locally. |
+| 1.10b · Package boundary and nightly CI | `1a21317` | Two cases in `tests/upload.test.ts` verify HTTP 400 and cleanup for reserved package tables. Separate Vitest commands passed 295 unit and 147 integration cases. Nightly reuses the full CI workflow. All three GitHub YAML files parsed locally. |
+| 1.10c · Phase 1 exit | Working tree | [Review](phase-1-review.md) covers §12, release scope and complexity. Extended `tests/import.test.ts` verifies trigger denial and business rollback after restart recovery. **GO WITH CONDITIONS** for Phase 2. |
 
 ### Document management limitations
 
@@ -56,7 +57,7 @@ The [upload API](../README.md#owner-snapshot-upload) buffers up to 64 MiB
 per request by default and imports synchronously. The UI allows five minutes
 for uploads and refreshes the list on uncertain outcomes. Names may repeat,
 so check IDs and times before retrying. A 201 with `cleanupPending` is committed.
-Review displays the stored import report. Schema comparison remains open.
+Review displays the stored import report. Comparison is internal only.
 Manual screen-reader checks and large-upload timing remain unverified.
 
 The Access dialog reloads registrations, grants and membership on open,
@@ -95,8 +96,8 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 1.10c · Phase 1 review | Planned | Reconcile §12 obligations, rerun exit tests, record outstanding risks and issue a readiness decision. |
-| 2 · Authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
+| 2.1 · Typed expression registry | Next | Use the Phase 0 interpreter and §9 to bind a first scalar function with shared Node and Chromium cases for valid calls, invalid types, arity and NULL. Keep SQL and policy integration separate. |
+| 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |
 | 5 · Forms and business operations | Later | §12 complete training journeys, draft integrity, conflicts and authorized CSV. |
@@ -107,7 +108,7 @@ with a review and decision before expanding the architecture.
 
 ## Discrepancies and decisions to revisit
 
-- **Phase 1 exit remains open.** The agreed [test-only grant](../README.md#test-only-read-only-course-query)
+- **Record access.** The agreed [test-only grant](../README.md#test-only-read-only-course-query)
   covers one user, one document and two fixed course fields. Normal startup
   omits the query route. Phase 2 owns production policy enforcement.
   The exact fixture DDL check does not compare arbitrary schema revisions.

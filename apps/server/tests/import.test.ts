@@ -242,7 +242,19 @@ test('exclusive publication never replaces or removes an existing managed file',
 })
 
 test('restart reconciles pre-commit and committed imports, leaving unrelated files intact', async () => {
-  const f = fixture()
+  const f = fixture(`${training}
+    CREATE TABLE events(value TEXT);
+    INSERT INTO events VALUES ('initial');
+    CREATE TRIGGER relay AFTER INSERT ON events BEGIN
+      UPDATE departments SET name = new.value WHERE id = 1;
+    END;
+    CREATE TRIGGER inspect AFTER UPDATE ON departments BEGIN
+      INSERT INTO events SELECT document_id FROM _nubbist_settings;
+    END;
+    CREATE TRIGGER corrupt AFTER DELETE ON events BEGIN
+      UPDATE _nubbist_settings SET format_version = 2;
+    END;
+  `)
   const result = f.run()
   if (!result.ok) throw new Error(result.code)
   function work(id: string) {
@@ -267,7 +279,20 @@ test('restart reconciles pre-commit and committed imports, leaving unrelated fil
     expect(f.leftovers()).toEqual([])
     expect(existsSync(f.managed(interrupted))).toBe(false)
     expect(readFileSync(f.managed(unrelated), 'utf8')).toBe('different')
-    document.openManagedDocument(f.root, result.id).close()
+    const recovered = document.openManagedDocument(f.root, result.id)
+    try {
+      for (const sql of ["INSERT INTO events VALUES ('changed')", 'DELETE FROM events']) {
+        expect(() =>
+          recovered.write([{ sql: "UPDATE events SET value = 'rollback'" }, { sql }]),
+        ).toThrow(expect.objectContaining({ errcode: 23 }))
+        expect(recovered.query('SELECT value FROM events')).toEqual([{ value: 'initial' }])
+        expect(recovered.query('SELECT name FROM departments ORDER BY id')).toEqual([
+          { name: 'Safety' },
+        ])
+      }
+    } finally {
+      recovered.close()
+    }
     recoverDocumentImports(f.home, f.root)
     expect(f.registry.list()).toHaveLength(1)
     expect(f.audit()).toHaveLength(1)
