@@ -28,6 +28,12 @@ export {
   type Schema,
 } from './values.ts'
 
+const numericAggregates = {
+  SUM: (total: number | null, value: number) => (total ?? 0) + value,
+  MIN: (min: number | null, value: number) => Math.min(min ?? value, value),
+  MAX: (max: number | null, value: number) => Math.max(max ?? value, value),
+}
+
 type Source = { fields: Fields; rows(run: Run): readonly Row[] }
 
 function bounded(value: unknown): readonly Row[] {
@@ -166,6 +172,7 @@ export const prepare: typeof publicPrepare = (source, schema) => {
     if (args.length !== (id === 'COUNT' ? 1 : 2)) reject('type')
     const set = collection(args[0])
     if (id === 'COUNT') return term('number', (run) => set.rows(run).length)
+    const combine = own(numericAggregates, id)
     const column = args[1]
     if (column.type !== 'Literal' || typeof column.value !== 'string') reject('syntax')
     const key = column.value
@@ -176,16 +183,16 @@ export const prepare: typeof publicPrepare = (source, schema) => {
     )
       reject('type')
     return term('number', (run) => {
-      let total: number | null = null
+      let result: number | null = null
       for (const item of set.rows(run)) {
         run.step()
         const value = read(row(item), key, 'number')
         if (typeof value === 'number') {
-          total = (total ?? 0) + value
-          checked(total)
+          result = combine(result, value)
+          checked(result)
         }
       }
-      return total
+      return result
     })
   }
 
@@ -230,7 +237,8 @@ export const prepare: typeof publicPrepare = (source, schema) => {
         if (n.optional) reject('syntax')
         if (n.callee.type === 'Identifier') {
           const id = name(n.callee)
-          if (id === 'COUNT' || id === 'SUM') return aggregate(id, n.arguments)
+          if (id === 'COUNT' || Object.hasOwn(numericAggregates, id))
+            return aggregate(id, n.arguments)
           return scalarCall(
             id,
             n.arguments.map((arg) => bind(arg)),

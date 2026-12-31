@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**31 December 2026 · Phase 2 in progress · Next 2.3**
+**31 December 2026 · Phase 2 in progress · Next 2.4**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -17,7 +17,7 @@ Completion here applies to the named increment. Server paths below are
 relative to `apps/server`. Browser specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 492 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 511 Vitest
 tests, production builds and 51 Playwright tests.
 Hosted CI and manual deployment remain unverified.
 
@@ -51,7 +51,8 @@ Hosted CI and manual deployment remain unverified.
 | 1.10b · Package boundary and nightly CI | `1a21317` | Two cases in `tests/upload.test.ts` verify HTTP 400 and cleanup for reserved package tables. Separate Vitest commands passed 295 unit and 147 integration cases. Nightly reuses the full CI workflow. All three GitHub YAML files parsed locally. |
 | 1.10c · Phase 1 exit | `67cb6e9` | [Review](phase-1-review.md) covers §12, release scope and complexity. Extended `tests/import.test.ts` verifies trigger denial and business rollback after restart recovery. **GO WITH CONDITIONS** for Phase 2. |
 | 2.1 · Typed scalar registry | `0667c1f` | [Restricted expressions](../README.md#restricted-expressions) covers seven interpreter functions in `packages/expressions/src/operations.ts`, including `NULLIF`. Node and Chromium agree on 85 values and 32 errors in `packages/expressions/tests/examples.ts`. SQL and policy integration remain deferred. |
-| 2.2 · Text operations | Working tree | [Text members](../README.md#text-operations) bind by receiver type. Node and Chromium agree on 102 values and 45 errors including UTF-16 length, case expansion, substring matching, NULL and rejected calls. Declared length fields have separate regression coverage. Interpreter only. |
+| 2.2 · Text operations | `ecafa13` | [Text members](../README.md#text-operations) bind by receiver type. Node and Chromium agree on 102 values and 45 errors including UTF-16 length, case expansion, substring matching, NULL and rejected calls. Declared length fields have separate regression coverage. Interpreter only. |
+| 2.3 · Numeric aggregates | Working tree | [Aggregate semantics](../README.md#lookups-and-trust-boundary) for `MIN`, `MAX` and `SUM` share a bounded scan in `packages/expressions/src/index.ts`. Node and Chromium agree on 113 values and 53 errors, including empty sets, NULL, zero and failed inputs. Synthetic lookups and drafts only. |
 
 ### Document management limitations
 
@@ -98,7 +99,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.3 · Numeric aggregates | Next | Extend the bounded §9 aggregate evaluator with `MIN` and `MAX`. Verify complete synthetic lookup sets and drafts, NULL, zero, invalid inputs and failures in Node and Chromium. Defer live SQL to authorized queries. |
+| 2.4 · Entity existence checks | Next | Bind §9 `exists` using the existing synthetic lookup filters. Check matching, absent and NULL keys, composite filters, unreadable fields and limits in Node and Chromium. Keep production queries disabled. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |

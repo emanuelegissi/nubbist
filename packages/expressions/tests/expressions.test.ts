@@ -158,7 +158,7 @@ test('rejects excessive nesting, AST size, intermediate text and lookup work', (
   )
 })
 
-test('SUM checks every matching value and intermediate total, COUNT includes invalid values', () => {
+test('numeric aggregates check every input and COUNT includes invalid values', () => {
   const sum = prepare('SUM(draft.enrolments,"durationSeconds")', schema)
   const count = prepare('COUNT(draft.enrolments)', schema)
   function draft(...items: Row['field'][]) {
@@ -168,9 +168,17 @@ test('SUM checks every matching value and intermediate total, COUNT includes inv
   }
   expect(sum(draft())).toBeNull()
   expect(sum(draft(30600))).toBe(510 * 60)
+  expect(sum(draft(-0))).toBe(0)
   expect(count(draft(60, 120, 'N/A', 180, null))).toBe(5)
-  expect(() => sum(draft(60, 120, 'N/A', 180, null))).toThrow('invalid')
-  expect(() => sum(draft(60, failed))).toThrow('calculation')
+  const min = prepare('MIN(draft.enrolments,"durationSeconds")', schema)
+  const max = prepare('MAX(draft.enrolments,"durationSeconds")', schema)
+  expect(min(draft(null, -2, -5))).toBe(-5)
+  expect(max(draft(null, -5, -2))).toBe(-2)
+  for (const evaluate of [sum, min, max]) {
+    expect(() => evaluate(draft(60, 120, 'N/A', 180, null))).toThrow('invalid')
+    expect(() => evaluate(draft(60, failed))).toThrow('calculation')
+    expect(() => evaluate(draft(...Array(101).fill(1)))).toThrow('limit')
+  }
   expect(() => sum(draft(Number.MAX_SAFE_INTEGER, 1, -1))).toThrow('calculation')
 })
 

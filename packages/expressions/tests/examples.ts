@@ -48,6 +48,8 @@ const data: Record<string, readonly Row[]> = {
     { course_id: 102, employee_id: 11, durationSeconds: 0 },
     { course_id: 103, employee_id: 12, durationSeconds: null },
     { course_id: 104, employee_id: 12, durationSeconds: 'N/A' },
+    { course_id: 105, employee_id: 11, durationSeconds: 0 },
+    { course_id: 105, employee_id: 12, durationSeconds: failed },
   ],
 }
 export const context: Context = {
@@ -160,6 +162,17 @@ export const examples: [string, Scalar][] = [
   ['SUM(enrolments.lookupRecords({course_id:999}),"durationSeconds")', null],
   ['SUM(draft.enrolments, "durationSeconds") / 60', 525],
   ['COUNT(draft.enrolments)>0', true],
+  ['MIN(draft.enrolments, "durationSeconds") / 60', 15],
+  ['MAX(draft.enrolments, "durationSeconds") / 60', 510],
+  ['MIN(enrolments.lookupRecords({course_id:101}),"durationSeconds")', 900],
+  ['MAX(enrolments.lookupRecords({course_id:101}),"durationSeconds")', 30600],
+  ['MIN(enrolments.lookupRecords({course_id:102}),"durationSeconds")', 0],
+  ['MAX(enrolments.lookupRecords({course_id:102}),"durationSeconds")', 0],
+  ['MIN(enrolments.lookupRecords({course_id:103}),"durationSeconds")', null],
+  ['MAX(enrolments.lookupRecords({course_id:103}),"durationSeconds")', null],
+  ['MIN(enrolments.lookupRecords({course_id:999}),"durationSeconds")', null],
+  ['MAX(enrolments.lookupRecords({course_id:999}),"durationSeconds")', null],
+  ['COUNT(enrolments.lookupRecords({course_id:105}))', 2],
 ]
 for (const a of [true, false, null])
   for (const b of [true, false, null]) {
@@ -176,6 +189,14 @@ for (const a of [true, false, null])
 export const errors = [
   ['employees.lookupOne({department_id:1}).full_name', 'ambiguous'],
   ['SUM(enrolments.lookupRecords({course_id:104}),"durationSeconds")', 'invalid'],
+  ['MIN(enrolments.lookupRecords({course_id:104}),"durationSeconds")', 'invalid'],
+  ['MAX(enrolments.lookupRecords({course_id:104}),"durationSeconds")', 'invalid'],
+  ['MIN(enrolments.lookupRecords({course_id:105}),"durationSeconds") ?? 0', 'calculation'],
+  ['MAX(enrolments.lookupRecords({course_id:105}),"durationSeconds") ?? 0', 'calculation'],
+  ['MIN(draft.enrolments,"course_id")', 'unavailable'],
+  ['MAX(draft.enrolments)', 'type'],
+  ['MIN(draft.enrolments,record.notes)', 'syntax'],
+  ['true ? 1 : MAX(employees.lookupRecords({id:11}),"full_name")', 'type'],
   ['record.absent ?? 0', 'unavailable'],
   ['record.error ?? 0', 'calculation'],
   ['record.id.length', 'type'],

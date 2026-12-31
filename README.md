@@ -1083,9 +1083,14 @@ no matches. An explicit `{ employee_id: null }` matches NULL.
 - `COUNT(enrolments.lookupRecords({course_id: record.id}))` counts all
   matches including rows with NULL fields. Empty sets count as zero.
 - `SUM(draft.enrolments, "durationSeconds") / 60` previews minutes.
-  `SUM` also accepts a lookup set. It requires a literal numeric field
-  name, skips NULL, preserves zero and returns NULL for empty or all-NULL
-  sets. Invalid or failed inputs abort the total.
+  `MIN` and `MAX` use the same arguments to find the shortest and longest
+  durations. For example, `MAX(draft.enrolments, "durationSeconds") / 60`
+  gives 510 for the training draft.
+- All three numeric aggregates accept a complete draft collection or lookup
+  set and a literal numeric field name. They skip NULL, preserve zero and
+  return NULL for empty or all-NULL sets. Any invalid, unavailable or failed
+  input aborts the calculation, even after a candidate minimum or maximum
+  has been found.
 
 jsep 1.6.0 handles optional chaining, null fallback and ternaries.
 `@jsep-plugin/object` 1.3.0 adds lookup objects. jsep accepts some
@@ -1106,7 +1111,7 @@ by both runtimes. Text methods and collection aggregates still bind separately.
 Each formula allows 1,024 UTF-16 code units of source, 24 levels of
 grouping or AST depth, 128 AST nodes, 1,024 code units per text value,
 100 rows per collection and 1,024 work steps per evaluation. Terms,
-lookup row scans, filter comparisons and summed rows consume steps.
+lookup row scans, filter comparisons and numeric aggregate rows consume steps.
 The caller owns provider cost and completeness. The interpreter cannot
 authorize data, detect an incomplete array or isolate hostile provider code.
 SQL, database access, production policies, assignment rules, dependency
@@ -1114,7 +1119,7 @@ tracking, a formula editor and extensible functions remain deferred.
 
 ### Verification and performance
 
-`npm run check` compares 102 values and 45 error outcomes in Node and
+`npm run check` compares 113 values and 53 error outcomes in Node and
 headless Chromium using a standalone test bundle. jsep's declarations
 use a CommonJS export assignment. The package checks its implementation
 with TypeScript's Preserve module mode and exposes a parser-independent
