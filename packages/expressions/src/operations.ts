@@ -1,4 +1,4 @@
-import { reject, type Scalar, same, type Term, term } from './values.ts'
+import { own, reject, type Scalar, same, type Term, term } from './values.ts'
 
 export function unary(op: string, arg: Term) {
   if (!['!', '-', '+'].includes(op)) reject('syntax')
@@ -79,14 +79,42 @@ function round(value: number, scale: number) {
   return Math.sign(value) * Number(`${rounded}e-${scale}`)
 }
 
-type Numeric = { arity: number; apply: (...args: number[]) => number }
 function total(seconds: number, unit: number) {
   if (!Number.isSafeInteger(seconds)) reject('calculation')
   return seconds / unit
 }
 
-const numeric: Readonly<Record<string, Numeric>> = {
+// Interpreter only. Each scalar call costs one term step in addition to
+// its arguments. Evaluate all arguments so NULL cannot mask a failed read.
+type ScalarFunction = { description: string; example: string } & (
+  | { signature: 'numeric'; arity: number; apply: (...args: number[]) => number }
+  | { signature: 'predicate'; apply: (value: Scalar) => boolean }
+  | { signature: 'matching'; apply: (left: Scalar, right: Scalar) => Scalar }
+)
+
+const functions: Readonly<Record<string, ScalarFunction>> = {
+  ISNULL: {
+    signature: 'predicate',
+    description: 'Test for NULL.',
+    example: 'ISNULL(record.notes)',
+    apply: (value) => value === null,
+  },
+  ISBLANK: {
+    signature: 'predicate',
+    description: 'Test for NULL or empty text.',
+    example: 'ISBLANK(record.notes)',
+    apply: (value) => value === null || value === '',
+  },
+  NULLIF: {
+    signature: 'matching',
+    description: 'Return NULL for equal values, otherwise the first value.',
+    example: 'NULLIF(record.notes, "")',
+    apply: (left, right) => (left === right ? null : left),
+  },
   DURATION: {
+    signature: 'numeric',
+    description: 'Convert whole hours, minutes and seconds to elapsed seconds.',
+    example: 'DURATION(8, 0, 0)',
     arity: 3,
     apply: (h, m, s) => {
       if (![h, m, s].every((n) => Number.isSafeInteger(n) && n >= 0) || m >= 60 || s >= 60)
@@ -94,27 +122,48 @@ const numeric: Readonly<Record<string, Numeric>> = {
       return h * 3600 + m * 60 + s
     },
   },
-  TOTALHOURS: { arity: 1, apply: (s) => total(s, 3600) },
-  TOTALMINUTES: { arity: 1, apply: (s) => total(s, 60) },
-  ROUND: { arity: 2, apply: round },
+  TOTALHOURS: {
+    signature: 'numeric',
+    description: 'Convert whole seconds to hours.',
+    example: 'TOTALHOURS(30600)',
+    arity: 1,
+    apply: (s) => total(s, 3600),
+  },
+  TOTALMINUTES: {
+    signature: 'numeric',
+    description: 'Convert whole seconds to minutes.',
+    example: 'TOTALMINUTES(90)',
+    arity: 1,
+    apply: (s) => total(s, 60),
+  },
+  ROUND: {
+    signature: 'numeric',
+    description: 'Round to a decimal scale with ties away from zero.',
+    example: 'ROUND(2.675, 2)',
+    arity: 2,
+    apply: round,
+  },
 }
 
 export function scalarCall(id: string, args: Term[]) {
-  if (id === 'ISNULL' || id === 'ISBLANK') {
-    if (args.length !== 1) reject('type')
-    return term('boolean', (run) => {
-      const v = args[0].get(run)
-      return v === null || (id === 'ISBLANK' && v === '')
-    })
+  const fn = own(functions, id)
+  switch (fn.signature) {
+    case 'predicate':
+      if (args.length !== 1) reject('type')
+      return term('boolean', (run) => fn.apply(args[0].get(run)))
+    case 'matching': {
+      if (args.length !== 2) reject('type')
+      const [left, right] = args
+      return term(same(left.type, right.type), (run) => fn.apply(left.get(run), right.get(run)))
+    }
+    case 'numeric':
+      if (args.length !== fn.arity) reject('type')
+      for (const arg of args) same('number', arg.type)
+      return term('number', (run) => {
+        const values = args.map((arg) => arg.get(run))
+        return values.every((v) => typeof v === 'number') ? fn.apply(...values) : null
+      })
   }
-  if (!Object.hasOwn(numeric, id)) reject('binding')
-  const fn = numeric[id]
-  if (args.length !== fn.arity) reject('type')
-  for (const arg of args) same('number', arg.type)
-  return term('number', (run) => {
-    const values: Scalar[] = args.map((arg) => arg.get(run))
-    return values.includes(null) ? null : fn.apply(...(values as number[]))
-  })
 }
 
 export function method(id: string, receiver: Term) {

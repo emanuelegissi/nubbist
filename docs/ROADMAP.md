@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**31 December 2026 · Phase 1 complete · Next 2.1**
+**31 December 2026 · Phase 2 in progress · Next 2.2**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -17,7 +17,7 @@ Completion here applies to the named increment. Server paths below are
 relative to `apps/server`. Browser specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 442 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 461 Vitest
 tests, production builds and 51 Playwright tests.
 Hosted CI and manual deployment remain unverified.
 
@@ -49,7 +49,8 @@ Hosted CI and manual deployment remain unverified.
 | 1.9 · Authorized read-only queries | `a9c3c86` | `packages/contracts/src/query.ts`, `src/courses.ts` and admission tests verify a test-only grant, protected reopen, two-document record isolation, revocation, redaction and bounded paging with exact signed keys. |
 | 1.10a · Schema comparison | `e8f71f9` | `src/comparison.ts` and six cases in `tests/inspection.test.ts` compare inspection reports and grant-specific bindings. New, removed, remapped and changed targets are excluded from retained approvals. |
 | 1.10b · Package boundary and nightly CI | `1a21317` | Two cases in `tests/upload.test.ts` verify HTTP 400 and cleanup for reserved package tables. Separate Vitest commands passed 295 unit and 147 integration cases. Nightly reuses the full CI workflow. All three GitHub YAML files parsed locally. |
-| 1.10c · Phase 1 exit | Working tree | [Review](phase-1-review.md) covers §12, release scope and complexity. Extended `tests/import.test.ts` verifies trigger denial and business rollback after restart recovery. **GO WITH CONDITIONS** for Phase 2. |
+| 1.10c · Phase 1 exit | `67cb6e9` | [Review](phase-1-review.md) covers §12, release scope and complexity. Extended `tests/import.test.ts` verifies trigger denial and business rollback after restart recovery. **GO WITH CONDITIONS** for Phase 2. |
+| 2.1 · Typed scalar registry | Working tree | [Restricted expressions](../README.md#restricted-expressions) covers seven interpreter functions in `packages/expressions/src/operations.ts`, including `NULLIF`. Node and Chromium agree on 85 values and 32 errors in `packages/expressions/tests/examples.ts`. SQL and policy integration remain deferred. |
 
 ### Document management limitations
 
@@ -96,7 +97,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.1 · Typed expression registry | Next | Use the Phase 0 interpreter and §9 to bind a first scalar function with shared Node and Chromium cases for valid calls, invalid types, arity and NULL. Keep SQL and policy integration separate. |
+| 2.2 · Text operations | Next | Bind §9 text members by receiver type. Cover length, case conversion, trimming, includes, NULL, limits and rejected members in Node and Chromium. Document Unicode semantics. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |

@@ -999,11 +999,11 @@ virtualizes rendering while each frame holds its complete response.
 Timings are observations on one machine. CI checks rendering and selection
 without a speed threshold. Screen reader behavior still needs manual review.
 
-## Phase 0.8 restricted expressions
+## Restricted expressions
 
-`@nubbist/expressions` is a standalone feasibility prototype. The widgets
-still use their existing behavior. Prepare a formula against a trusted
-schema, then supply a fresh context for each evaluation.
+`@nubbist/expressions` is a standalone interpreter shared by Node and
+Chromium. Widgets still use their existing behavior. Prepare a formula
+against a trusted schema, then supply a fresh context for each evaluation.
 
 ```ts
 import { prepare } from '@nubbist/expressions'
@@ -1030,9 +1030,14 @@ schema, a synthetic provider, expected values and error codes.
   `user` and `value`. A field can declare one related row with `one`
   or a complete child collection with `many`. Only scalar results escape.
 - Names stay invariant in English and Italian. `ISNULL(x)` recognizes NULL.
-  `ISBLANK(x)` also accepts exactly empty text. `DURATION(h,m,s)` accepts
-  non-negative whole components, minutes and seconds below 60 and hours
-  beyond 24. `TOTALHOURS(s)` and `TOTALMINUTES(s)` convert whole seconds.
+  `ISBLANK(x)` also accepts exactly empty text. `NULLIF(x,y)` returns NULL
+  when the arguments are strictly equal and otherwise returns `x`. For
+  example, `NULLIF(record.notes, "")` preserves spaces and converts empty
+  text to NULL. Both arguments must have compatible types. Both are
+  evaluated, so `NULLIF(null, record.error)` still reports a calculation failure.
+- `DURATION(h,m,s)` accepts non-negative whole components, minutes and
+  seconds below 60 and hours beyond 24.
+  `TOTALHOURS(s)` and `TOTALMINUTES(s)` convert whole seconds.
   `ROUND(x,scale)` rounds the canonical decimal spelling to 0–12 places
   with ties away from zero. Arithmetic uses binary floating point. Unsafe
   magnitudes, literals that lose significant digits, non-finite results
@@ -1077,6 +1082,11 @@ values. It dispatches only approved operations. No formula text becomes
 executable code. Dynamic indexing, arbitrary calls, prototype members,
 assignments, callbacks, imports, nested lookups and globals are unavailable.
 
+The internal scalar registry in `packages/expressions/src/operations.ts`
+binds numeric functions, single-value tests and same-type pairs. Each
+scalar call consumes one step plus its arguments. The registry is shared
+by both runtimes. Text methods and collection aggregates still bind separately.
+
 Each formula allows 1,024 UTF-16 code units of source, 24 levels of
 grouping or AST depth, 128 AST nodes, 1,024 code units per text value,
 100 rows per collection and 1,024 work steps per evaluation. Terms,
@@ -1088,7 +1098,7 @@ tracking, a formula editor and extensible functions remain deferred.
 
 ### Verification and performance
 
-`npm run check` compares 77 values and 21 error outcomes in Node and
+`npm run check` compares 85 values and 32 error outcomes in Node and
 headless Chromium using a standalone test bundle. jsep's declarations
 use a CommonJS export assignment. The package checks its implementation
 with TypeScript's Preserve module mode and exposes a parser-independent
