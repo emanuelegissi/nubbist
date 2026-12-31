@@ -3,11 +3,18 @@ import { isCalendarDate } from '@nubbist/i18n'
 // SQLite storage classes arrive as distinct JS types with readBigInts enabled.
 // Each codec must check its inputs at runtime, including values from JSON.
 export interface FieldCodec<Storage, Value> {
+  readonly readOnly?: true
   decode(stored: unknown): Value
   encode(value: Value): Storage
 }
 
-type Fault = 'storage_class' | 'invalid_value' | 'overflow' | 'precision_loss' | 'null_not_allowed'
+type Fault =
+  | 'storage_class'
+  | 'invalid_value'
+  | 'overflow'
+  | 'precision_loss'
+  | 'null_not_allowed'
+  | 'read_only'
 
 export class ConversionError extends Error {
   readonly code: Fault
@@ -154,15 +161,17 @@ export function encodeField<Storage, Value>(
 ): Storage | null | undefined {
   const entry = Object.getOwnPropertyDescriptor(changes, field)
   if (!entry) return undefined
+  if (codec.readOnly) throw new ConversionError('read_only')
   if (!('value' in entry) || entry.value === undefined) throw new ConversionError('invalid_value')
   if (entry.value !== null) return codec.encode(entry.value)
   if (!nullable) throw new ConversionError('null_not_allowed')
   return null
 }
 
-function isoText(valid: (text: string) => boolean): FieldCodec<string, string> {
+function validatedText(valid: (text: string) => boolean): FieldCodec<string, string> {
   function check(value: string) {
-    if (typeof value !== 'string' || !valid(value)) throw new ConversionError('invalid_value')
+    if (typeof value !== 'string' || /[\uD800-\uDFFF]/u.test(value) || !valid(value))
+      throw new ConversionError('invalid_value')
     return value
   }
   return {
@@ -174,12 +183,12 @@ function isoText(valid: (text: string) => boolean): FieldCodec<string, string> {
   }
 }
 
-export const dateOnly = isoText(isCalendarDate)
+export const dateOnly = validatedText(isCalendarDate)
 const clock = /^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/
-export const timeOnly = isoText((text) => clock.test(text))
+export const timeOnly = validatedText((text) => clock.test(text))
 
 // One instant convention for both storage mappings: UTC, whole seconds.
-export const utcInstant = isoText(
+export const utcInstant = validatedText(
   (text) =>
     text.length === 20 &&
     text[10] === 'T' &&
@@ -197,5 +206,76 @@ export const unixSeconds: FieldCodec<bigint, string> = {
   },
   encode(value) {
     return BigInt(Date.parse(utcInstant.encode(value)) / 1000)
+  },
+}
+
+export const text = validatedText(() => true)
+
+// Parse only to check syntax. Re-serializing could round numbers or discard duplicate keys.
+export const jsonText = validatedText((value) => {
+  try {
+    JSON.parse(value)
+    return true
+  } catch {
+    return false
+  }
+})
+
+export function booleanText(tokens: { true: string; false: string }): FieldCodec<string, boolean> {
+  if (!tokens) throw new ConversionError('invalid_value')
+  const yes = text.encode(tokens.true)
+  const no = text.encode(tokens.false)
+  if (yes === no) throw new ConversionError('invalid_value')
+  return {
+    decode(stored) {
+      const token = text.decode(stored)
+      if (token !== yes && token !== no) throw new ConversionError('invalid_value')
+      return token === yes
+    },
+    encode(value) {
+      if (typeof value !== 'boolean') throw new ConversionError('invalid_value')
+      return value ? yes : no
+    },
+  }
+}
+
+export type FieldCode = { type: 'text' | 'integer'; value: string }
+
+// A choice declares its allowed codes. Reference eligibility is checked separately.
+export function codeCodec(
+  type: FieldCode['type'],
+  choices?: readonly string[],
+): FieldCodec<string | bigint, FieldCode> {
+  if (type !== 'text' && type !== 'integer') throw new ConversionError('invalid_value')
+  const base = type === 'text' ? text : int64
+  if (choices !== undefined && !Array.isArray(choices)) throw new ConversionError('invalid_value')
+  const allowed = choices === undefined ? undefined : new Set(choices)
+  if (allowed) {
+    if (allowed.size !== choices?.length) throw new ConversionError('invalid_value')
+    for (const code of allowed) base.encode(code)
+  }
+  function check(value: string) {
+    if (allowed && !allowed.has(value)) throw new ConversionError('invalid_value')
+    return value
+  }
+  return {
+    decode(stored) {
+      return { type, value: check(base.decode(stored)) }
+    },
+    encode(code) {
+      if (code?.type !== type) throw new ConversionError('invalid_value')
+      return base.encode(check(code.value))
+    },
+  }
+}
+
+export const binary: FieldCodec<never, { byteLength: number }> = {
+  readOnly: true,
+  decode(stored) {
+    if (!(stored instanceof Uint8Array)) throw new ConversionError('storage_class')
+    return { byteLength: stored.byteLength }
+  },
+  encode() {
+    throw new ConversionError('read_only')
   },
 }

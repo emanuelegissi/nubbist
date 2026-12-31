@@ -1,14 +1,19 @@
 import {
+  binary,
   booleanInteger,
+  booleanText,
   ConversionError,
+  codeCodec,
   dateOnly,
   decodeCell,
   durationMinutes,
   durationSeconds,
   encodeField,
   int64,
+  jsonText,
   real,
   scaledInteger,
+  text,
   timeOnly,
   unixSeconds,
   utcInstant,
@@ -343,4 +348,116 @@ test('temporal codecs reject invalid calendars, rollover and implicit instant co
   expect(decodeCell(timeOnly, null)).toEqual({ state: 'null' })
   for (const value of [-62135596801n, 253402300800n])
     expect(decodeCell(unixSeconds, value)).toEqual({ state: 'error', message: 'overflow' })
+})
+
+test.each(['', ' STRICT'])(
+  'TEXT preserves authored values, empty strings and explicit NULL (%s)',
+  (strict) => {
+    const db = database()
+    db.exec(`CREATE TABLE notes(value TEXT DEFAULT 'default')${strict}`)
+    for (const value of [
+      '',
+      ' ',
+      '00042',
+      '  Città\r\n📚  ',
+      'a\0b',
+      'e\u0301',
+      'https://example.test/a',
+      'a@example.test',
+      null,
+    ]) {
+      const stored = encodeField(text, { value }, 'value', true)
+      if (stored === undefined) throw new Error('missing text')
+      db.run('INSERT INTO notes VALUES(?)', stored)
+      const row = db.get('SELECT value FROM notes ORDER BY rowid DESC LIMIT 1')
+      expect(decodeCell(text, row?.value)).toEqual(
+        value === null ? { state: 'null' } : { state: 'valid', value },
+      )
+    }
+    expect(encodeField(text, {}, 'value', true)).toBeUndefined()
+    expect(() => text.encode('\ud800')).toThrow('invalid_value')
+    for (const value of [0n, 1, true, new Uint8Array()]) {
+      expect(() => encodeField(text, { value }, 'value', false)).toThrow('invalid_value')
+      expect(decodeCell(text, value)).toEqual({ state: 'invalid', reason: 'storage_class' })
+    }
+  },
+)
+
+test('Boolean TEXT uses exact distinct tokens, including empty text', () => {
+  const tokens = { true: 'Sì', false: '' }
+  const flag = booleanText(tokens)
+  tokens.true = 'changed'
+  expect(flag.encode(true)).toBe('Sì')
+  expect(flag.encode(false)).toBe('')
+  expect(flag.decode('Sì')).toBe(true)
+  expect(flag.decode('')).toBe(false)
+  expect(decodeCell(flag, null)).toEqual({ state: 'null' })
+  for (const value of ['sì', 'Sì ', '0', 0n]) expect(decodeCell(flag, value).state).toBe('invalid')
+  expect(() => encodeField(flag, { v: 1 }, 'v', true)).toThrow('invalid_value')
+  expect(() => booleanText({ true: 'x', false: 'x' })).toThrow('invalid_value')
+})
+
+test('choice codes and reference components retain storage type and identity across JSON', () => {
+  const db = database()
+  db.exec('CREATE TABLE codes(region TEXT, item INTEGER, PRIMARY KEY(region,item)) STRICT')
+  const choices = ['001', '1']
+  const region = codeCodec('text', choices)
+  choices.push('Display label')
+  const item = codeCodec('integer')
+  const key = [region.decode('001'), item.decode(9223372036854775807n)]
+  const [a, b] = JSON.parse(JSON.stringify(key))
+  db.run('INSERT INTO codes VALUES(?,?)', region.encode(a), item.encode(b))
+  const row = db.get('SELECT * FROM codes')
+  expect([region.decode(row?.region), item.decode(row?.item)]).toEqual(key)
+  expect(region.decode('1')).not.toEqual(item.decode(1n))
+  expect(() => region.encode(item.decode(1n))).toThrow('invalid_value')
+  expect(() => region.encode({ type: 'text', value: 'Display label' })).toThrow('invalid_value')
+  expect(decodeCell(region, 'retired').state).toBe('invalid')
+  expect(() => codeCodec('integer', ['01'])).toThrow('invalid_value')
+  expect(() => codeCodec('text', ['x', 'x'])).toThrow('invalid_value')
+  const choice = codeCodec('integer', ['1', '2'])
+  expect(choice.encode(choice.decode(2n))).toBe(2n)
+  expect(() => choice.decode(3n)).toThrow('invalid_value')
+  expect(() => choice.decode('2')).toThrow('storage_class')
+})
+
+test('JSON validation retains original text and distinguishes JSON null from SQL NULL', () => {
+  for (const value of [
+    'null',
+    'false',
+    '[]',
+    '"hello"',
+    ' { "x": 9007199254740993, "x": 1.2300 }\n',
+  ]) {
+    expect(jsonText.encode(jsonText.decode(value))).toBe(value)
+    expect(decodeCell(jsonText, value)).toEqual({ state: 'valid', value })
+  }
+  expect(decodeCell(jsonText, null)).toEqual({ state: 'null' })
+  for (const invalid of ['', '[1,]', '{"private":broken}', 'NaN']) {
+    expect(decodeCell(jsonText, invalid)).toEqual({ state: 'invalid', reason: 'invalid_value' })
+    expect(() => jsonText.encode(invalid)).toThrow('invalid_value')
+    expect(text.decode(invalid)).toBe(invalid)
+  }
+})
+
+test('BLOBs expose only size and survive unrelated edits, including empty BLOBs', () => {
+  const db = database()
+  db.exec(
+    "CREATE TABLE files(name TEXT, data BLOB) STRICT; INSERT INTO files VALUES('a',X'00FF01'),('b',X''),('c',NULL)",
+  )
+  const read = () => db.all('SELECT data FROM files ORDER BY rowid')
+  const before = read()
+  expect(before.map((row) => decodeCell(binary, row.data))).toEqual([
+    { state: 'valid', value: { byteLength: 3 } },
+    { state: 'valid', value: { byteLength: 0 } },
+    { state: 'null' },
+  ])
+  expect(decodeCell(binary, 'bytes').state).toBe('invalid')
+  for (const data of [null, new Uint8Array(), { byteLength: 3 }]) {
+    expect(() => encodeField(binary, { data }, 'data', true)).toThrow('read_only')
+  }
+  expect(() => binary.encode({ byteLength: 3 })).toThrow('read_only')
+  expect(encodeField(binary, {}, 'data', true)).toBeUndefined()
+  db.run('UPDATE files SET name=?', text.encode('updated'))
+  expect(read()).toEqual(before)
 })

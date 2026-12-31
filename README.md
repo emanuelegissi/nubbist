@@ -679,6 +679,29 @@ The same calendar day appears in every time zone. The SDK also exposes
 from the start of the edit. Invalid input returns `undefined` without
 trying another region. Training dates remain read-only.
 
+## Text, codes, JSON and binary storage
+
+Use these mappings from `@nubbist/contracts/codecs` only after checking
+field access. The codec handles representation. The caller still enforces
+business rules and permissions.
+
+- `text` preserves empty strings, whitespace, line breaks, leading zeros
+  and Unicode without normalization. It rejects unpaired surrogates that
+  cannot round-trip through UTF-8. Validate URL and email meaning separately.
+- `booleanText({ true: 'Sì', false: 'No' })` requires two distinct tokens
+  and matches them exactly. An empty token is allowed. SQL NULL stays NULL.
+- `codeCodec('text', ['001', '002'])` restricts a choice to its declared
+  codes. `codeCodec('integer')` converts a reference component using the
+  signed 64-bit mapping. Both return `{ type, value }` with a string value.
+  The type distinguishes INTEGER 1 from TEXT "1". Labels remain separate.
+  Composite key ordering and target eligibility belong to the caller.
+- `jsonText` validates JSON syntax and keeps the original text, including
+  large numbers and whitespace. The JSON literal `null` is a valid string
+  value distinct from SQL NULL. Use `text` for unrestricted content.
+- `binary` returns only `{ byteLength }` for a BLOB. Authorize even this
+  metadata before disclosure. Leave the field omitted on writes.
+  `encodeField` rejects explicit changes, including NULL, with `read_only`.
+
 ## Organizational structure and Tree Table
 
 Choose **Organizational structure** in the header. The first two branch
