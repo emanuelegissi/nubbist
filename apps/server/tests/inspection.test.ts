@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished, test } from 'vitest'
+import { compareSchema } from '../src/comparison.js'
 import { openHome } from '../src/home.js'
 import { inspectSchema, type SchemaReport } from '../src/inspection.js'
 import { stageSnapshot } from '../src/snapshots.js'
@@ -248,4 +249,138 @@ test('unresolved view columns and missing relationship targets produce diagnosti
     code: 'ambiguous_relationship',
     foreignKey: 0,
   })
+})
+
+const titleBinding = {
+  fieldId: 'f1',
+  source: 'courses',
+  column: 'title',
+  mapping: { codec: 'text' },
+}
+function inspect(sql: string) {
+  const { snapshot } = stage(sql)
+  try {
+    return inspectSchema(snapshot)
+  } finally {
+    snapshot.dispose()
+  }
+}
+const courses = 'CREATE TABLE courses(id INTEGER PRIMARY KEY, title TEXT NOT NULL, notes TEXT);'
+
+test('only approved stable IDs survive identical reports including a JSON reload', () => {
+  const before = inspect(courses)
+  const after = inspect(`${courses}INSERT INTO courses VALUES(1,'Safety','private')`)
+  const report = compareSchema(
+    JSON.parse(JSON.stringify(before)),
+    after,
+    [titleBinding],
+    [titleBinding, { ...titleBinding, fieldId: 'new' }],
+  )
+  expect(report).toEqual({
+    changes: [],
+    fields: [
+      { fieldId: 'f1', status: 'unchanged' },
+      { fieldId: 'new', status: 'unapproved' },
+    ],
+    retained: ['f1'],
+    removedFields: [],
+  })
+  expect(compareSchema(before, after, [], [titleBinding]).retained).toEqual([])
+})
+
+test('new columns stay private, removed columns break bindings and renames never inherit access', () => {
+  const before = inspect(courses)
+  const after = inspect(
+    `${courses}ALTER TABLE courses RENAME COLUMN title TO label; ALTER TABLE courses ADD COLUMN secret TEXT`,
+  )
+  const result = compareSchema(
+    before,
+    after,
+    [titleBinding],
+    [titleBinding, { ...titleBinding, fieldId: 'f2', column: 'secret' }],
+  )
+  expect(result.changes).toEqual([
+    {
+      source: 'courses',
+      kind: 'changed',
+      added: ['label', 'secret'],
+      removed: ['title'],
+      modified: [],
+    },
+  ])
+  expect(result.fields.map((f) => f.status)).toEqual(['missing', 'unapproved'])
+  expect(result.retained).toEqual([])
+  expect(
+    compareSchema(before, after, [titleBinding], [{ ...titleBinding, column: 'label' }]).fields[0]
+      .status,
+  ).toBe('remapped')
+})
+
+test('binding changes require fresh approval even when physical definitions match', () => {
+  const schema = inspect(`${courses}CREATE TABLE other(title TEXT)`)
+  const original = { ...titleBinding, mapping: { codec: 'scaledInteger', scale: 2, unit: 'EUR' } }
+  for (const change of [
+    { source: 'other' },
+    { column: 'notes' },
+    { mapping: { codec: 'text' } },
+    { mapping: { ...original.mapping, scale: 3 } },
+    { mapping: { ...original.mapping, unit: 'USD' } },
+  ]) {
+    const result = compareSchema(schema, schema, [original], [{ ...original, ...change }])
+    expect(result.fields[0].status).toBe('remapped')
+    expect(result.retained).toEqual([])
+  }
+  expect(compareSchema(schema, schema, [original], []).removedFields).toEqual(['f1'])
+  for (const pair of [
+    [[original, original], [original]],
+    [[original], [original, original]],
+  ] as const)
+    expect(() => compareSchema(schema, schema, pair[0], pair[1])).toThrow('invalid_binding')
+})
+
+test('type, key, trigger and same-shape SQL changes require review', () => {
+  const before = inspect(courses)
+  for (const sql of [
+    courses.replace('title TEXT', 'title INTEGER'),
+    courses.replace('PRIMARY KEY', 'NOT NULL'),
+    `${courses}CREATE TRIGGER t AFTER INSERT ON courses BEGIN SELECT 1; END`,
+    courses.replace('notes TEXT', 'notes TEXT CHECK(length(notes)<20)'),
+  ]) {
+    const result = compareSchema(before, inspect(sql), [titleBinding], [titleBinding])
+    expect(result.retained).toEqual([])
+    expect(result.fields[0].status).toBe('review')
+    expect(result.changes[0].source).toBe('courses')
+  }
+  expect(
+    compareSchema(before, inspect(courses.replace('title TEXT', 'title INTEGER')), [], [])
+      .changes[0].modified,
+  ).toContain('title')
+})
+
+test('source replacement and changes below views cannot silently transfer approvals', () => {
+  const view = 'CREATE VIEW course_names AS SELECT title FROM courses;'
+  const before = inspect(courses + view)
+  const field = { ...titleBinding, fieldId: 'v1', source: 'course_names' }
+  const after = inspect(`${courses + view}CREATE TABLE extra(id INTEGER)`)
+  const result = compareSchema(before, after, [titleBinding, field], [titleBinding, field])
+  expect(result.retained).toEqual(['f1'])
+  expect(result.changes[0].kind).toBe('added')
+  expect(compareSchema(after, before, [], []).changes[0].kind).toBe('removed')
+  const swapped = inspect(
+    `${courses}CREATE VIEW course_names AS SELECT notes AS title FROM courses`,
+  )
+  expect(compareSchema(before, swapped, [field], [field]).retained).toEqual([])
+  const replacement = inspect(
+    'CREATE TABLE other(title TEXT); CREATE VIEW courses AS SELECT title FROM other',
+  )
+  expect(compareSchema(before, replacement, [titleBinding], [titleBinding]).retained).toEqual([])
+})
+
+test('ambiguous reports fail closed and reserved sources never retain approval', () => {
+  const report = inspect('CREATE TABLE courses(title TEXT, _nubbist_internal TEXT)')
+  expect(compareSchema(report, report, [titleBinding], [titleBinding]).fields[0].status).toBe(
+    'unsupported',
+  )
+  const duplicate = { sources: [...report.sources, ...report.sources] }
+  expect(() => compareSchema(report, duplicate, [], [])).toThrow('ambiguous_schema')
 })

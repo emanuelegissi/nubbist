@@ -432,6 +432,31 @@ It does not certify stored values, analyze indirect effects, install metadata
 or admit documents. Full value codecs are deferred to Phase 1.8. See the
 [identity review](docs/phase-1-identity-review.md) for the remaining gates.
 
+## Comparing inspected schemas
+
+`compareSchema(previous, current, approved, proposed)` in
+`apps/server/src/comparison.ts` compares two complete inspection reports.
+Supply server-owned bindings for one document, entity grant and operation
+at a time. Each binding includes the stable field ID, source name, column
+name and full storage mapping, including codec settings.
+
+The result identifies added, removed and changed sources and columns,
+removed field IDs and the review status of each proposed field. Names
+match exactly. A rename appears as removal and addition. A new field ID
+starts unapproved even when it points to an approved column. Reusing an
+ID for another column, source or mapping requires fresh approval.
+
+Only unchanged approved IDs appear in `retained`. Any change to a source
+definition puts its existing bindings under review, including SQL-only
+changes to constraints, indexes and triggers. Any schema change also
+requires review of views because the inspector does not track their
+dependencies. Missing and unsupported targets stay excluded.
+
+This internal comparison reads no rows, changes no grants and stores no
+baseline. It does not detect data-only changes or a replacement with an
+identical definition. The owner screen still shows the import-time report.
+Live authorization and relationship checks remain separate requirements.
+
 ## Managed document metadata protection
 
 `apps/server/src/document.ts` exports the internal

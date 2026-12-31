@@ -1,8 +1,8 @@
 # Nubbist implementation roadmap
 
-**31 December 2026 · Phase 1 in progress · Next 1.10a**
+**31 December 2026 · Phase 1 in progress · Next 1.10b**
 
-Test-only course queries are complete. Schema comparison is next.
+Internal schema comparison is complete. Package validation and nightly CI are next.
 
 This file owns sequencing and progress. The [development plan](Nubbist-development-plan.md)
 owns requirements, architecture and release scope. Use §12 for phase exits,
@@ -17,9 +17,8 @@ tests and review. Server paths below are relative to `apps/server`. Browser
 specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 434 Vitest
-tests, production builds and 51 Playwright tests. The first run timed out
-on password change. The full rerun passed with unchanged timeouts.
+`npm run check -- -- --workers=2` passed Biome, type checking, 440 Vitest
+tests, production builds and 51 Playwright tests.
 Hosted CI and manual deployment remain unverified.
 
 | Milestone | Commit | Evidence and verified boundary |
@@ -47,7 +46,8 @@ Hosted CI and manual deployment remain unverified.
 | 1.8c · Dates and times | `5d77425` | `tests/codecs.test.ts` and `packages/i18n/tests/i18n.test.ts` cover STRICT SQLite round trips, UTC instants, Unix seconds, invalid calendars and regional input. Both suites passed in America/Los_Angeles and Pacific/Kiritimati. Table and Card share SDK date-only display. |
 | 1.8d · Remaining storage mappings | `1f3308b` | `packages/contracts/src/codecs.ts` and `tests/codecs.test.ts` verify exact text, explicit Boolean tokens, typed choice and reference components, JSON syntax and preservation, and read-only BLOBs including NULL write rejection. |
 | 1.8e · Permission-aware compatibility | `775ada1` | `src/compatibility.ts` and six cases in `tests/compatibility.test.ts` verify mixed SQLite storage, default denial, authorized counts, partial scans and bounded examples with separate diagnostic permission. |
-| 1.9 · Authorized read-only queries | Working tree | `packages/contracts/src/query.ts`, `src/courses.ts` and admission tests verify a test-only grant, protected reopen, two-document record isolation, revocation, redaction and bounded paging with exact signed keys. |
+| 1.9 · Authorized read-only queries | `a9c3c86` | `packages/contracts/src/query.ts`, `src/courses.ts` and admission tests verify a test-only grant, protected reopen, two-document record isolation, revocation, redaction and bounded paging with exact signed keys. |
+| 1.10a · Schema comparison | Working tree | `src/comparison.ts` and six cases in `tests/inspection.test.ts` compare inspection reports and grant-specific bindings. New, removed, remapped and changed targets are excluded from retained approvals. |
 
 ### Document management limitations
 
@@ -94,7 +94,6 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 1.10a · Schema comparison | Planned | Compare inspected definitions and approved bindings. Detect new and remapped fields and keep them private. Test unchanged schemas and unsafe changes. |
 | 1.10b · Package boundary and nightly CI | Planned | Reconcile imported package validation with rejection of reserved objects. Add the full available nightly suite. |
 | 1.10c · Phase 1 review | Planned | Reconcile §12 obligations, rerun exit tests, record outstanding risks and issue a readiness decision. |
 | 2 · Authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
@@ -112,12 +111,13 @@ with a review and decision before expanding the architecture.
   covers one user, one document and two fixed course fields. Normal startup
   omits the query route. Phase 2 owns production policy enforcement.
   The exact fixture DDL check does not compare arbitrary schema revisions.
-- **Schema changes and packages.** §12 requires detection of new or remapped
-  fields and validation of imported packages. Initial inspection and a saved
-  report do not compare revisions. The importer rejects reserved objects.
-  Complete schema comparison before Phase 1 exit and reconcile
-  package rejection with §12. Keep installation in Phase 3 and portable
-  transfer in Phase 6. Do not silently drop either Phase 1 obligation.
+- **Schema changes.** [Comparison](../README.md#comparing-inspected-schemas)
+  requires complete reports and server-owned bindings. It flags all views
+  after schema changes. It does not persist approvals, replace live checks
+  or update the owner UI. Identical definitions cannot reveal data changes.
+- **Packages.** The importer rejects reserved objects. Reconcile package
+  rejection with §12 in 1.10b. Keep installation in Phase 3 and portable
+  transfer in Phase 6.
 - **CI.** Only `.github/workflows/ci.yml` exists. The root check combines
   unit and integration cases under `npm test` and runs the full browser suite.
   Reconcile §11's separate scripts, missing Dependabot configuration and
