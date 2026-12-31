@@ -1,6 +1,6 @@
-import { ExpressionError, failed, prepare, type Row } from '@nubbist/expressions'
+import { ExpressionError, failed, prepare, preparePolicy, type Row } from '@nubbist/expressions'
 import { expect, test, vi } from 'vitest'
-import { context, errors, examples, outcome, schema } from './examples.ts'
+import { context, errors, examples, outcome, policies, schema } from './examples.ts'
 
 test.each(examples)('%s', (source, expected) => {
   expect(outcome(source)).toEqual(expected)
@@ -228,4 +228,31 @@ test('declared length fields stay distinct from text length', () => {
       values: { record: { length: 'ab' }, draft: { department: { length: 7 } }, value: 'x' },
     }),
   ).toBe(10)
+})
+
+test.each(policies)('policy: %s', (source, expected) => {
+  expect(outcome(source, preparePolicy)).toEqual(expected)
+})
+
+test('policy binding rejects inactive operations before reading any inputs', () => {
+  for (const expression of [
+    'ISERROR(record.error)',
+    'ISINVALID(record.invalid)',
+    'ISBLANK(record.notes)',
+    'employees.lookupOne({id:11}).id === 11',
+    'record.full_name.includes("Ada")',
+    'CHANGED("hours")',
+    'INGROUP("owners")',
+    'NOW() > 0',
+    'record.id + 1 > 0',
+  ])
+    expect(() => preparePolicy(`true || (${expression})`, schema)).toThrow(ExpressionError)
+})
+
+test('two absent identities cannot satisfy guarded equality', () => {
+  const match = preparePolicy(
+    'record.employee_id !== null && record.employee_id === user.id',
+    schema,
+  )
+  expect(match({ values: { record: { employee_id: null }, user: { id: null } } })).toBe(false)
 })

@@ -10,3 +10,7 @@ export {
   type Schema,
 } from './values.ts'
 export declare function prepare(source: string, schema: Schema): (context: Context) => Scalar
+export declare function preparePolicy(
+  source: string,
+  schema: Schema,
+): (context: Context) => boolean | null

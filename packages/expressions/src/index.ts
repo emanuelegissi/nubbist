@@ -4,6 +4,7 @@ import { binary, scalarCall, textMember, unary } from './operations.ts'
 import { decimal, member, type Node, name, parse } from './parse.ts'
 import type { prepare as publicPrepare } from './public.d.ts'
 import {
+  type Context,
   checked,
   type Fields,
   failed,
@@ -14,6 +15,7 @@ import {
   read,
   reject,
   row,
+  type Schema,
   same,
   scalar,
   type Term,
@@ -46,7 +48,14 @@ function bounded(value: unknown): readonly Row[] {
 
 // Bind the complete tree before any context value or provider is read.
 // Each term pairs a static type with a fixed interpreter operation.
-export const prepare: typeof publicPrepare = (source, schema) => {
+export const prepare: typeof publicPrepare = (source, schema) => compile(source, schema, false)
+
+export function preparePolicy(source: string, schema: Schema) {
+  const evaluate = compile(source, schema, true)
+  return (context: Context) => evaluate(context) as boolean | null
+}
+
+function compile(source: string, schema: Schema, policy: boolean) {
   function variable(key: string) {
     if (!['record', 'draft', 'newRecord', 'user', 'value'].includes(key)) reject('binding')
     return own(schema.variables, key)
@@ -126,13 +135,17 @@ export const prepare: typeof publicPrepare = (source, schema) => {
     }
   }
 
+  function scalarField(node: Node) {
+    const { type, get } = field(node)
+    if (typeof type !== 'string') reject('type')
+    return inputTerm(type, (run) => scalar(get(run), type))
+  }
+
   function access(node: Node, filter: boolean): Term {
     const { object: receiver, key } = member(node)
     const object = receiver as jsep.CoreExpression
     if (object.type === 'Identifier' && typeof variable(name(object)) !== 'string') {
-      const { type, get } = field(node)
-      if (typeof type !== 'string') reject('type')
-      return inputTerm(type, (run) => scalar(get(run), type))
+      return scalarField(node)
     }
     if (
       object.type === 'CallExpression' &&
@@ -263,15 +276,82 @@ export const prepare: typeof publicPrepare = (source, schema) => {
         return reject('syntax')
     }
   }
-  const root = bind(parse(source))
-  return ({ values, provider }) => {
+
+  // Policies have their own allowlist. Only literals reach the
+  // general binder, so adding a formula operation cannot enable it here.
+  const inputs: Term[] = []
+  function policyField(node: Node) {
+    const { object, key } = member(node)
+    const root = name(object)
+    if (node.optional || (root !== 'record' && root !== 'user')) reject('binding')
+    return `${root}.${key}`
+  }
+
+  function predicate(node: Node, guarded?: string): Term {
+    const n = node as jsep.CoreExpression
+    switch (n.type) {
+      case 'Literal':
+        return bind(n)
+      case 'MemberExpression': {
+        policyField(n)
+        const input = scalarField(n)
+        inputs.push(input)
+        return input
+      }
+      case 'CallExpression':
+        if (n.optional || name(n.callee) !== 'ISNULL' || n.arguments.length !== 1) reject('binding')
+        policyField(n.arguments[0])
+        return scalarCall('ISNULL', [predicate(n.arguments[0])])
+      case 'UnaryExpression':
+        if (n.operator !== '!') reject('binding')
+        return unary('!', predicate(n.argument, guarded))
+      case 'BinaryExpression': {
+        const { operator, left, right } = n
+        if (operator === '&&' || operator === '||') {
+          const first = predicate(left, guarded)
+          const guard = left as jsep.CoreExpression
+          if (
+            operator === '&&' &&
+            guard.type === 'BinaryExpression' &&
+            guard.operator === '!==' &&
+            guard.left.type === 'MemberExpression' &&
+            guard.right.type === 'Literal' &&
+            guard.right.value === null
+          )
+            guarded = policyField(guard.left)
+          return binary(operator, first, predicate(right, guarded))
+        }
+        if (!['===', '!==', '<', '<=', '>', '>='].includes(operator)) reject('binding')
+        for (const operand of [left, right])
+          if (operand.type !== 'Literal' && operand.type !== 'MemberExpression') reject('binding')
+        // Without key metadata, conservatively guard all field pairs.
+        if (
+          left.type === 'MemberExpression' &&
+          right.type === 'MemberExpression' &&
+          (operator !== '===' || (guarded !== policyField(left) && guarded !== policyField(right)))
+        )
+          reject('binding')
+        return binary(operator, predicate(left), predicate(right))
+      }
+      default:
+        return reject('binding')
+    }
+  }
+
+  const tree = parse(source)
+  const root = policy ? predicate(tree) : bind(tree)
+  if (policy && root.type !== 'boolean') reject('type')
+  return ({ values, provider }: Context) => {
     let budget = 1024
-    return root.get({
+    const run: Run = {
       values,
       provider,
       step() {
         if (--budget < 0) reject('limit')
       },
-    })
+    }
+    // A skipped invalid dependency must never turn a denial into a non-match.
+    for (const input of inputs) input.get(run)
+    return root.get(run)
   }
 }

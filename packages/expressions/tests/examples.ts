@@ -285,9 +285,33 @@ export const errors = [
   ['"x"'.repeat(350), 'limit'],
 ] as const
 
-export function outcome(source: string) {
+export const policies = [
+  ['record.employee_id !== null && record.employee_id === user.id', true],
+  ['record.department_id === 2 || !ISNULL(record.notes)', false],
+  ['record.notes === null && record.durationSeconds > 480', true],
+  ['record.notes > "a"', null],
+  ['false && record.invalid > 0', { error: 'invalid' }],
+  ['true || record.error === 1', { error: 'calculation' }],
+  ['!(false && record.absent === 1)', { error: 'unavailable' }],
+  ['record.employee_id === user.id', { error: 'binding' }],
+  ['record.id !== null && record.employee_id === user.id', { error: 'binding' }],
+  ['record.employee_id !== null || record.employee_id === user.id', { error: 'binding' }],
+  ['record.id', { error: 'type' }],
+  ['true || draft.hours > 0', { error: 'binding' }],
+  ['false && newRecord.title === ""', { error: 'binding' }],
+  ['true || value > 0', { error: 'binding' }],
+  ['true || ISVALID(record.invalid)', { error: 'binding' }],
+  ['true || (record.notes ?? "") === ""', { error: 'binding' }],
+  ['true || employees.exists({id:11})', { error: 'syntax' }],
+  ['true || COUNT(draft.enrolments) > 0', { error: 'binding' }],
+  ['false && HASPERMISSION("read")', { error: 'binding' }],
+  ['true ? true : false', { error: 'binding' }],
+  ['ISNULL(record.private_notes)', { error: 'binding' }],
+] as const
+
+export function outcome(source: string, compile: typeof prepare = prepare) {
   try {
-    return prepare(source, schema)(context)
+    return compile(source, schema)(context)
   } catch (error) {
     if (error instanceof ExpressionError) return { error: error.code }
     throw error

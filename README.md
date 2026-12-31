@@ -1076,6 +1076,36 @@ These checks propagate binding errors, unavailable inputs and resource
 limits. They apply to the synthetic interpreter only. Access policies must
 exclude fallback functions.
 
+### Restricted policy expressions
+
+Use `preparePolicy(source, schema)` for synthetic predicate tests. Ordinary
+`prepare` retains the full formula language. The policy evaluator returns
+true, false or NULL and throws on invalid dependencies. It cannot grant
+access. Server enforcement, membership checks and SQL translation remain
+separate work.
+
+```ts
+import { preparePolicy } from '@nubbist/expressions'
+
+const assigned = preparePolicy(
+  'record.assignee_id !== null && record.assignee_id === user.id',
+  { variables: { record: { assignee_id: 'number' }, user: { id: 'number' } } },
+)
+assigned({ values: { record: { assignee_id: 11 }, user: { id: 11 } } }) // true
+```
+
+- Bind a Boolean predicate using direct scalar fields of `record` and
+  `user`, literals, comparisons, `ISNULL(field)`, `!`, `&&` and `||`.
+  Comparisons take fields or literals. Two fields support only `===`,
+  guarded by `field !== null &&` on either operand as shown above.
+  The schema currently has no key or nullability metadata.
+- Every referenced input is checked before Boolean short-circuiting.
+  A missing, invalid or failed value raises an error even in a skipped
+  branch. NULL remains a genuine value. The caller must handle unknown
+  results separately for grants and denials.
+- Binding rejects other operations even in inactive branches, including
+  draft access, lookups, aggregates, fallback handlers and capability calls.
+
 ### Text operations
 
 `record.full_name.trim().toLowerCase().includes("rossi")` trims whitespace
@@ -1146,7 +1176,8 @@ tracking, a formula editor and extensible functions remain deferred.
 
 ### Verification and performance
 
-`npm run check` compares 149 values and 68 error outcomes in Node and
+`npm run check` compares 149 formula values, 68 formula errors and 21 policy
+outcomes in Node and
 headless Chromium using a standalone test bundle. jsep's declarations
 use a CommonJS export assignment. The package checks its implementation
 with TypeScript's Preserve module mode and exposes a parser-independent
