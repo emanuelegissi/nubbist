@@ -591,7 +591,7 @@ same-schema imports with distinct synthetic records, ID substitution,
 migration, restart, revocations and audit rollback. Phase 1.9 must test
 the same boundary for business records once authorized queries exist.
 
-## Shared INTEGER storage codecs
+## Shared numeric storage codecs
 
 `@nubbist/contracts/codecs` converts non-NULL SQLite values to semantic
 values and back. The SQLite adapter reads INTEGER as `bigint`, which keeps
@@ -599,12 +599,42 @@ it distinguishable from REAL even when both represent a whole number.
 The field mapping selects the codec. A column declaration alone cannot
 determine its meaning.
 
-| Codec | SQLite INTEGER | Semantic value |
+| Codec | SQLite storage | Semantic value |
 |---|---|---|
 | `int64` | Signed 64-bit integer | Canonical decimal string for lossless JSON, including `"-9223372036854775808"` |
 | `booleanInteger` | 0 or 1 | `false` or `true` |
 | `durationMinutes` | Whole minutes | Safe integer seconds divisible by 60 |
 | `durationSeconds` | Whole seconds | Safe integer seconds |
+| `real` | REAL | Approximate number, including a fraction for approximate percentages |
+| `scaledInteger({ scale, unit })` | Signed 64-bit INTEGER | Exact decimal string paired with the declared unit |
+
+The `real` codec accepts finite numbers within the SQLite adapter’s safe
+binding range and normalizes signed zero. It rejects INTEGER storage and
+unsafe whole numbers. The synthetic **Sample** field uses this codec in
+connection-local TEMP storage. Its existing two-place limit and regional
+input rules still apply. An edit keeps the locale it opened with.
+
+For exact amounts, declare a nonblank unit and a scale from 0 to 100.
+Scale counts decimal places in that unit. The upper bound limits padding
+and matches the fraction digit range of the supported number formatter.
+The codec uses decimal digits and `bigint` throughout.
+
+```ts
+import { scaledInteger } from '@nubbist/contracts/codecs'
+
+const euros = scaledInteger({ scale: 2, unit: 'EUR' })
+euros.decode(-1n) // { amount: "-0.01", unit: "EUR" }
+euros.encode({ amount: "12.5", unit: "EUR" }) // 1250n
+
+const rate = scaledInteger({ scale: 4, unit: 'fraction' })
+rate.decode(1250n) // { amount: "0.1250", unit: "fraction" } represents 12.5%
+```
+
+Decoding always supplies the declared number of decimal places. Encoding
+pads a shorter fraction and rejects excess digits, unit mismatches,
+localized separators, exponent notation and signed 64-bit overflow.
+Keep exact amounts as strings through JSON. The decimal string represents
+the semantic value while SQLite stores the scaled integer.
 
 The duration codecs handle signed quantities. Field constraints still
 apply. The training fixture requires positive whole minutes and uses

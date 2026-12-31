@@ -6,6 +6,8 @@ import {
   durationSeconds,
   encodeField,
   int64,
+  real,
+  scaledInteger,
 } from '@nubbist/contracts/codecs'
 import { expect, onTestFinished, test } from 'vitest'
 import { openDatabase } from '../src/sqlite.js'
@@ -173,4 +175,111 @@ test('processing failures have bounded diagnostics', () => {
   }
   expect(decodeCell(codec, 1n)).toEqual({ state: 'error', message: 'conversion_failed' })
   expect(decodeCell(int64, undefined)).toEqual({ state: 'error', message: 'conversion_failed' })
+})
+
+test('REAL round trips preserve approximate values including percentage fractions', () => {
+  const db = database()
+  db.exec('CREATE TABLE samples(amount REAL NOT NULL) STRICT')
+  for (const amount of [
+    0,
+    -12,
+    1234.56,
+    -12345.67,
+    0.125,
+    0.1 + 0.2,
+    Number.MIN_VALUE,
+    Number.MAX_SAFE_INTEGER,
+  ]) {
+    db.run('INSERT INTO samples VALUES (?)', real.encode(amount))
+    const row = db.get(
+      'SELECT amount,typeof(amount) AS storage FROM samples ORDER BY rowid DESC LIMIT 1',
+    )
+    expect(row?.storage).toBe('real')
+    const decoded = real.decode(row?.amount)
+    expect(decoded).toBe(amount)
+    expect(real.encode(JSON.parse(JSON.stringify(decoded)))).toBe(amount)
+  }
+  expect(real.encode(-0)).toBe(0)
+})
+
+test('REAL rejects unsafe and non-finite numbers and never converts another storage class', () => {
+  for (const amount of [
+    NaN,
+    Infinity,
+    -Infinity,
+    Number.MAX_SAFE_INTEGER + 1,
+    Number.MIN_SAFE_INTEGER - 1,
+  ]) {
+    expect(() => real.encode(amount)).toThrow(ConversionError)
+    expect(() => real.decode(amount)).toThrow(ConversionError)
+  }
+  for (const amount of ['0.1', 1n, true, new Uint8Array()]) {
+    expect(decodeCell(real, amount)).toEqual({ state: 'invalid', reason: 'storage_class' })
+    expect(() => encodeField(real, { amount }, 'amount', true)).toThrow(ConversionError)
+  }
+  expect(decodeCell(real, null)).toEqual({ state: 'null' })
+})
+
+test.each([
+  ['EUR', 2, '92233720368547758.07', 9223372036854775807n],
+  ['EUR', 2, '-92233720368547758.08', -9223372036854775808n],
+  ['USD', 2, '-0.01', -1n],
+  ['EUR', 2, '0.00', 0n],
+  ['JPY', 0, '9007199254740993', 9007199254740993n],
+  ['kg', 4, '1234.5600', 12345600n],
+  ['fraction', 3, '0.125', 125n],
+  ['fraction', 4, '0.0001', 1n],
+  ['fraction', 100, `0.${'0'.repeat(99)}1`, 1n],
+] as const)(
+  'exact %s at scale %i preserves %s through JSON and SQLite',
+  (unit, scale, amount, stored) => {
+    const db = database()
+    db.exec('CREATE TABLE exact(value INTEGER NOT NULL) STRICT')
+    const codec = scaledInteger({ unit, scale })
+    db.run('INSERT INTO exact VALUES(?)', codec.encode({ unit, amount }))
+    const row = db.get('SELECT value,typeof(value) AS storage FROM exact')
+    expect(row).toEqual({ value: stored, storage: 'integer' })
+    const json = JSON.parse(JSON.stringify(codec.decode(row?.value)))
+    expect(json).toEqual({ amount, unit })
+    expect(codec.encode(json)).toBe(stored)
+  },
+)
+
+test('scale and unit are explicit and cannot silently round or reinterpret an edit', () => {
+  const unit = 'EUR'
+  const codec = scaledInteger({ scale: 2, unit })
+  for (const scale of [-1, 0.5, NaN, Infinity, 101])
+    expect(() => scaledInteger({ scale, unit })).toThrow('invalid_value')
+  for (const bad of ['', ' ', ' EUR'])
+    expect(() => scaledInteger({ scale: 2, unit: bad })).toThrow('invalid_value')
+  expect(codec.encode({ amount: '1', unit })).toBe(100n)
+  expect(codec.encode({ amount: '-0.1', unit })).toBe(-10n)
+  for (const amount of ['0.001', '1.230', '-1.999'])
+    expect(() => codec.encode({ amount, unit })).toThrow('precision_loss')
+  for (const amount of ['92233720368547758.08', '-92233720368547758.09'])
+    expect(() => codec.encode({ amount, unit })).toThrow('overflow')
+  expect(() => codec.encode({ amount: '1.00', unit: 'USD' })).toThrow('invalid_value')
+  for (const amount of [
+    '',
+    '01',
+    '+1',
+    '-',
+    '1.',
+    '.10',
+    '1e2',
+    '1,50',
+    ' 1',
+    '12%',
+    '1'.repeat(1000),
+    0.1,
+    10n,
+    null,
+  ])
+    expect(() => encodeField(codec, { price: { amount, unit } }, 'price', false)).toThrow(
+      'invalid_value',
+    )
+  for (const stored of [125, '125', new Uint8Array()])
+    expect(decodeCell(codec, stored)).toEqual({ state: 'invalid', reason: 'storage_class' })
+  expect(encodeField(codec, {}, 'price', true)).toBeUndefined()
+  expect(encodeField(codec, { price: null }, 'price', true)).toBeNull()
 })
