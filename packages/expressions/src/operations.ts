@@ -166,12 +166,36 @@ export function scalarCall(id: string, args: Term[]) {
   }
 }
 
-export function method(id: string, receiver: Term) {
-  if (id !== 'trim' && id !== 'toUpperCase') reject('binding')
+const transforms: Readonly<Record<string, (text: string) => string>> = {
+  trim: (text) => text.trim(),
+  toUpperCase: (text) => text.toUpperCase(),
+  toLowerCase: (text) => text.toLowerCase(),
+}
+
+// No argument list denotes property access. Never dispatch through text[id].
+export function textMember(id: string, receiver: Term, args?: Term[], optional = false) {
   same('string', receiver.type)
+  if (!args) {
+    if (id !== 'length') reject('binding')
+    return term('number', (run) => {
+      const text = receiver.get(run) as string | null
+      return text === null ? null : text.length
+    })
+  }
+  if (id === 'includes') {
+    if (args.length !== 1) reject('type')
+    same('string', args[0].type)
+    return term('boolean', (run) => {
+      const text = receiver.get(run) as string | null
+      if (optional && text === null) return null
+      const search = args[0].get(run) as string | null
+      return text === null || search === null ? null : text.includes(search)
+    })
+  }
+  const transform = own(transforms, id)
+  if (args.length) reject('type')
   return term('string', (run) => {
     const text = receiver.get(run) as string | null
-    if (text === null) return null
-    return id === 'trim' ? text.trim() : text.toUpperCase()
+    return text === null ? null : transform(text)
   })
 }

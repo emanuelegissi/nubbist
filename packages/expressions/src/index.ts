@@ -1,6 +1,6 @@
 import type { ObjectExpression } from '@jsep-plugin/object'
 import type jsep from 'jsep'
-import { binary, method, scalarCall, unary } from './operations.ts'
+import { binary, scalarCall, textMember, unary } from './operations.ts'
 import { decimal, member, type Node, name, parse } from './parse.ts'
 import type { prepare as publicPrepare } from './public.d.ts'
 import {
@@ -118,13 +118,19 @@ export const prepare: typeof publicPrepare = (source, schema) => {
   }
 
   function access(node: Node, filter: boolean): Term {
-    const { object, key } = member(node)
-    if (object.type === 'Identifier') {
+    const { object: receiver, key } = member(node)
+    const object = receiver as jsep.CoreExpression
+    if (object.type === 'Identifier' && typeof variable(name(object)) !== 'string') {
       const { type, get } = field(node)
       if (typeof type !== 'string') reject('type')
       return term(type, (run) => scalar(get(run), type))
     }
-    if (object.type === 'CallExpression' && !filter) {
+    if (
+      object.type === 'CallExpression' &&
+      !filter &&
+      object.callee.type === 'MemberExpression' &&
+      member(object.callee).key === 'lookupOne'
+    ) {
       const query = lookup(object, 'lookupOne')
       const type = own(query.fields, key)
       return term(type, (run) => {
@@ -133,13 +139,20 @@ export const prepare: typeof publicPrepare = (source, schema) => {
         return rows.length ? read(rows[0], key, type) : null
       })
     }
-    const ref = field(object)
-    if (typeof ref.type === 'string' || !('one' in ref.type)) reject('type')
-    const kind = own(ref.type.one, key)
-    return term(kind, (run) => {
-      const related = ref.get(run)
-      return related === null ? null : read(row(related), key, kind)
-    })
+    // A declared relationship field named length takes precedence over text access.
+    if (object.type === 'MemberExpression' && object.object.type === 'Identifier') {
+      const ref = field(object)
+      if (typeof ref.type !== 'string') {
+        if (!('one' in ref.type)) reject('type')
+        const kind = own(ref.type.one, key)
+        return term(kind, (run) => {
+          const related = ref.get(run)
+          return related === null ? null : read(row(related), key, kind)
+        })
+      }
+    }
+    if (filter) reject('syntax')
+    return textMember(key, bind(object))
   }
 
   function collection(node: Node): Source {
@@ -223,9 +236,13 @@ export const prepare: typeof publicPrepare = (source, schema) => {
             n.arguments.map((arg) => bind(arg)),
           )
         }
-        if (n.arguments.length) reject('syntax')
         const { object, key } = member(n.callee)
-        return method(key, bind(object))
+        return textMember(
+          key,
+          bind(object),
+          n.arguments.map((arg) => bind(arg)),
+          n.callee.optional === true,
+        )
       }
       default:
         return reject('syntax')

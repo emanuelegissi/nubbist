@@ -1022,8 +1022,8 @@ schema, a synthetic provider, expected values and error codes.
 - Use numbers, quoted strings, `true`, `false`, `null`, parentheses,
   `+ - * / %`, unary signs, `=== !== < <= > >=`, `! && ||`, `?:`, `??`
   and declared field access with `.` or `?.`. Group `??` explicitly when
-  mixing it with Boolean operators. Text supports concatenation, ordinal
-  comparison, `trim()` and locale-independent Unicode `toUpperCase()`.
+  mixing it with Boolean operators. Text supports concatenation and
+  ordinal comparison.
   Numeric conversion is explicit at the caller boundary. Non-NULL operand
   types must agree, including alternatives in conditionals and fallbacks.
 - Declare only the needed roots among `record`, `draft`, `newRecord`,
@@ -1053,6 +1053,22 @@ schema, a synthetic provider, expected values and error codes.
   the schema. Missing own data properties fail as `unavailable`. Incorrect
   runtime types fail as `invalid`. The exported `failed` symbol represents
   a failed calculation. Optional chaining and fallback cannot mask these errors.
+
+### Text operations
+
+`record.full_name.trim().toLowerCase().includes("rossi")` trims whitespace
+and line terminators from both ends, converts the name to lowercase and
+tests for a literal substring. Both `toLowerCase()` and `toUpperCase()` use
+locale-independent Unicode case conversion. Conversion can expand text.
+The 1,024-unit limit applies to every intermediate result.
+
+- `.length` counts UTF-16 code units. For example, `"😀".length` is 2.
+  A declared field named `length` still resolves as a field on a row.
+- `includes(text)` takes one text argument. It is case-sensitive, matches
+  empty text and performs no Unicode normalization.
+- A NULL receiver or argument yields NULL. With `record.notes?.includes("x")`,
+  a NULL receiver skips evaluation of the argument. Ordinary calls evaluate
+  both operands. Binding checks every argument even in skipped branches.
 
 ### Lookups and trust boundary
 
@@ -1098,7 +1114,7 @@ tracking, a formula editor and extensible functions remain deferred.
 
 ### Verification and performance
 
-`npm run check` compares 85 values and 32 error outcomes in Node and
+`npm run check` compares 102 values and 45 error outcomes in Node and
 headless Chromium using a standalone test bundle. jsep's declarations
 use a CommonJS export assignment. The package checks its implementation
 with TypeScript's Preserve module mode and exposes a parser-independent

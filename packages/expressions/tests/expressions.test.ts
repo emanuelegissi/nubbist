@@ -47,7 +47,7 @@ test.each([
   'round(1, 2)',
   'ROUND?.(1, 2)',
   'record.full_name.trim(1)',
-  'record.full_name.toLowerCase()',
+  'record.full_name.toLocaleLowerCase()',
   'record.id.trim()',
   'value()',
   'new Date()',
@@ -192,4 +192,19 @@ test('optional access and fallbacks distinguish explicit NULL from unavailable i
   expect(() => lookup({ values: {}, provider: () => [{ full_name: 'secret' }] })).toThrow(
     'unavailable',
   )
+})
+
+test('declared length fields stay distinct from text length', () => {
+  const expression = prepare('record.length.length + draft.department.length + value.length', {
+    variables: {
+      record: { length: 'string' },
+      draft: { department: { one: { length: 'number' } } },
+      value: 'string',
+    },
+  })
+  expect(
+    expression({
+      values: { record: { length: 'ab' }, draft: { department: { length: 7 } }, value: 'x' },
+    }),
+  ).toBe(10)
 })

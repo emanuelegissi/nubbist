@@ -16,7 +16,7 @@ export function parse(source: string): Node {
   })
   if (/["';]|\+\+|--|(?:^|[(,{])\s*,|,\s*(?:$|[)}])/.test(masked)) reject('syntax')
   // Some empty groups (for example 1()) disappear completely during parsing.
-  if (/\(\s*\)/.test(masked.replace(/\b(?:trim|toUpperCase)\s*\(\s*\)/g, ''))) reject('syntax')
+  if (/\(\s*\)/.test(masked.replace(/(\.\s*[A-Za-z_$][\w$]*)\s*\(\s*\)/g, '$1'))) reject('syntax')
   // The AST also erases parentheses. Require grouping when mixing ?? with && or ||.
   const groups = ['']
   for (const [token] of masked.matchAll(/\?\.|\?\?|&&|\|\||[()[\]{}?:,]/g)) {
