@@ -1,8 +1,8 @@
 # Nubbist implementation roadmap
 
-**31 December 2026 · Phase 1 in progress · Next 1.9**
+**31 December 2026 · Phase 1 in progress · Next 1.10a**
 
-Synthetic compatibility reports are complete. Agree on source authorization before 1.9.
+Test-only course queries are complete. Schema comparison is next.
 
 This file owns sequencing and progress. The [development plan](Nubbist-development-plan.md)
 owns requirements, architecture and release scope. Use §12 for phase exits,
@@ -17,8 +17,10 @@ tests and review. Server paths below are relative to `apps/server`. Browser
 specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 429 Vitest
-tests, production builds and 51 Playwright tests. Hosted CI and manual deployment remain unverified.
+`npm run check -- -- --workers=2` passed Biome, type checking, 434 Vitest
+tests, production builds and 51 Playwright tests. The first run timed out
+on password change. The full rerun passed with unchanged timeouts.
+Hosted CI and manual deployment remain unverified.
 
 | Milestone | Commit | Evidence and verified boundary |
 |---|---|---|
@@ -44,7 +46,8 @@ tests, production builds and 51 Playwright tests. Hosted CI and manual deploymen
 | 1.8b · Numbers and scaled integers | `e562c86` | `packages/contracts/src/codecs.ts`, `src/training.ts` and `tests/codecs.test.ts` cover REAL, exact unit and scale, signed limits, JSON and STRICT SQLite round trips, percentages, excess precision and non-finite inputs. `feasibility.spec.ts` verifies typing, paste and locale changes in Sample. |
 | 1.8c · Dates and times | `5d77425` | `tests/codecs.test.ts` and `packages/i18n/tests/i18n.test.ts` cover STRICT SQLite round trips, UTC instants, Unix seconds, invalid calendars and regional input. Both suites passed in America/Los_Angeles and Pacific/Kiritimati. Table and Card share SDK date-only display. |
 | 1.8d · Remaining storage mappings | `1f3308b` | `packages/contracts/src/codecs.ts` and `tests/codecs.test.ts` verify exact text, explicit Boolean tokens, typed choice and reference components, JSON syntax and preservation, and read-only BLOBs including NULL write rejection. |
-| 1.8e · Permission-aware compatibility | Working tree | `src/compatibility.ts` and six cases in `tests/compatibility.test.ts` verify mixed SQLite storage, default denial, authorized counts, partial scans and bounded examples with separate diagnostic permission. |
+| 1.8e · Permission-aware compatibility | `775ada1` | `src/compatibility.ts` and six cases in `tests/compatibility.test.ts` verify mixed SQLite storage, default denial, authorized counts, partial scans and bounded examples with separate diagnostic permission. |
+| 1.9 · Authorized read-only queries | Working tree | `packages/contracts/src/query.ts`, `src/courses.ts` and admission tests verify a test-only grant, protected reopen, two-document record isolation, revocation, redaction and bounded paging with exact signed keys. |
 
 ### Document management limitations
 
@@ -58,7 +61,7 @@ Manual screen-reader checks and large-upload timing remain unverified.
 The Access dialog reloads registrations, grants and membership on open,
 refresh and after a change. These are separate requests. The server checks
 live admission on each runtime request. The refresh test uses one session
-and out-of-dialog API changes. Business record isolation remains for 1.9.
+and out-of-dialog API changes. Record queries require separate source authorization.
 
 ## 1.8 · Typed values and storage codecs
 
@@ -80,19 +83,20 @@ is available through SDK helpers. Training dates remain read-only.
 [Text and code mappings](../README.md#text-codes-json-and-binary-storage)
 preserve authored content. Binary values expose only byte length after
 authorization. Composite key contracts and relationship checks remain
-separate from conversion. Coordinate key ordering with 1.9.
+separate from conversion. The first query uses one named integer key component.
 
 [Compatibility reports](../README.md#internal-value-compatibility-reports)
 use synthetic projections with server-supplied decisions. No live scan,
 report endpoint or activation workflow was added. Admission alone remains
-insufficient for reading business data. Verify live isolation in 1.9.
+insufficient for reading business data. The course fixture checks isolation separately.
 
 ## Remaining sequence
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 1.9 · Authorized read-only queries | Planned | Typed entity/key/query contracts and one explicitly authorized source. Repeat the two-document URL substitution test against different business records. Prove admission alone cannot read them. |
-| 1.10 · Nightly CI and Phase 1 review | Planned | Add the full available nightly suite. Reconcile all §12 Phase 1 obligations, rerun exit tests, record outstanding risks and issue a readiness decision. |
+| 1.10a · Schema comparison | Planned | Compare inspected definitions and approved bindings. Detect new and remapped fields and keep them private. Test unchanged schemas and unsafe changes. |
+| 1.10b · Package boundary and nightly CI | Planned | Reconcile imported package validation with rejection of reserved objects. Add the full available nightly suite. |
+| 1.10c · Phase 1 review | Planned | Reconcile §12 obligations, rerun exit tests, record outstanding risks and issue a readiness decision. |
 | 2 · Authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |
@@ -104,14 +108,14 @@ with a review and decision before expanding the architecture.
 
 ## Discrepancies and decisions to revisit
 
-- **Phase 1 exit remains open.** No reported increment is missing. The identity
-  review predates the managed connection and admission work. Directory tests
-  cannot establish isolation of business queries. Before 1.9 agree on the
-  narrow source authorization needed ahead of Phase 2's full policy engine.
+- **Phase 1 exit remains open.** The agreed [test-only grant](../README.md#test-only-read-only-course-query)
+  covers one user, one document and two fixed course fields. Normal startup
+  omits the query route. Phase 2 owns production policy enforcement.
+  The exact fixture DDL check does not compare arbitrary schema revisions.
 - **Schema changes and packages.** §12 requires detection of new or remapped
   fields and validation of imported packages. Initial inspection and a saved
   report do not compare revisions. The importer rejects reserved objects.
-  Plan a focused schema-comparison increment before Phase 1 exit and reconcile
+  Complete schema comparison before Phase 1 exit and reconcile
   package rejection with §12. Keep installation in Phase 3 and portable
   transfer in Phase 6. Do not silently drop either Phase 1 obligation.
 - **CI.** Only `.github/workflows/ci.yml` exists. The root check combines

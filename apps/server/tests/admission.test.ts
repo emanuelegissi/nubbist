@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished, test } from 'vitest'
+import type { TestCourseGrant } from '../src/courses.js'
 import { migrateHome, migrations, openHome } from '../src/home.js'
 import { importDocument } from '../src/import.js'
 import { documentRegistry, managedDocumentPath } from '../src/registry.js'
@@ -14,26 +15,29 @@ const base = '/api/admin/documents'
 const runtime = '/api/documents'
 const origin = 'https://example.test'
 
-function fixture() {
+function fixture(testCourseGrant?: TestCourseGrant) {
   const root = mkdtempSync(join(tmpdir(), 'nubbist-admission-'))
   const home = join(root, 'home.sqlite')
   const db = openHome(home)
   const alice = seed(db)
   const bob = session(db, 'b')
   db.exec("INSERT INTO groups VALUES ('g','Team')")
-  const start = () => createServer(undefined, undefined, undefined, { home })
+  const start = () => createServer(undefined, undefined, undefined, { home }, testCourseGrant)
   let app = start()
   onTestFinished(async () => {
     await app.close()
     db.close()
     rmSync(root, { recursive: true })
   })
-  function load(name: string, record: string) {
+  function load(name: string, record: string, extra = '') {
     const path = join(root, randomUUID())
     const source = openDatabase(path)
     try {
-      source.exec('CREATE TABLE courses(id INTEGER PRIMARY KEY, title TEXT NOT NULL)')
-      source.run('INSERT INTO courses VALUES(1,?)', record)
+      source.exec(
+        'CREATE TABLE courses(id INTEGER PRIMARY KEY, title TEXT NOT NULL, private_notes TEXT)',
+      )
+      source.run("INSERT INTO courses VALUES(1,?,'hidden')", record)
+      if (extra) source.exec(extra)
     } finally {
       source.close()
     }
@@ -44,7 +48,7 @@ function fixture() {
   function request(
     url: string,
     token = alice,
-    method: 'GET' | 'PUT' | 'DELETE' | 'PATCH' = 'GET',
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' = 'GET',
     payload?: Record<string, unknown>,
     headers: Record<string, string> = {},
   ) {
@@ -69,7 +73,12 @@ function fixture() {
     db.all(
       "SELECT actor_id,action,target_id,member_id,subject_group_id FROM admin_audit WHERE action <> 'document.import' ORDER BY id",
     )
-  return { db, alice, bob, load, request, change, grant, list, get, restart, audit, root }
+  const query = (
+    id: string,
+    body: Record<string, unknown> = { entity: 'courses', limit: 10 },
+    token = bob,
+  ) => request(`${runtime}/${id}/query`, token, 'POST', body)
+  return { db, alice, bob, load, query, request, change, grant, list, get, restart, audit, root }
 }
 
 test('v6 migration preserves inspection bytes and provenance and enforces grant references', () => {
@@ -283,4 +292,135 @@ test('an audit failure rolls back state changes, admission and revocation', asyn
   expect((await f.change(id, 'pending_review')).statusCode).toBe(500)
   expect((await f.get(id)).statusCode).toBe(200)
   expect(f.audit().map((row) => row.action)).toEqual(['document.activate', 'document.grant'])
+})
+
+test('ordinary installations have no course query route even for admitted owners', async () => {
+  const f = fixture()
+  const { id } = f.load('First', 'Safety')
+  await f.change(id)
+  await f.grant(id, 'users/a')
+  expect((await f.query(id, undefined, f.alice)).statusCode).toBe(404)
+})
+
+test('course queries require independent live admission and an exact user and document grant', async () => {
+  let grant: ReturnType<TestCourseGrant>
+  const f = fixture(() => grant)
+  const { id } = f.load('First', 'Fire safety')
+  const other = f.load('Other', 'Data analysis')
+  const denied = { error: 'document_not_found' }
+  for (const doc of [id, other.id]) await f.change(doc)
+  await f.grant(id)
+  await f.grant(id, 'users/a')
+  expect((await f.query(id)).json()).toEqual(denied)
+  grant = { userId: 'b', documentId: id }
+  expect((await f.query(id, undefined, f.alice)).json()).toEqual(denied)
+  const first = await f.query(id)
+  expect(first.headers['cache-control']).toBe('no-store')
+  expect(first.json()).toEqual({
+    complete: true,
+    rows: [
+      {
+        key: [{ column: 'id', type: 'integer', value: '1' }],
+        title: { state: 'valid', value: 'Fire safety' },
+      },
+    ],
+  })
+  for (const target of [other.id, randomUUID(), 'invalid']) {
+    const response = await f.query(target)
+    expect(response.statusCode).toBe(404)
+    expect(response.json()).toEqual(denied)
+  }
+  grant = { userId: 'b', documentId: other.id }
+  expect((await f.query(other.id)).json()).toEqual(denied)
+  await f.grant(other.id)
+  expect((await f.query(other.id)).json().rows[0].title.value).toBe('Data analysis')
+  expect((await f.query(id)).json()).toEqual(denied)
+  grant = undefined
+  expect((await f.query(other.id)).json()).toEqual(denied)
+})
+
+test('revocation, suspension, membership, origin and session checks apply on every page', async () => {
+  let id = ''
+  const f = fixture(() => ({ userId: 'b', documentId: id }))
+  id = f.load('First', 'Fire safety').id
+  await f.grant(id, 'groups/g')
+  f.db.exec("INSERT INTO memberships VALUES('g','b')")
+  expect((await f.query(id)).statusCode).toBe(404)
+  await f.change(id)
+  await f.restart()
+  expect((await f.query(id)).statusCode).toBe(200)
+  f.db.exec("DELETE FROM memberships WHERE group_id='g'")
+  expect((await f.query(id)).statusCode).toBe(404)
+  await f.grant(id)
+  expect((await f.query(id)).statusCode).toBe(200)
+  await f.grant(id, 'users/b', 'DELETE')
+  expect((await f.query(id)).statusCode).toBe(404)
+  await f.grant(id)
+  await f.change(id, 'pending_review')
+  expect((await f.query(id)).statusCode).toBe(404)
+  await f.change(id)
+  expect(
+    (
+      await f.request(
+        `${runtime}/${id}/query`,
+        f.bob,
+        'POST',
+        { entity: 'courses', limit: 1 },
+        { origin: 'https://other.test' },
+      )
+    ).statusCode,
+  ).toBe(403)
+  f.db.exec("DELETE FROM sessions WHERE user_id='b'")
+  expect((await f.query(id)).statusCode).toBe(401)
+})
+
+test('bounded keyset pages preserve signed integer keys and redact incompatible values', async () => {
+  let id = ''
+  const f = fixture(() => ({ userId: 'b', documentId: id }))
+  id = f.load(
+    'Test',
+    'Safety',
+    `INSERT INTO courses VALUES
+    (-9223372036854775808,'First',NULL),(9007199254740993,X'010203',NULL),(9223372036854775807,'Last',NULL)`,
+  ).id
+  await f.grant(id)
+  await f.change(id)
+  const page = { entity: 'courses', limit: 3 }
+  const first = (await f.query(id, page)).json()
+  expect(first.complete).toBe(false)
+  expect(first.rows[0].key[0].value).toBe('-9223372036854775808')
+  expect(first.rows[2].title).toEqual({ state: 'invalid' })
+  expect(first.next[0].value).toBe('9007199254740993')
+  const last = (await f.query(id, { ...page, after: first.next })).json()
+  expect(last.complete).toBe(false)
+  expect(last.next).toBeUndefined()
+  expect(last.rows.map((r: { key: { value: string }[] }) => r.key[0].value)).toEqual([
+    '9223372036854775807',
+  ])
+  for (const change of [
+    { limit: 0 },
+    { limit: 101 },
+    { limit: 1.5 },
+    { entity: 'other' },
+    { sql: 'private' },
+    { fields: ['private_notes'] },
+    { after: [{ ...first.next[0], value: '9223372036854775808' }] },
+  ]) {
+    expect((await f.query(id, { ...page, ...change })).statusCode).toBe(400)
+  }
+})
+
+test('a different courses definition fails closed without disclosing SQL or paths', async () => {
+  let id = ''
+  const f = fixture(() => ({ userId: 'b', documentId: id }))
+  id = f.load(
+    'Test',
+    'Safety',
+    'ALTER TABLE courses RENAME TO original; CREATE VIEW courses AS SELECT id,private_notes AS title FROM original',
+  ).id
+  await f.grant(id)
+  expect((await f.change(id)).statusCode).toBe(204)
+  const result = await f.query(id)
+  expect(result.statusCode).toBe(409)
+  expect(result.json()).toEqual({ error: 'document_unavailable' })
 })

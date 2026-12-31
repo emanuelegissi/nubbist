@@ -1,6 +1,8 @@
 import { documentChange } from '@nubbist/contracts/admin'
+import { courseQuery } from '@nubbist/contracts/query'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { AdminError, administration } from './administration.ts'
+import { readCourses, type TestCourseGrant } from './courses.ts'
 import { openManagedDocument } from './document.ts'
 import type { SchemaReport } from './inspection.ts'
 import { documentRegistry, isDocumentId } from './registry.ts'
@@ -121,14 +123,23 @@ export function registerDocumentAdmin(
   })
 }
 
-// Both routes project the same live home decision. Never open a business file here.
-export function registerRuntimeDocuments(app: FastifyInstance, db: Home, readToken: ReadToken) {
+// Directory reads and record queries share the same live admission check.
+export function registerRuntimeDocuments(
+  app: FastifyInstance,
+  db: Home,
+  readToken: ReadToken,
+  directory?: string,
+  testCourseGrant?: TestCourseGrant,
+) {
   const accessible = `SELECT d.id,d.name FROM documents d WHERE d.state='active'
     AND EXISTS (SELECT 1 FROM document_grants g WHERE g.document_id=d.id
       AND (g.user_id=? OR g.group_id IN (SELECT group_id FROM memberships WHERE user_id=?)))`
   function identity(request: FastifyRequest) {
     const token = readToken(request)
     return token && resolveUser(db, token)?.id
+  }
+  function admitted(user: string, id: string) {
+    return isDocumentId(id) && db.get(`${accessible} AND d.id=?`, user, user, id)
   }
   app.get('/documents', async (request, reply) => {
     const user = identity(request)
@@ -139,7 +150,24 @@ export function registerRuntimeDocuments(app: FastifyInstance, db: Home, readTok
     const user = identity(request)
     if (!user) return reply.code(401).send({ error: 'authentication_failed' })
     const { id } = request.params
-    const row = isDocumentId(id) && db.get(`${accessible} AND d.id=?`, user, user, id)
+    const row = admitted(String(user), id)
     return row || reply.code(404).send({ error: 'document_not_found' })
+  })
+
+  if (!directory || !testCourseGrant) return
+  app.post<Target>('/documents/:id/query', { bodyLimit: 4096 }, async (request, reply) => {
+    const user = identity(request)
+    if (typeof user !== 'string') return reply.code(401).send({ error: 'authentication_failed' })
+    const { id } = request.params
+    const grant = admitted(user, id) && testCourseGrant()
+    if (!grant || grant.userId !== user || grant.documentId !== id)
+      return reply.code(404).send({ error: 'document_not_found' })
+    const parsed = courseQuery.safeParse(request.body)
+    if (!parsed.success) return reply.code(400).send({ error: 'invalid_query' })
+    try {
+      return readCourses(directory, id, parsed.data)
+    } catch {
+      return reply.code(409).send({ error: 'document_unavailable' })
+    }
   })
 }

@@ -2,6 +2,7 @@ import { dirname } from 'node:path'
 import fastifyStatic from '@fastify/static'
 import Fastify from 'fastify'
 import { registerSessionApi } from './auth.ts'
+import type { TestCourseGrant } from './courses.ts'
 import { openHome } from './home.ts'
 import { recoverDocumentImports } from './import.ts'
 import { defaultSnapshotBytes } from './snapshots.ts'
@@ -14,6 +15,7 @@ export function createServer(
   fixture = ':memory:',
   units = ':memory:',
   { home = ':memory:', loopbackHttp = false, snapshotMaxBytes = defaultSnapshotBytes } = {},
+  testCourseGrant?: TestCourseGrant,
 ) {
   if (!Number.isSafeInteger(snapshotMaxBytes) || snapshotMaxBytes < 1)
     throw new RangeError('Invalid snapshot size limit')
@@ -34,6 +36,7 @@ export function createServer(
     db,
     loopbackHttp,
     snapshotMaxBytes,
+    testCourseGrant,
     instanceDirectory: home === ':memory:' ? undefined : dirname(home),
   })
   registerWidgets(app)

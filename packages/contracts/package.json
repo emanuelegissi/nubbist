@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./admin": "./src/admin.ts",
     "./codecs": "./src/codecs.ts",
+    "./query": "./src/query.ts",
     "./training": "./src/training.ts"
   },
   "dependencies": {

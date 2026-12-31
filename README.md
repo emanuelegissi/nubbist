@@ -588,8 +588,32 @@ Owners need an explicit grant like everyone else. Admission conveys no
 schema inspection, management, design or business data privileges. There
 is no owner override. `apps/server/tests/admission.test.ts` exercises two
 same-schema imports with distinct synthetic records, ID substitution,
-migration, restart, revocations and audit rollback. Phase 1.9 must test
-the same boundary for business records once authorized queries exist.
+migration, restart, revocations and audit rollback.
+
+### Test-only read-only course query
+
+Normal startup leaves the record query route unregistered. A disposable
+file-backed server can receive a grant provider as the fifth argument of
+`createServer`. It returns one `{ userId, documentId }` pair or `undefined`.
+Only the test harness supplies this function. Grants are never persisted.
+
+The test route accepts same-origin `POST /api/documents/:id/query` with
+`{"entity":"courses","limit":25}`. Each request requires a live session,
+active document admission and the matching course grant. Owners follow
+the same rules. Missing grants and unknown documents return the same 404.
+Protected reopen verifies the document ID and the exact synthetic table
+definition in `apps/server/src/courses.ts`. Schema mismatches fail closed.
+
+The grant covers all rows of that fixture and only the integer key and
+title. A fixed SELECT omits private notes. Titles use cell states without
+diagnostic details. Page sizes range from 1 to 100. Pass the returned
+`next` key as `after` to continue in ascending ID order. Signed 64-bit
+IDs travel as decimal strings in an ordered tuple of typed key components.
+Only a first page containing the entire result has `complete: true`.
+
+The contracts live in `@nubbist/contracts/query`. This test covers one
+source. General source binding, row policies and production rule management
+remain separate work.
 
 ## Internal value compatibility reports
 
@@ -678,7 +702,7 @@ minutes. Writing 33,301 seconds fails without rounding.
   `ConversionError`. Zero and false are ordinary values.
 
 These helpers perform conversion only. The synthetic training protocol
-still expects valid durations. Managed document queries and widget
+still expects valid durations. Production document queries and widget
 rendering of mixed cell states remain separate work.
 
 ## Dates, clock times and instants
@@ -1096,8 +1120,8 @@ Use `npm run format` to apply formatting locally.
 See the [Phase 0 review and closure](docs/phase-0-review.md). The browser
 boundary check signs in against a disposable home and verifies that sandboxed
 widgets cannot read cookies or fetch the authenticated identity or document
-directory. Continue using synthetic data. Full value codecs and authorized
-business queries remain Phase 1 work.
+directory. Continue using synthetic data. The read-only course query is confined to disposable
+test servers. See the [roadmap](docs/ROADMAP.md) for remaining Phase 1 checks.
 
 Review the changes after each task. Keep the plan and project instructions
 with the repository so new Codex conversations can read them.

@@ -22,8 +22,17 @@ const migrations = [
   },
 ]
 
-function metadata(db: Database, id: string, initialize: boolean) {
+type ExpectedTable = { name: string; sql: string }
+
+function metadata(db: Database, id: string, initialize: boolean, expected?: ExpectedTable) {
   const objects = db.all('SELECT type, name, tbl_name, sql FROM main.sqlite_schema')
+  if (
+    expected &&
+    !objects.some(
+      (row) => row.type === 'table' && row.name === expected.name && row.sql === expected.sql,
+    )
+  )
+    throw new Error('schema_changed')
   let version = 0
   for (const row of objects) {
     if (!isReservedName(String(row.name)) && !isReservedName(String(row.tbl_name))) continue
@@ -82,6 +91,7 @@ export function openManagedDocument(
   instanceDirectory: string,
   id: string,
   mode: 'initialize' | 'reopen' = 'reopen',
+  expected?: ExpectedTable,
 ) {
   const path = join(instanceDirectory, managedDocumentPath(id))
   const file = lstatSync(path)
@@ -139,7 +149,7 @@ export function openManagedDocument(
     requireDenial(db, 'SELECT name FROM main.sqlite_schema')
     db.transaction(() => {
       phase = 'setup'
-      metadata(db, id, mode === 'initialize')
+      metadata(db, id, mode === 'initialize', expected)
       for (const row of db.all('PRAGMA main.table_list')) {
         const name = String(row.name)
         if (name === settings || /^sqlite_/i.test(name)) continue
