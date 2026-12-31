@@ -298,10 +298,26 @@ function compile(source: string, schema: Schema, policy: boolean) {
         inputs.push(input)
         return input
       }
-      case 'CallExpression':
-        if (n.optional || name(n.callee) !== 'ISNULL' || n.arguments.length !== 1) reject('binding')
+      case 'CallExpression': {
+        if (n.optional || n.arguments.length !== 1) reject('binding')
+        const fn = name(n.callee)
+        if (fn === 'INGROUP') {
+          const arg = n.arguments[0]
+          if (arg.type !== 'Literal' || typeof arg.value !== 'string') reject('binding')
+          const id = arg.value
+          if (!id || !schema.approvedGroupIds?.has(id)) reject('binding')
+          const membership = term('boolean', (run) => {
+            const decision = own(run.memberships, id, 'unavailable')
+            if (typeof decision !== 'boolean') reject('invalid')
+            return decision
+          })
+          inputs.push(membership)
+          return membership
+        }
+        if (fn !== 'ISNULL') reject('binding')
         policyField(n.arguments[0])
-        return scalarCall('ISNULL', [predicate(n.arguments[0])])
+        return scalarCall(fn, [predicate(n.arguments[0])])
+      }
       case 'UnaryExpression':
         if (n.operator !== '!') reject('binding')
         return unary('!', predicate(n.argument, guarded))
@@ -341,11 +357,12 @@ function compile(source: string, schema: Schema, policy: boolean) {
   const tree = parse(source)
   const root = policy ? predicate(tree) : bind(tree)
   if (policy && root.type !== 'boolean') reject('type')
-  return ({ values, provider }: Context) => {
+  return ({ values, provider, memberships }: Context) => {
     let budget = 1024
     const run: Run = {
       values,
       provider,
+      memberships,
       step() {
         if (--budget < 0) reject('limit')
       },

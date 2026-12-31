@@ -256,3 +256,17 @@ test('two absent identities cannot satisfy guarded equality', () => {
   )
   expect(match({ values: { record: { employee_id: null }, user: { id: null } } })).toBe(false)
 })
+
+test('a bound group check reads fresh trusted decisions on every evaluation', () => {
+  const source = 'INGROUP("g1")'
+  const check = preparePolicy(source, schema)
+  expect(check(context)).toBe(true)
+  expect(check({ ...context, memberships: { g1: false } })).toBe(false)
+  expect(() => check({ values: { g1: true } })).toThrow('unavailable')
+  expect(() => check({ values: {}, memberships: Object.create({ g1: true }) })).toThrow(
+    'unavailable',
+  )
+  expect(() => check({ values: {}, memberships: JSON.parse('{"g1":1}') })).toThrow('invalid')
+  expect(() => preparePolicy(source, { variables: {} })).toThrow('binding')
+  expect(() => prepare(source, schema)).toThrow('binding')
+})

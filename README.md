@@ -1081,8 +1081,8 @@ exclude fallback functions.
 Use `preparePolicy(source, schema)` for synthetic predicate tests. Ordinary
 `prepare` retains the full formula language. The policy evaluator returns
 true, false or NULL and throws on invalid dependencies. It cannot grant
-access. Server enforcement, membership checks and SQL translation remain
-separate work.
+access. Live membership resolution, server enforcement and SQL translation
+remain separate work.
 
 ```ts
 import { preparePolicy } from '@nubbist/expressions'
@@ -1095,7 +1095,7 @@ assigned({ values: { record: { assignee_id: 11 }, user: { id: 11 } } }) // true
 ```
 
 - Bind a Boolean predicate using direct scalar fields of `record` and
-  `user`, literals, comparisons, `ISNULL(field)`, `!`, `&&` and `||`.
+  `user`, literals, comparisons, `ISNULL(field)`, `INGROUP("id")`, `!`, `&&` and `||`.
   Comparisons take fields or literals. Two fields support only `===`,
   guarded by `field !== null &&` on either operand as shown above.
   The schema currently has no key or nullability metadata.
@@ -1105,6 +1105,24 @@ assigned({ values: { record: { assignee_id: 11 }, user: { id: 11 } } }) // true
   results separately for grants and denials.
 - Binding rejects other operations even in inactive branches, including
   draft access, lookups, aggregates, fallback handlers and capability calls.
+
+#### Synthetic group membership
+
+```ts
+const member = preparePolicy('INGROUP("g1")', {
+  variables: {},
+  approvedGroupIds: new Set(['g1']),
+})
+member({ values: {}, memberships: { g1: true } }) // true
+member({ values: {}, memberships: { g1: false } }) // false after revocation
+```
+
+Only a literal stable group ID approved by the trusted schema can bind.
+Supply a fresh Boolean decision for every referenced group on each evaluation.
+Keep these decisions separate from record values and client input. Missing
+decisions raise `unavailable`, even under negation or in a skipped branch.
+Only the restricted interpreter accepts `INGROUP`. Policies still exclude
+`HASPERMISSION`.
 
 ### Text operations
 
@@ -1176,7 +1194,7 @@ tracking, a formula editor and extensible functions remain deferred.
 
 ### Verification and performance
 
-`npm run check` compares 149 formula values, 68 formula errors and 21 policy
+`npm run check` compares 149 formula values, 68 formula errors and 29 policy
 outcomes in Node and
 headless Chromium using a standalone test bundle. jsep's declarations
 use a CommonJS export assignment. The package checks its implementation

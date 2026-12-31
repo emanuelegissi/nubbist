@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**31 December 2026 · Phase 2 in progress · Next 2.7**
+**31 December 2026 · Phase 2 in progress · Next 2.8**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -17,7 +17,7 @@ Completion here applies to the named increment. Server paths below are
 relative to `apps/server`. Browser specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 586 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 595 Vitest
 tests, production builds and 51 Playwright tests.
 Hosted CI and manual deployment remain unverified.
 
@@ -55,7 +55,8 @@ Hosted CI and manual deployment remain unverified.
 | 2.3 · Numeric aggregates | `f11c497` | [Aggregate semantics](../README.md#lookups-and-trust-boundary) for `MIN`, `MAX` and `SUM` share a bounded scan in `packages/expressions/src/index.ts`. Node and Chromium agree on 113 values and 53 errors, including empty sets, NULL, zero and failed inputs. Synthetic lookups and drafts only. |
 | 2.4 · Entity existence checks | `19b2600` | [Synthetic lookups](../README.md#lookups-and-trust-boundary) reuse bounded equality filters and stop at the first match. Node and Chromium agree on 120 values and 62 errors, including composite keys, NULL, inaccessible fields and limits. Production queries remain disabled. |
 | 2.5 · Value-state checks | `03883a9` | [State predicates](../README.md#value-state-checks) distinguish valid values, NULL, incompatible fields and failed calculations. Shared Node and Chromium tests cover 149 values and 68 errors including unavailable inputs and limits. Synthetic interpreter only. |
-| 2.6 · Expression contexts | Working tree | [Restricted predicates](../README.md#restricted-policy-expressions) bind only approved operations, require guarded field equality and check all dependencies. Node and Chromium agree on 21 policy and 217 formula cases. No SQL or runtime authorization. |
+| 2.6 · Expression contexts | `bcbe021` | [Restricted predicates](../README.md#restricted-policy-expressions) bind only approved operations, require guarded field equality and check all dependencies. Node and Chromium agree on 21 policy and 217 formula cases. No SQL or runtime authorization. |
+| 2.7 · Group membership predicates | Working tree | [Synthetic membership](../README.md#synthetic-group-membership) binds approved group IDs and requires fresh explicit Boolean decisions. Tests cover revocation and missing inputs. Node and Chromium agree on 29 policy and 217 formula cases. No live enforcement. |
 
 ### Document management limitations
 
@@ -102,7 +103,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.7 · Group membership predicates | Next | Bind approved `INGROUP` checks to stable group IDs with synthetic trusted membership inputs. Verify missing, unknown and revoked membership and keep `HASPERMISSION` excluded from policies. Defer live enforcement. |
+| 2.8 · Ordinary access decisions | Next | Combine applicable synthetic §8 grants and denials for one operation. Verify default denial, mixed groups, order independence, NULL and failed predicates. Keep owner override and live enforcement separate. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |

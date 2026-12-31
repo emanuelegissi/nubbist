@@ -10,6 +10,7 @@ import {
 
 const enrolment = { course_id: 'number', employee_id: 'number', durationSeconds: 'number' } as const
 export const schema = {
+  approvedGroupIds: new Set(['g1', 'g2', 'g3']),
   variables: {
     value: 'number',
     record: {
@@ -55,6 +56,7 @@ const data: Record<string, readonly Row[]> = {
   ],
 }
 export const context: Context = {
+  memberships: { g1: true, g2: false },
   values: {
     value: 0,
     record: {
@@ -286,6 +288,14 @@ export const errors = [
 ] as const
 
 export const policies = [
+  ['INGROUP("g1") && record.department_id === 1', true],
+  ['INGROUP("g2")', false],
+  ['!INGROUP("g3")', { error: 'unavailable' }],
+  ['true || INGROUP("g3")', { error: 'unavailable' }],
+  ['false && INGROUP("unknown")', { error: 'binding' }],
+  ['INGROUP(record.notes)', { error: 'binding' }],
+  ['INGROUP("g1", "g2")', { error: 'binding' }],
+  ['INGROUP(1)', { error: 'binding' }],
   ['record.employee_id !== null && record.employee_id === user.id', true],
   ['record.department_id === 2 || !ISNULL(record.notes)', false],
   ['record.notes === null && record.durationSeconds > 480', true],

@@ -3,6 +3,7 @@ export type Kind = 'string' | 'number' | 'boolean'
 export type Fields = Readonly<Record<string, Kind>>
 type Scope = Readonly<Record<string, Kind | { one: Fields } | { many: Fields }>>
 export interface Schema {
+  approvedGroupIds?: ReadonlySet<string>
   variables: Readonly<Record<string, Kind | Scope>>
   entities?: Readonly<Record<string, Fields>>
 }
@@ -13,6 +14,8 @@ export interface Row {
 }
 export const failed = Symbol('failed calculation')
 export interface Context {
+  // Trusted decisions for this evaluation. Absence is not a negative decision.
+  memberships?: Readonly<Record<string, boolean>>
   values: Row
   provider?: (entity: string) => readonly Row[]
 }
