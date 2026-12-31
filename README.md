@@ -591,6 +591,31 @@ same-schema imports with distinct synthetic records, ID substitution,
 migration, restart, revocations and audit rollback. Phase 1.9 must test
 the same boundary for business records once authorized queries exist.
 
+## Internal value compatibility reports
+
+`scanCompatibility` in `apps/server/src/compatibility.ts` checks one field
+of a synthetic projection against its selected codec. The caller supplies
+the permitted column definition, mapping name, display formatter, cells and
+access decisions. These inputs are internal to the server. No HTTP route,
+managed document query or activation decision uses this helper.
+
+- Field read and count permissions must both be explicit. Otherwise the
+  function returns no report and never opens the input. It skips unreadable
+  cells before accessing their stored values.
+- The report lists the column name, declared type, affinity, nullability,
+  mapping and separate valid, NULL, invalid and processing error counts.
+  The positive integer limit counts readable cells. A partial input or
+  another readable cell beyond the limit sets `partial`. Interpret counts
+  only within the scanned portion of the authorized projection.
+- Up to five cells with example permission can show their state and valid
+  formatted value. Additional diagnostic permission allows storage class,
+  stored preview and failure codes. Text previews are limited to 80 UTF-16
+  units, binary previews to byte length. Exception messages stay private.
+
+The caller must bound the input work and supply current permission
+decisions. A clean report grants no access and never replaces write
+validation. Live scans require source authorization beyond admission.
+
 ## Shared numeric storage codecs
 
 `@nubbist/contracts/codecs` converts non-NULL SQLite values to semantic
@@ -653,8 +678,8 @@ minutes. Writing 33,301 seconds fails without rounding.
   `ConversionError`. Zero and false are ordinary values.
 
 These helpers perform conversion only. The synthetic training protocol
-still expects valid durations. Managed document queries, compatibility
-reports and widget rendering of mixed cell states remain separate work.
+still expects valid durations. Managed document queries and widget
+rendering of mixed cell states remain separate work.
 
 ## Dates, clock times and instants
 

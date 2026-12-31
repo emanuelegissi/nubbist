@@ -1,8 +1,8 @@
 # Nubbist implementation roadmap
 
-**31 December 2026 · Phase 1 in progress · Next 1.8e**
+**31 December 2026 · Phase 1 in progress · Next 1.9**
 
-Built-in storage mappings are complete. Permission-aware compatibility is next.
+Synthetic compatibility reports are complete. Agree on source authorization before 1.9.
 
 This file owns sequencing and progress. The [development plan](Nubbist-development-plan.md)
 owns requirements, architecture and release scope. Use §12 for phase exits,
@@ -17,9 +17,8 @@ tests and review. Server paths below are relative to `apps/server`. Browser
 specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 423 Vitest
-tests, production builds and 51 Playwright tests. Six identity tests timed out on
-the first run. The complete rerun passed with unchanged timeouts. Hosted CI and manual deployment remain unverified.
+`npm run check -- -- --workers=2` passed Biome, type checking, 429 Vitest
+tests, production builds and 51 Playwright tests. Hosted CI and manual deployment remain unverified.
 
 | Milestone | Commit | Evidence and verified boundary |
 |---|---|---|
@@ -44,7 +43,8 @@ the first run. The complete rerun passed with unchanged timeouts. Hosted CI and 
 | 1.8a · INTEGER codecs and cell states | `ff3b286` | `packages/contracts/src/codecs.ts`, `src/training.ts` and `tests/codecs.test.ts` cover signed 64-bit JSON round trips, integer Booleans, exact seconds and minutes, mixed storage in ordinary and STRICT tables, safe diagnostics and omission versus NULL. |
 | 1.8b · Numbers and scaled integers | `e562c86` | `packages/contracts/src/codecs.ts`, `src/training.ts` and `tests/codecs.test.ts` cover REAL, exact unit and scale, signed limits, JSON and STRICT SQLite round trips, percentages, excess precision and non-finite inputs. `feasibility.spec.ts` verifies typing, paste and locale changes in Sample. |
 | 1.8c · Dates and times | `5d77425` | `tests/codecs.test.ts` and `packages/i18n/tests/i18n.test.ts` cover STRICT SQLite round trips, UTC instants, Unix seconds, invalid calendars and regional input. Both suites passed in America/Los_Angeles and Pacific/Kiritimati. Table and Card share SDK date-only display. |
-| 1.8d · Remaining storage mappings | Working tree | `packages/contracts/src/codecs.ts` and `tests/codecs.test.ts` verify exact text, explicit Boolean tokens, typed choice and reference components, JSON syntax and preservation, and read-only BLOBs including NULL write rejection. |
+| 1.8d · Remaining storage mappings | `1f3308b` | `packages/contracts/src/codecs.ts` and `tests/codecs.test.ts` verify exact text, explicit Boolean tokens, typed choice and reference components, JSON syntax and preservation, and read-only BLOBs including NULL write rejection. |
+| 1.8e · Permission-aware compatibility | Working tree | `src/compatibility.ts` and six cases in `tests/compatibility.test.ts` verify mixed SQLite storage, default denial, authorized counts, partial scans and bounded examples with separate diagnostic permission. |
 
 ### Document management limitations
 
@@ -82,10 +82,10 @@ preserve authored content. Binary values expose only byte length after
 authorization. Composite key contracts and relationship checks remain
 separate from conversion. Coordinate key ordering with 1.9.
 
-- **1.8e · Permission-aware compatibility.** Exercise mixed storage,
-  partial scans, authorized counts and bounded diagnostics on synthetic
-  projections. Resolve any need for live source authorization before
-  exposing managed data. Admission alone cannot authorize a scan.
+[Compatibility reports](../README.md#internal-value-compatibility-reports)
+use synthetic projections with server-supplied decisions. No live scan,
+report endpoint or activation workflow was added. Admission alone remains
+insufficient for reading business data. Verify live isolation in 1.9.
 
 ## Remaining sequence
 
