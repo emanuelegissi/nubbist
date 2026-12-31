@@ -4,6 +4,7 @@ import Fastify from 'fastify'
 import { registerSessionApi } from './auth.ts'
 import { openHome } from './home.ts'
 import { recoverDocumentImports } from './import.ts'
+import { defaultSnapshotBytes } from './snapshots.ts'
 import { registerTraining } from './training.ts'
 import { registerUnits } from './units.ts'
 import { registerWidgets } from './widgets.ts'
@@ -12,8 +13,10 @@ export function createServer(
   webRoot?: string,
   fixture = ':memory:',
   units = ':memory:',
-  { home = ':memory:', loopbackHttp = false } = {},
+  { home = ':memory:', loopbackHttp = false, snapshotMaxBytes = defaultSnapshotBytes } = {},
 ) {
+  if (!Number.isSafeInteger(snapshotMaxBytes) || snapshotMaxBytes < 1)
+    throw new RangeError('Invalid snapshot size limit')
   const app = Fastify()
   const db = openHome(home)
   app.addHook('onClose', async () => db.close())
@@ -30,6 +33,7 @@ export function createServer(
     prefix: '/api',
     db,
     loopbackHttp,
+    snapshotMaxBytes,
     instanceDirectory: home === ':memory:' ? undefined : dirname(home),
   })
   registerWidgets(app)

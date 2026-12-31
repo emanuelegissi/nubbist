@@ -5,6 +5,8 @@ import { administration } from './administration.ts'
 import type { Home } from './sessions.ts'
 import { openDatabase } from './sqlite.ts'
 
+export const defaultSnapshotBytes = 64 * 1024 * 1024
+
 export type SnapshotFailure = {
   ok: false
   code:
@@ -84,7 +86,7 @@ export function stageSnapshot(
   snapshot: Uint8Array,
   {
     instanceDirectory,
-    maxBytes = 64 * 1024 * 1024,
+    maxBytes = defaultSnapshotBytes,
   }: { instanceDirectory: string; maxBytes?: number },
 ): Staged | SnapshotFailure {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 1)

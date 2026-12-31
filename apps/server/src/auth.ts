@@ -22,7 +22,8 @@ export async function registerSessionApi(
     db,
     loopbackHttp,
     instanceDirectory,
-  }: { db: Home; loopbackHttp: boolean; instanceDirectory?: string },
+    snapshotMaxBytes,
+  }: { db: Home; loopbackHttp: boolean; instanceDirectory?: string; snapshotMaxBytes: number },
 ) {
   const name = loopbackHttp ? 'nubbist_dev' : '__Host-nubbist'
   const attributes = `Path=/; HttpOnly; SameSite=Strict${loopbackHttp ? '' : '; Secure'}`
@@ -48,7 +49,13 @@ export async function registerSessionApi(
     reply.code(status && status >= 400 && status < 500 ? status : 500).send(failure)
   })
 
-  app.register(registerAdmin, { prefix: '/admin', db, readToken, instanceDirectory })
+  app.register(registerAdmin, {
+    prefix: '/admin',
+    db,
+    readToken,
+    instanceDirectory,
+    snapshotMaxBytes,
+  })
   registerRuntimeDocuments(app, db, readToken)
 
   function profile(user: NonNullable<ReturnType<typeof resolveUser>>) {

@@ -315,8 +315,8 @@ The service cannot infer whether a missing sidecar held newer commits.
 `stageSnapshot(home, token, bytes, { instanceDirectory, maxBytes })` in
 `apps/server/src/snapshots.ts` takes a complete byte array. The server
 supplies the existing private instance directory and a positive integer
-byte limit (default 64 MiB). The service accepts no source path or upload
-name. It checks the active owner session before staging and again before
+byte limit (default 64 MiB). Staging accepts bytes only. It checks the
+active owner session before staging and again before
 returning success.
 
 - Staging creates a private `.snapshot-<uuid>/` directory under the instance
@@ -339,13 +339,13 @@ returning success.
   `snapshot_storage_failed`. Reported integrity and foreign-key violations
   use `snapshot_integrity_failed` and `snapshot_foreign_key_failed`.
 
-The input is already buffered and validation is synchronous. A future
-upload boundary must enforce its own size limit before buffering. Passing
+The input is already buffered and validation is synchronous. The HTTP
+route enforces the same limit while receiving the body. Passing
 these checks does not certify business rules. In a local read-only test,
 SQLite returned `ok` for a row inserted with CHECK enforcement disabled.
 
 Staging never registers a document, adds metadata, grants access or writes
-under `documents/`. There is no upload route or import UI.
+under `documents/`.
 
 ## Internal schema inspection
 
@@ -466,8 +466,36 @@ identify the same file on the same device. Committed files survive recovery.
 Unexpected workspace contents or a mismatch with a registered file require
 operator inspection. The server logs a warning if cleanup remains incomplete.
 
-Import grants no access. There is no HTTP upload, document management UI
-or business data query endpoint.
+Import grants no access. The document management UI and business queries
+remain future work.
+
+### Owner snapshot upload
+
+With a file-backed home, send `POST /api/admin/documents` under the
+[administration API](#administration-api) session, Origin and optional
+`X-Nubbist-User` rules. Send one [standalone SQLite snapshot](#internal-sqlite-snapshot-staging)
+as the raw body with `Content-Type: application/octet-stream` and no
+`Content-Encoding`. Set `X-Nubbist-Document-Name` to the display name encoded
+with JavaScript `encodeURIComponent`. The registry trims the name and rejects
+empty names, dot segments, path separators and control characters. The
+server generates the storage ID.
+
+The server checks ownership before parsing, after receiving the body and
+inside the registration transaction. The `createServer` option
+`snapshotMaxBytes` defaults to 64 MiB per request. Fastify checks declared
+length and counts incoming bytes even without a length. Each accepted body
+is buffered in memory and import runs synchronously.
+
+- **201** returns `{ "id": "…" }`. The registration is pending review.
+  Fetch the report with `GET /api/admin/documents/:id/report`.
+- **400** covers invalid names, malformed snapshots and incompatible schemas.
+  **413** means `snapshot_too_large` and **415** means `unsupported_media_type`.
+  Administration denials use 401, 403 or 409. An ID collision returns 409.
+  Internal failures return 500. Errors contain a safe `error` code.
+- Either outcome can include `"cleanupPending": true`. Inspect storage and
+  follow the recovery instructions above. **A 201 is committed even with
+  pending cleanup.** If the response is lost, check `GET /api/admin/documents`
+  before retrying. Repeating an upload can create another registration.
 
 ## Document admission and isolation
 

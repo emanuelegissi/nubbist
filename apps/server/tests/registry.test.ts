@@ -87,7 +87,7 @@ test('v4 upgrades without losing sessions or audit and the registry persists onl
           payload: { name: 'Placeholder' },
         })
       ).statusCode,
-    ).toBe(404)
+    ).toBe(415)
   } finally {
     await app.close()
   }

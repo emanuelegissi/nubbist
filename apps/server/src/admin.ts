@@ -4,10 +4,12 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { AdminError, administration } from './administration.ts'
 import { registerDocumentAdmin } from './admission.ts'
 import { hashPassword, storeCredential } from './credentials.ts'
+import { importDocument } from './import.ts'
 import type { Home } from './sessions.ts'
 
 type Options = {
   instanceDirectory?: string
+  snapshotMaxBytes: number
   db: Home
   readToken: (request: FastifyRequest) => string | undefined
 }
@@ -24,7 +26,7 @@ const conflicts = new Map([
 
 export async function registerAdmin(
   app: FastifyInstance,
-  { db, readToken, instanceDirectory }: Options,
+  { db, readToken, instanceDirectory, snapshotMaxBytes }: Options,
 ) {
   app.setErrorHandler((error, _, reply) => {
     if (error instanceof AdminError) return reply.code(error.status).send({ error: error.message })
@@ -45,6 +47,56 @@ export async function registerAdmin(
   })
 
   registerDocumentAdmin(app, db, readToken, instanceDirectory)
+
+  if (instanceDirectory) {
+    // Keep binary parsing and the larger body limit local to the upload route.
+    app.register(async (upload) => {
+      const mediaType = 'application/octet-stream'
+      upload.addContentTypeParser(mediaType, { parseAs: 'buffer' }, (_, body, done) =>
+        done(null, body),
+      )
+      upload.post<{ Body: Buffer }>(
+        '/documents',
+        {
+          bodyLimit: snapshotMaxBytes,
+          async onRequest(request) {
+            // The shared preHandler repeats this check after the body arrives.
+            admin(request).owner()
+            if (
+              request.headers['content-type']?.toLowerCase() !== mediaType ||
+              request.headers['content-encoding'] !== undefined
+            )
+              throw new AdminError(415, 'unsupported_media_type')
+          },
+          errorHandler(error, _, reply) {
+            if (error instanceof Error && 'statusCode' in error && error.statusCode === 413)
+              return reply.code(413).send({ error: 'snapshot_too_large' })
+            throw error
+          },
+        },
+        async (request, reply) => {
+          const encoded = request.headers['x-nubbist-document-name']
+          if (typeof encoded !== 'string' || encoded.includes(','))
+            throw new AdminError(400, 'invalid_document_name')
+          let name: string
+          try {
+            name = decodeURIComponent(encoded)
+          } catch {
+            throw new AdminError(400, 'invalid_document_name')
+          }
+          const token = readToken(request)
+          if (!token) throw new AdminError(401, 'authentication_failed')
+          const result = importDocument(db, token, name, request.body, {
+            instanceDirectory,
+            maxBytes: snapshotMaxBytes,
+          })
+          const cleanup = result.cleanupPending ? { cleanupPending: true } : {}
+          if (result.ok) return reply.code(201).send({ id: result.id, ...cleanup })
+          return reply.code(importStatus(result.code)).send({ error: result.code, ...cleanup })
+        },
+      )
+    })
+  }
 
   function requireUser(id: string) {
     const user = db.get('SELECT username, active FROM users WHERE id = ?', id)
@@ -183,4 +235,27 @@ export async function registerAdmin(
       return reply.code(204).send()
     },
   })
+}
+
+function importStatus(code: string) {
+  switch (code) {
+    case 'authentication_failed':
+      return 401
+    case 'owner_required':
+      return 403
+    case 'snapshot_too_large':
+      return 413
+    case 'document_exists':
+      return 409
+    case 'invalid_document_name':
+    case 'snapshot_empty':
+    case 'snapshot_invalid':
+    case 'snapshot_integrity_failed':
+    case 'snapshot_foreign_key_failed':
+    case 'reserved_name':
+    case 'incompatible_schema':
+      return 400
+    default:
+      return 500
+  }
 }

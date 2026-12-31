@@ -1,9 +1,8 @@
 # Nubbist implementation roadmap
 
-**31 December 2026 · Phase 1 in progress · Next 1.7f.1**
+**31 December 2026 · Phase 1 in progress · Next 1.7f.2**
 
-Implementation baseline `1798780` on main. No feature work is underway.
-No blocker was found for the upload boundary.
+The owner upload API is complete. The administration UI is next.
 
 This file owns sequencing and progress. The [development plan](Nubbist-development-plan.md)
 owns requirements, architecture and release scope. Use §12 for phase exits,
@@ -17,13 +16,11 @@ Completion here applies to the named increment. Phase 1 still needs its exit
 tests and review. Server paths below are relative to `apps/server`. Browser
 specs live under root `tests/`.
 
-**Local handoff verification · Node 24.24.0.** `npm run check` passed Biome,
-type checking, 384 Vitest tests and production builds. With eight Playwright
-workers, 38 of 40 passed. Account management and password change timed out
-(`admin.spec.ts:43`, `auth.spec.ts:169`). The full rerun with
-`npm run check -- -- --workers=2` passed all stages including 40 browser tests.
-The timeout cause remains unconfirmed. Hosted CI and manual deployment were
-outside this handoff.
+**Local verification · Node 24.24.0.** After `npm ci`,
+`npm run check -- -- --workers=2` passed Biome, type checking, 390 Vitest
+tests, production builds and 40 Playwright tests. Two workers avoid the
+previous handoff's unexplained timeouts with eight. Hosted CI and manual
+deployment remain unverified.
 
 | Milestone | Commit | Evidence and verified boundary |
 |---|---|---|
@@ -42,38 +39,17 @@ outside this handoff.
 | 1.7d · Reserved metadata protection | `e9ec18a` | `src/document.ts` and document tests verify protected opens, nested views and triggers, rollback, reopen and recovery. |
 | 1.7e.1 · Import and registration | `166b11b` | `src/import.ts` and import tests verify internal snapshot import, business DDL and data preservation, reports, audit and recovery. |
 | 1.7e.2 · Admission and isolation | `1798780` | `src/admission.ts`, `tests/admission.test.ts` and `feasibility.spec.ts` verify same-schema directory isolation, explicit grants, live membership, restart, rollback and widget denial. Runtime exposes only ID and name. |
+| 1.7f.1 · Owner snapshot upload API | Working tree | `src/admin.ts` and `tests/upload.test.ts` verify pre-buffer authorization, account checks, stream limits, revocation, protected pending import, report, audit, rollback and cleanup outcomes. No grants or automatic activation. |
 
-## Next milestone · 1.7f — Document management interface and upload
+## Next milestone · 1.7f — Document management interface
 
-**Proposed split.** The HTTP boundary, review flow and grants have separate
-failure cases. Complete and verify one increment per development task.
-Use §§2, 4, 6, 8 and 10. **Next** starts only 1.7f.1.
+Use §§2, 4, 6, 8 and 10. **Next** starts only 1.7f.2.
 
-### 1.7f.1 · Owner snapshot upload API — ready
-
-Reuse the existing owner administration plugin and `importDocument`. Accept
-one consistent standalone SQLite snapshot with a display name. No UI, path
-input, row import, automatic activation, grants or business query in this step.
-
-Acceptance criteria
-
-- Check live active ownership and same-origin write rules
-  before buffering a large body. Check the expected account when supplied,
-  as in existing admin requests. Recheck authorization before committing.
-  The current admin `preHandler` runs after body parsing. Test access loss.
-- Enforce the configured snapshot byte limit at HTTP ingress, including
-  requests without a declared length. The current staging default is 64 MiB.
-  Reject empty, oversized, malformed and unsupported input safely. Never
-  derive a storage path from an upload name or expose paths, SQL or secrets.
-- A valid synthetic upload produces one protected copy, one pending registration,
-  a retrievable owner report and one import audit. Preserve the source and
-  business schema. No runtime access is granted, even to the uploading owner.
-- Exercise success, denial, invalid input, interrupted upload, rollback and
-  cleanup with disposable homes. Distinguish committed imports needing cleanup
-  from failed imports so callers avoid duplicate retries. Document the API,
-  review the diff and pass `npm run check`.
-
-### Remaining 1.7f increments — planned
+The [upload API](../README.md#owner-snapshot-upload) buffers up to 64 MiB
+per request by default and imports synchronously. A compiled loopback check
+confirmed 413 for an oversized chunked request and no registration or work
+files after an interrupted transfer. Losing the response after commit can
+still leave the client uncertain. A 201 with `cleanupPending` is committed.
 
 - **1.7f.2 · Upload and review UI.** Extend owner administration with a compact,
   keyboard-accessible English/Italian upload, list and report flow. Exercise
