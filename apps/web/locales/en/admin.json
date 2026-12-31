@@ -114,5 +114,16 @@
   "document_not_found": "Document no longer available. Refresh the list.",
   "report_not_found": "No inspection report is available.",
   "incomplete_registration": "Registration is incomplete. Activation is unavailable.",
-  "document_unavailable": "The server could not reopen the document. Check storage before activating."
+  "document_unavailable": "The server could not reopen the document. Check storage before activating.",
+  "access": "Access",
+  "directAccess": "Direct user grants",
+  "granted": "Granted",
+  "viaGroups": "Through groups · {{names}}",
+  "grantAccess": "Grant",
+  "revokeAccess": "Revoke",
+  "pendingAccess": "This document is pending review. Grants take effect only after activation.",
+  "activeAccess": "This document is active. Changes take effect immediately.",
+  "accessHint": "Admission lets users open the document. Data permissions are separate. Any remaining direct or group grant keeps admission.",
+  "loadingAccess": "Updating access…",
+  "group_has_grants": "This group has document grants. Revoke them under Documents → Access before deleting the group."
 }

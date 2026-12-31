@@ -126,3 +126,8 @@
   white-space: pre-wrap;
   font-size: 0.8rem;
 }
+
+.grant-list {
+  margin: 0;
+  padding: 0;
+}

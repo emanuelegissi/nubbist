@@ -114,5 +114,16 @@
   "document_not_found": "Documento non più disponibile. Aggiorna l’elenco.",
   "report_not_found": "Rapporto di verifica non disponibile.",
   "incomplete_registration": "Registrazione incompleta. Attivazione non disponibile.",
-  "document_unavailable": "Il server non ha potuto riaprire il documento. Verifica i file prima dell’attivazione."
+  "document_unavailable": "Il server non ha potuto riaprire il documento. Verifica i file prima dell’attivazione.",
+  "access": "Accesso",
+  "directAccess": "Autorizzazioni dirette agli utenti",
+  "granted": "Concesso",
+  "viaGroups": "Tramite gruppi · {{names}}",
+  "grantAccess": "Concedi",
+  "revokeAccess": "Revoca",
+  "pendingAccess": "Il documento è in verifica. Le autorizzazioni hanno effetto solo dopo l’attivazione.",
+  "activeAccess": "Il documento è attivo. Le modifiche hanno effetto immediato.",
+  "accessHint": "L’accesso consente di aprire il documento. I permessi sui dati sono separati. Basta una sola autorizzazione diretta o di gruppo per mantenere l’accesso.",
+  "loadingAccess": "Aggiornamento degli accessi…",
+  "group_has_grants": "Il gruppo ha autorizzazioni sui documenti. Revocale in Documenti → Accesso prima di eliminare il gruppo."
 }

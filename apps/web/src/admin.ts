@@ -3,6 +3,7 @@ import {
   adminGroups,
   adminUsers,
   type Directory,
+  documentGrants,
   inspectionReport,
   uploadedDocument,
 } from '@nubbist/contracts/admin'
@@ -17,6 +18,7 @@ const errors = [
   'username_taken',
   'group_name_taken',
   'group_not_empty',
+  'group_has_grants',
   'protected_group',
   'last_active_owner',
   'user_not_found',
@@ -78,6 +80,9 @@ export function adminClient(
   return {
     async documents() {
       return adminDocuments.parse(await (await request('documents')).json())
+    },
+    async grants(id: string) {
+      return documentGrants.parse(await (await request(`documents/${id}/grants`)).json())
     },
     async report(id: string) {
       return inspectionReport.parse(await (await request(`documents/${id}/report`)).json())

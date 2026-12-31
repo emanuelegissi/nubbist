@@ -1,8 +1,8 @@
 # Nubbist implementation roadmap
 
-**31 December 2026 · Phase 1 in progress · Next 1.7f.3**
+**31 December 2026 · Phase 1 in progress · Next 1.8**
 
-Owners can upload and review snapshots. Admission controls are next.
+Document upload, review and admission controls are complete. Typed values and storage codecs are next.
 
 This file owns sequencing and progress. The [development plan](Nubbist-development-plan.md)
 owns requirements, architecture and release scope. Use §12 for phase exits,
@@ -18,7 +18,7 @@ specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
 `npm run check -- -- --workers=2` passed Biome, type checking, 390 Vitest
-tests, production builds and 46 Playwright tests. Two workers avoid the
+tests, production builds and 51 Playwright tests. Two workers avoid the
 previous handoff's unexplained timeouts with eight. Hosted CI and manual
 deployment remain unverified.
 
@@ -40,11 +40,10 @@ deployment remain unverified.
 | 1.7e.1 · Import and registration | `166b11b` | `src/import.ts` and import tests verify internal snapshot import, business DDL and data preservation, reports, audit and recovery. |
 | 1.7e.2 · Admission and isolation | `1798780` | `src/admission.ts`, `tests/admission.test.ts` and `feasibility.spec.ts` verify same-schema directory isolation, explicit grants, live membership, restart, rollback and widget denial. Runtime exposes only ID and name. |
 | 1.7f.1 · Owner snapshot upload API | `90c1fac` | `src/admin.ts` and `tests/upload.test.ts` verify pre-buffer authorization, account checks, stream limits, revocation, protected pending import, report, audit, rollback and cleanup outcomes. No grants or automatic activation. |
-| 1.7f.2 · Upload and review UI | Working tree | `apps/web/src/Documents.tsx` and `documents.spec.ts` cover bilingual keyboard upload, inspection, explicit activation, suspension, retained grants, lost responses, cleanup warnings, missing reports, account changes and access loss. |
+| 1.7f.2 · Upload and review UI | `fc089de` | `apps/web/src/Documents.tsx` and `documents.spec.ts` cover bilingual keyboard upload, inspection, explicit activation, suspension, retained grants, lost responses, cleanup warnings, missing reports, account changes and access loss. |
+| 1.7f.3 · Admission UI | Working tree | `apps/web/src/Admission.tsx` and `documents.spec.ts` verify direct and group grants, pending state, overlapping access, last-grant revocation, owner loss and blocked group deletion in English and Italian. Refresh follows activation and group rename by stable ID. |
 
-## Next milestone · 1.7f — Document management interface
-
-Use §§2, 4, 6, 8 and 10. **Next** starts only 1.7f.3.
+### Document management limitations
 
 The [upload API](../README.md#owner-snapshot-upload) buffers up to 64 MiB
 per request by default and imports synchronously. The UI allows five minutes
@@ -53,9 +52,10 @@ so check IDs and times before retrying. A 201 with `cleanupPending` is committed
 Review displays the stored import report. Schema comparison remains open.
 Manual screen-reader checks and large-upload timing remain unverified.
 
-- **1.7f.3 · Admission UI.** List and change direct and group grants by stable ID.
-  Test revocation, overlapping grants, pending state, denied access and
-  `group_has_grants` feedback in both languages. Keep the public demo separate.
+The Access dialog reloads registrations, grants and membership on open,
+refresh and after a change. These are separate requests. The server checks
+live admission on each runtime request. The refresh test uses one session
+and out-of-dialog API changes. Business record isolation remains for 1.9.
 
 ## Remaining sequence
 

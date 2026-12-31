@@ -242,14 +242,30 @@ Closing a password dialog clears both password fields.
    the report without changing state.
 3. Choose **Activate document** to allow admission through existing grants.
    An unavailable report blocks activation. **Return to review** suspends
-   access and retains grants for reactivation. Grant editing is currently
-   available through the [owner API](#owner-review).
+   access and retains grants for reactivation.
 
 The shell waits up to five minutes for an upload. If the result is uncertain,
 it clears the selection and refreshes the list. Check the ID and registration
 time before trying again, since names can repeat. If cleanup is pending after
 a successful import, keep the registration and follow the
 [recovery instructions](#internal-document-import-and-recovery).
+
+### Manage document admission
+
+In **Administration → Documents**, check the document ID and select
+**Access**. Choose **Grant** or **Revoke** beside a user for direct admission
+or beside a group for all current members. Each change saves immediately.
+Pending documents stay closed until activation. Review retained grants
+before reactivating a document.
+
+The user list shows direct grants and names the groups that also grant
+admission. Revoking one grant leaves any other grants in effect. Inactive
+users cannot sign in. Use **Refresh** in the dialog to check changes made
+elsewhere. Before deleting a group, revoke its grants on all documents,
+including those pending review, and remove its members.
+
+Admission controls visibility in the [signed-in directory](#signed-in-directory).
+Business record permissions are separate. The public demo remains independent.
 
 ### Administration API
 

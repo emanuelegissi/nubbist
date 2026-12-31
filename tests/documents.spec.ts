@@ -163,3 +163,125 @@ test('committed cleanup warning and unavailable inspection prevent a blind retry
   await expect(dialog.getByRole('button', { name: 'Activate document' })).toBeDisabled()
   expect(account.db.all('SELECT state FROM documents')).toEqual([{ state: 'pending_review' }])
 })
+
+for (const it of [false, true]) {
+  test.describe(it ? 'Accesso' : 'Access', () => {
+    test.use({
+      locale: it ? 'it-IT' : 'en-US',
+      viewport: it ? { width: 320, height: 680 } : { width: 1080, height: 800 },
+    })
+    const access = it ? 'Accesso' : 'Access'
+    const grant = it ? 'Concedi' : 'Grant'
+    const revoke = it ? 'Revoca' : 'Revoke'
+    const upload = it ? 'Carica' : 'Upload'
+    const saved = it ? 'Modifiche salvate.' : 'Changes saved.'
+
+    test('pending grants, overlapping membership, final revocation and blocked group deletion', async ({
+      page,
+      account,
+    }) => {
+      account.db.exec("INSERT INTO groups VALUES ('g-1','Team')")
+      await start(page, account, it)
+      const button = (name: string) => page.getByRole('button', { name, exact: true })
+      await button(upload).click()
+      await button(access).press('Enter')
+      const dialog = page.getByRole('dialog')
+      await expect(dialog).toContainText(it ? 'solo dopo' : 'only after')
+      const subject = (label: string) =>
+        dialog.getByRole('listitem').filter({ has: page.getByText(label, { exact: true }) })
+      const change = async (label: string, action: string) => {
+        const item = subject(label)
+        await item.getByRole('button', { name: action, exact: true }).press('Enter')
+        await expect(
+          item.getByRole('button', { name: action === grant ? revoke : grant, exact: true }),
+        ).toBeVisible()
+        await expect(dialog.getByRole('status')).toHaveText(saved)
+      }
+      await change('alice', grant)
+      await change('owner', grant)
+      await change('Team', grant)
+      await expect(subject('alice')).toContainText(
+        it ? 'Tramite gruppi · owner' : 'Through groups · owner',
+      )
+      const id = String(account.db.get('SELECT id FROM documents')?.id)
+      const runtime = async () =>
+        (await page.request.get(`${account.origin}/api/documents/${id}`)).status()
+      expect(await runtime()).toBe(404)
+      await page.keyboard.press('Escape')
+      await expect(button(access)).toBeFocused()
+      await button(it ? 'Verifica' : 'Review').click()
+      await button(it ? 'Attiva documento' : 'Activate document').click()
+      await expect(dialog).toHaveCount(0)
+      expect(await runtime()).toBe(200)
+      await button(access).click()
+      await expect(dialog).toContainText(it ? 'immediato' : 'immediately')
+      await change('alice', revoke)
+      expect(await runtime()).toBe(200)
+      await change('owner', revoke)
+      expect(await runtime()).toBe(404)
+      await expect(subject('alice')).not.toContainText('owner')
+      await page.keyboard.press('Escape')
+      await page.getByRole('tab', { name: it ? 'Gruppi' : 'Groups' }).click()
+      await button(it ? 'Azioni per Team' : 'Actions for Team').click()
+      const remove = it ? 'Elimina gruppo' : 'Delete group'
+      await page.getByRole('menuitem', { name: remove }).click()
+      await button(remove).click()
+      await expect(dialog.getByRole('alert')).toContainText(
+        it ? 'Documenti → Accesso' : 'Documents → Access',
+      )
+      expect(account.db.all('SELECT group_id FROM document_grants')).toEqual([{ group_id: 'g-1' }])
+    })
+
+    test('losing ownership during grant editing clears subjects and denies the change', async ({
+      page,
+      account,
+    }) => {
+      await start(page, account, it)
+      await page.getByRole('button', { name: upload, exact: true }).click()
+      await page.getByRole('button', { name: access, exact: true }).click()
+      const alice = page.getByRole('listitem').filter({ hasText: 'alice' })
+      await expect(alice).toBeVisible()
+      account.db.exec(
+        "INSERT INTO users(id,username) VALUES('b','bob'); INSERT INTO memberships VALUES('owner','b'); DELETE FROM memberships WHERE user_id <> 'b'",
+      )
+      await alice.getByRole('button', { name: grant }).click()
+      await expect(page.getByRole('alert')).toContainText(
+        it ? 'Non hai accesso' : 'do not have access',
+      )
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      expect(account.db.all('SELECT * FROM document_grants')).toEqual([])
+    })
+  })
+}
+
+test('access refresh follows activation and a group rename while keeping the same grant', async ({
+  page,
+  account,
+}) => {
+  account.db.exec("INSERT INTO groups VALUES ('g-1','Team')")
+  await start(page, account)
+  await page.getByRole('button', { name: 'Upload' }).click()
+  await page.getByRole('button', { name: 'Access', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('listitem').filter({ hasText: 'Team' }).getByRole('button').click()
+  await expect(dialog.getByRole('status')).toHaveText('Changes saved.')
+  const id = account.db.get('SELECT id FROM documents')?.id
+  const headers = { origin: account.origin }
+  await page.request.patch(`${account.origin}${endpoint}/${id}`, {
+    headers,
+    data: { state: 'active' },
+  })
+  await page.request.patch(`${account.origin}/api/admin/groups/g-1`, {
+    headers,
+    data: { name: 'Renamed' },
+  })
+  await dialog.getByRole('button', { name: 'Refresh' }).click()
+  await expect(dialog).toContainText('immediately')
+  await dialog
+    .getByRole('listitem')
+    .filter({ hasText: 'Renamed' })
+    .getByRole('button', { name: 'Revoke' })
+    .click()
+  await expect(dialog.getByRole('status')).toHaveText('Changes saved.')
+  expect(account.db.all('SELECT * FROM document_grants')).toEqual([])
+})

@@ -2,6 +2,7 @@ import { Badge, Button, Group, Modal, Stack, Table, Text, TextInput } from '@man
 import type { AdminDocument, InspectionReport } from '@nubbist/contracts/admin'
 import type { Locale } from '@nubbist/i18n'
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { Admission } from './Admission'
 import { type adminClient, failure, type Message, type TranslateAdmin } from './admin'
 
 type Props = { client: ReturnType<typeof adminClient>; t: TranslateAdmin }
@@ -20,11 +21,11 @@ export function Documents({
   const [rows, setRows] = useState<AdminDocument[]>()
   const [error, setError] = useState<Message>()
   const [notice, setNotice] = useState<Message>()
-  const [selected, setSelected] = useState<AdminDocument>()
+  const [selected, setSelected] = useState<{ row: AdminDocument; action: 'review' | 'access' }>()
   const focusId = useRef<string | undefined>(undefined)
   useEffect(() => {
     if (!selected && rows && focusId.current) {
-      document.getElementById(`review-${focusId.current}`)?.focus()
+      document.getElementById(focusId.current)?.focus()
       focusId.current = undefined
     }
   }, [selected, rows])
@@ -54,7 +55,7 @@ export function Documents({
     setNotice(undefined)
     try {
       const result = await client.upload(name, file)
-      focusId.current = result.id
+      focusId.current = `review-${result.id}`
       setNotice(result.cleanupPending ? 'cleanupCommitted' : 'uploaded')
     } catch (reason) {
       const code = failure(reason)
@@ -150,27 +151,33 @@ export function Documents({
                   {new Date(row.registeredAt).toLocaleString(locale)}
                 </Table.Td>
                 <Table.Td>
-                  <Button
-                    variant="subtle"
-                    size="compact-sm"
-                    disabled={uploading}
-                    id={`review-${row.id}`}
-                    onClick={() => {
-                      focusId.current = row.id
-                      setSelected(row)
-                    }}
-                  >
-                    {t('review')}
-                  </Button>
+                  {(['review', 'access'] as const).map((action) => (
+                    <Button
+                      key={action}
+                      variant="subtle"
+                      size="compact-sm"
+                      disabled={uploading}
+                      id={`${action}-${row.id}`}
+                      onClick={(event) => {
+                        focusId.current = event.currentTarget.id
+                        setSelected({ row, action })
+                      }}
+                    >
+                      {t(action)}
+                    </Button>
+                  ))}
                 </Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>
         </Table>
       )}
-      {selected && (
+      {selected?.action === 'access' && (
+        <Admission row={selected.row} t={t} client={client} close={() => setSelected(undefined)} />
+      )}
+      {selected?.action === 'review' && (
         <Review
-          row={selected}
+          row={selected.row}
           t={t}
           client={client}
           close={() => setSelected(undefined)}

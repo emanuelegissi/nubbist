@@ -105,3 +105,10 @@ export const inspectionReport = z.object({
     .min(1),
 })
 export type InspectionReport = z.infer<typeof inspectionReport>
+
+export const documentGrants = z.array(
+  z.union([
+    z.object({ userId: z.string(), groupId: z.null() }),
+    z.object({ userId: z.null(), groupId: z.string() }),
+  ]),
+)
