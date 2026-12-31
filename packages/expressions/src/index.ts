@@ -67,7 +67,7 @@ export const prepare: typeof publicPrepare = (source, schema) => {
     }
   }
 
-  function lookup(node: Node, operation: 'lookupOne' | 'lookupRecords'): Source {
+  function lookup(node: Node, operation: 'lookupOne' | 'lookupRecords' | 'exists'): Source {
     if (node.type !== 'CallExpression' || node.optional) reject('syntax')
     const call = node as jsep.CallExpression
     const { object, key } = member(call.callee)
@@ -115,8 +115,10 @@ export const prepare: typeof publicPrepare = (source, schema) => {
               run.step()
               return read(row(item), f.key, f.kind) === f.value
             })
-          )
+          ) {
             matches.push(item)
+            if (operation === 'exists') break
+          }
         }
         return matches
       },
@@ -245,6 +247,10 @@ export const prepare: typeof publicPrepare = (source, schema) => {
           )
         }
         const { object, key } = member(n.callee)
+        if (key === 'exists') {
+          const query = lookup(n, 'exists')
+          return term('boolean', (run) => query.rows(run).length > 0)
+        }
         return textMember(
           key,
           bind(object),

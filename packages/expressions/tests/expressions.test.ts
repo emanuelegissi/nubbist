@@ -114,6 +114,19 @@ test('only evaluates selected branches, with no reads while binding', () => {
   expect(provider).toHaveBeenCalledExactlyOnceWith('employees')
 })
 
+test('exists skips unnecessary reads and distinguishes missing data from no match', () => {
+  const provider = vi.fn((): Row[] => [{ id: 11 }, {}])
+  const run = { ...context, provider }
+  const exists = prepare('employees.exists({id:11})', schema)
+  expect(prepare('employees.exists({id:draft.hours})', schema)(run)).toBe(false)
+  expect(prepare('true || employees.exists({id:11})', schema)(run)).toBe(true)
+  expect(provider).not.toHaveBeenCalled()
+  expect(exists(run)).toBe(true)
+  expect(provider).toHaveBeenCalledExactlyOnceWith('employees')
+  expect(() => exists({ values: {} })).toThrow('unavailable')
+  expect(() => exists({ values: {}, provider: () => [{}] })).toThrow('unavailable')
+})
+
 test('only declared own data properties can provide values', () => {
   const read = prepare('record.id ?? 7', schema)
   const getter = vi.fn(() => 5)

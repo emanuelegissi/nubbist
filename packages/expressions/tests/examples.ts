@@ -31,12 +31,14 @@ export const schema = {
     user: { id: 'number' },
   },
   entities: {
+    oversized: { id: 'number' },
     employees: { id: 'number', department_id: 'number', full_name: 'string' },
     enrolments: enrolment,
   },
 } as const satisfies Schema
 
 const data: Record<string, readonly Row[]> = {
+  oversized: Array(101).fill({ id: 1 }),
   employees: [
     { id: 11, department_id: 1, full_name: 'Ada Rossi' },
     { id: 12, department_id: 1, full_name: 'Lee' },
@@ -150,6 +152,13 @@ export const examples: [string, Scalar][] = [
   ['employees.lookupOne({id: record.employee_id}).full_name', 'Ada Rossi'],
   ['employees.lookupOne({id:99})?.full_name ?? "Missing"', 'Missing'],
   ['employees.lookupOne({id:99}).full_name', null],
+  ['enrolments.exists({course_id:record.id})', true],
+  ['enrolments.exists({course_id:999})', false],
+  ['enrolments.exists({course_id:101,employee_id:record.employee_id})', true],
+  ['enrolments.exists({course_id:102,employee_id:12})', false],
+  ['enrolments.exists({course_id:101,employee_id:null})', true],
+  ['enrolments.exists({course_id:101,employee_id:draft.hours})', false],
+  ['!employees.exists({full_name:"Unknown"})', true],
   ['COUNT(enrolments.lookupRecords({course_id:record.id}))', 3],
   ['SUM(enrolments.lookupRecords({course_id:record.id}), "durationSeconds") / 60', 525],
   ['COUNT(enrolments.lookupRecords({course_id:101,employee_id:12}))', 1],
@@ -187,6 +196,15 @@ for (const a of [true, false, null])
   }
 
 export const errors = [
+  ['oversized.exists({id:1})', 'limit'],
+  ['employees.exists({id:record.absent})', 'unavailable'],
+  ['employees.exists({id:"11"})', 'type'],
+  ['true || employees.exists({private_notes:null})', 'binding'],
+  ['missing.exists({id:1})', 'binding'],
+  ['employees.exists({})', 'syntax'],
+  ['employees.exists({id:11,id:12})', 'syntax'],
+  ['employees.exists({id:employees.lookupOne({id:11}).id})', 'syntax'],
+  ['employees.exists({id:11}, {id:12})', 'syntax'],
   ['employees.lookupOne({department_id:1}).full_name', 'ambiguous'],
   ['SUM(enrolments.lookupRecords({course_id:104}),"durationSeconds")', 'invalid'],
   ['MIN(enrolments.lookupRecords({course_id:104}),"durationSeconds")', 'invalid'],

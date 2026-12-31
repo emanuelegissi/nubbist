@@ -1080,6 +1080,11 @@ no matches. An explicit `{ employee_id: null }` matches NULL.
 
 - `employees.lookupOne({id: record.employee_id}).full_name` projects one
   declared field. No match yields NULL. Multiple matches fail.
+- `enrolments.exists({course_id: record.course_id, employee_id: record.employee_id})`
+  returns true on the first row matching both fields and false if none
+  match. The row limit applies to the whole supplied collection before
+  scanning. A missing provider or unavailable field needed for a comparison
+  raises an error. The result exposes only a Boolean.
 - `COUNT(enrolments.lookupRecords({course_id: record.id}))` counts all
   matches including rows with NULL fields. Empty sets count as zero.
 - `SUM(draft.enrolments, "durationSeconds") / 60` previews minutes.
@@ -1119,7 +1124,7 @@ tracking, a formula editor and extensible functions remain deferred.
 
 ### Verification and performance
 
-`npm run check` compares 113 values and 53 error outcomes in Node and
+`npm run check` compares 120 values and 62 error outcomes in Node and
 headless Chromium using a standalone test bundle. jsep's declarations
 use a CommonJS export assignment. The package checks its implementation
 with TypeScript's Preserve module mode and exposes a parser-independent
