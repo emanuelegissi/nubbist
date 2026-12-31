@@ -591,6 +591,41 @@ same-schema imports with distinct synthetic records, ID substitution,
 migration, restart, revocations and audit rollback. Phase 1.9 must test
 the same boundary for business records once authorized queries exist.
 
+## Shared INTEGER storage codecs
+
+`@nubbist/contracts/codecs` converts non-NULL SQLite values to semantic
+values and back. The SQLite adapter reads INTEGER as `bigint`, which keeps
+it distinguishable from REAL even when both represent a whole number.
+The field mapping selects the codec. A column declaration alone cannot
+determine its meaning.
+
+| Codec | SQLite INTEGER | Semantic value |
+|---|---|---|
+| `int64` | Signed 64-bit integer | Canonical decimal string for lossless JSON, including `"-9223372036854775808"` |
+| `booleanInteger` | 0 or 1 | `false` or `true` |
+| `durationMinutes` | Whole minutes | Safe integer seconds divisible by 60 |
+| `durationSeconds` | Whole seconds | Safe integer seconds |
+
+The duration codecs handle signed quantities. Field constraints still
+apply. The training fixture requires positive whole minutes and uses
+`durationMinutes` for reads, edits and expected values. For example, 510
+stored minutes decode to 30,600 seconds. Writing 33,300 seconds stores 555
+minutes. Writing 33,301 seconds fails without rounding.
+
+- Call `decodeCell(codec, stored)` only for an authorized, projected cell.
+  It returns `valid`, `null`, `invalid` for incompatible storage or values,
+  or `error` for overflow or processing failure. Diagnostics omit raw data.
+  Omit inaccessible fields and their states entirely.
+- Call `encodeField(codec, changes, field, nullable)` on authorized changes.
+  Skip a column if the result is `undefined` so inserts retain SQLite
+  defaults and updates leave existing values alone. An explicit `null`
+  requires a nullable field. Explicit `undefined` and invalid edits throw
+  `ConversionError`. Zero and false are ordinary values.
+
+These helpers perform conversion only. The synthetic training protocol
+still expects valid durations. Managed document queries, compatibility
+reports and widget rendering of mixed cell states remain separate work.
+
 ## Organizational structure and Tree Table
 
 Choose **Organizational structure** in the header. The first two branch

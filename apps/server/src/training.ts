@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { detail, durationUpdate, recordKey, records, sampleUpdate } from '@nubbist/contracts'
+import { durationMinutes } from '@nubbist/contracts/codecs'
 import type { FastifyInstance } from 'fastify'
 import { openDatabase } from './sqlite.ts'
 
@@ -45,7 +46,7 @@ export function registerTraining(app: FastifyInstance, path: string) {
   function project({ minutes, ...row }: Record<string, unknown>) {
     return detail.parse({
       ...row,
-      durationSeconds: typeof minutes === 'bigint' ? Number(minutes * 60n) : null,
+      durationSeconds: durationMinutes.decode(minutes),
     })
   }
   const projection = `
@@ -113,10 +114,10 @@ export function registerTraining(app: FastifyInstance, path: string) {
               AND EXISTS (SELECT 1 FROM courses c JOIN employees e ON e.department_id = c.department_id
                           WHERE c.id = enrolments.course_id AND e.id = enrolments.employee_id
                             AND c.department_id = ?)`,
-            BigInt(durationSeconds / 60),
+            durationMinutes.encode(durationSeconds),
             BigInt(key),
             scope.employee,
-            BigInt(expectedSeconds / 60),
+            durationMinutes.encode(expectedSeconds),
             scope.department,
           )
           if (result.changes !== 1n) throw conflict

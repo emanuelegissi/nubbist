@@ -1,8 +1,8 @@
 # Nubbist implementation roadmap
 
-**31 December 2026 · Phase 1 in progress · Next 1.8**
+**31 December 2026 · Phase 1 in progress · Next 1.8b**
 
-Document upload, review and admission controls are complete. Typed values and storage codecs are next.
+Integer, Boolean and duration conversion is complete. REAL and scaled INTEGER mappings are next.
 
 This file owns sequencing and progress. The [development plan](Nubbist-development-plan.md)
 owns requirements, architecture and release scope. Use §12 for phase exits,
@@ -17,7 +17,7 @@ tests and review. Server paths below are relative to `apps/server`. Browser
 specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 390 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 397 Vitest
 tests, production builds and 51 Playwright tests. Two workers avoid the
 previous handoff's unexplained timeouts with eight. Hosted CI and manual
 deployment remain unverified.
@@ -41,7 +41,8 @@ deployment remain unverified.
 | 1.7e.2 · Admission and isolation | `1798780` | `src/admission.ts`, `tests/admission.test.ts` and `feasibility.spec.ts` verify same-schema directory isolation, explicit grants, live membership, restart, rollback and widget denial. Runtime exposes only ID and name. |
 | 1.7f.1 · Owner snapshot upload API | `90c1fac` | `src/admin.ts` and `tests/upload.test.ts` verify pre-buffer authorization, account checks, stream limits, revocation, protected pending import, report, audit, rollback and cleanup outcomes. No grants or automatic activation. |
 | 1.7f.2 · Upload and review UI | `fc089de` | `apps/web/src/Documents.tsx` and `documents.spec.ts` cover bilingual keyboard upload, inspection, explicit activation, suspension, retained grants, lost responses, cleanup warnings, missing reports, account changes and access loss. |
-| 1.7f.3 · Admission UI | Working tree | `apps/web/src/Admission.tsx` and `documents.spec.ts` verify direct and group grants, pending state, overlapping access, last-grant revocation, owner loss and blocked group deletion in English and Italian. Refresh follows activation and group rename by stable ID. |
+| 1.7f.3 · Admission UI | `b6c5412` | `apps/web/src/Admission.tsx` and `documents.spec.ts` verify direct and group grants, pending state, overlapping access, last-grant revocation, owner loss and blocked group deletion in English and Italian. Refresh follows activation and group rename by stable ID. |
+| 1.8a · INTEGER codecs and cell states | Working tree | `packages/contracts/src/codecs.ts`, `src/training.ts` and `tests/codecs.test.ts` cover signed 64-bit JSON round trips, integer Booleans, exact seconds and minutes, mixed storage in ordinary and STRICT tables, safe diagnostics and omission versus NULL. |
 
 ### Document management limitations
 
@@ -57,11 +58,36 @@ refresh and after a change. These are separate requests. The server checks
 live admission on each runtime request. The refresh test uses one session
 and out-of-dialog API changes. Business record isolation remains for 1.9.
 
+## 1.8 · Typed values and storage codecs
+
+The [first codecs](../README.md#shared-integer-storage-codecs) use canonical
+decimal strings for int64 and safe integer seconds for durations. Training
+still requires positive whole minutes. Cell states are tested on synthetic
+inputs. The demo protocol continues to expect valid durations.
+
+Use §§4, 5, 7, 8, 9 and 12. Separate exact conversion from regional input,
+calendar handling and authorized diagnostics. Keep additional date patterns,
+time units and decimal TEXT storage in 1.0 per §14.
+
+- **1.8b · Numbers and scaled integers.** Cover REAL and scaled INTEGER
+  mappings, explicit scale and unit, exact currency and percentage cases,
+  overflow, non-finite numbers and excess precision. Repeat the Phase 0
+  regional number cases and preserve the original edit locale.
+- **1.8c · Dates and times.** Verify ISO calendar validity, time-zone
+  independent date-only values, regional display and input, and explicit
+  instant conventions including Unix seconds.
+- **1.8d · Remaining storage mappings.** Cover text, empty strings,
+  Boolean tokens, choice and reference codes, JSON and read-only binary
+  handling. Keep relationship and key contracts coordinated with 1.9.
+- **1.8e · Permission-aware compatibility.** Exercise mixed storage,
+  partial scans, authorized counts and bounded diagnostics on synthetic
+  projections. Resolve any need for live source authorization before
+  exposing managed data. Admission alone cannot authorize a scan.
+
 ## Remaining sequence
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 1.8 · Typed values and storage codecs | Planned | Exact round trips, date-only and localized number cases, cell states, NULL versus omission, mixed storage and permission-aware compatibility. |
 | 1.9 · Authorized read-only queries | Planned | Typed entity/key/query contracts and one explicitly authorized source. Repeat the two-document URL substitution test against different business records. Prove admission alone cannot read them. |
 | 1.10 · Nightly CI and Phase 1 review | Planned | Add the full available nightly suite. Reconcile all §12 Phase 1 obligations, rerun exit tests, record outstanding risks and issue a readiness decision. |
 | 2 · Authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |

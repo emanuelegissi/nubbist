@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./admin": "./src/admin.ts",
+    "./codecs": "./src/codecs.ts",
     "./training": "./src/training.ts"
   },
   "dependencies": {
