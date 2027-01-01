@@ -77,7 +77,7 @@ test('missing membership decisions fail closed even after a grant', () => {
 
 test.each([
   { ...courses, documentId: 'archive' },
-  { ...courses, resource: { type: 'field', id: 'courses' } },
+  { ...courses, resource: { type: 'field', entityId: 'courses', id: 'courses' } },
   { ...courses, resource: { type: 'entity', id: 'Courses' } },
   { ...courses, operation: 'update' },
 ] as const)('isolates rules before evaluating conditions for %j', (other) => {
@@ -128,8 +128,11 @@ test('page view conditions need only identity and current membership before any 
   expect(view('alice', new Set())).toBe(false)
 })
 
-const title = { ...courses, fieldId: 'title-id' }
-const titleGrant = { ...grant, approvedFieldIds: [title.fieldId] }
+function courseField(id: string) {
+  return { ...courses, resource: { type: 'field', entityId: courses.resource.id, id } } as const
+}
+const title = courseField('title-id')
+const titleGrant = { ...grant, approvedFieldIds: [title.resource.id] }
 
 test('an entity grant alone exposes no fields', () => {
   expect(allows('alice', groups, title, [grant])).toBe(false)
@@ -137,8 +140,8 @@ test('an entity grant alone exposes no fields', () => {
     allows('alice', groups, title, [{ ...grant, approvedFieldIds: JSON.parse('"title-id"') }]),
   ).toBe(false)
   expect(allows('alice', groups, title, [titleGrant])).toBe(true)
-  expect(allows('alice', groups, { ...courses, fieldId: 'notes-id' }, [titleGrant])).toBe(false)
-  expect(allows('alice', groups, { ...courses, fieldId: '' }, [grant])).toBe(false)
+  expect(allows('alice', groups, courseField('notes-id'), [titleGrant])).toBe(false)
+  expect(allows('alice', groups, courseField(''), [grant])).toBe(false)
 })
 
 test('field approvals stay with the matching subject, operation and row condition', () => {
@@ -155,5 +158,60 @@ test('an unrelated field grant cannot trigger a failing condition', () => {
   const condition = vi.fn(() => null)
   const notes = { ...grant, approvedFieldIds: ['notes-id'], condition }
   expect(allows('alice', groups, title, [notes, titleGrant])).toBe(true)
+  expect(condition).not.toHaveBeenCalled()
+})
+
+const fieldGrant = { ...direct, ...title }
+const fieldDeny = { ...deny, ...title }
+
+test('a field-only grant exposes neither its entity nor any sibling or hidden key', () => {
+  const rules = [fieldGrant]
+  expect(allows('alice', groups, title, rules)).toBe(true)
+  expect(allows('bob', groups, title, rules)).toBe(false)
+  expect(allows('alice', groups, courses, rules)).toBe(false)
+  for (const id of ['notes-id', 'primary-key'])
+    expect(allows('alice', groups, courseField(id), rules)).toBe(false)
+})
+
+test('entity and field denials override grants in either order', () => {
+  for (const rules of [
+    [fieldGrant, deny],
+    [titleGrant, fieldDeny],
+    [fieldGrant, fieldDeny],
+  ]) {
+    expect(allows('alice', groups, title, rules)).toBe(false)
+    expect(allows('alice', groups, title, rules.toReversed())).toBe(false)
+  }
+  expect(allows('alice', groups, courses, [grant, fieldDeny])).toBe(true)
+})
+
+test('field conditions apply independently on each row and fail closed', () => {
+  let matches: boolean | null = false
+  const condition = () => matches
+  const grants = [{ ...fieldGrant, condition }]
+  const restricted = [titleGrant, { ...fieldDeny, condition }]
+  expect(allows('alice', groups, title, grants)).toBe(false)
+  expect(allows('alice', groups, title, restricted)).toBe(true)
+  matches = true
+  expect(allows('alice', groups, title, grants)).toBe(true)
+  expect(allows('alice', groups, title, restricted)).toBe(false)
+  matches = null
+  expect(allows('alice', groups, title, grants)).toBe(false)
+  expect(allows('alice', groups, title, restricted)).toBe(false)
+})
+
+test('unrelated field rules cannot grant, deny or run conditions', () => {
+  const condition = vi.fn(() => true)
+  for (const other of [
+    courseField('notes-id'),
+    { ...title, resource: { ...title.resource, entityId: 'employees' } },
+    { ...title, operation: 'update' },
+    { ...title, documentId: 'archive' },
+  ]) {
+    expect(allows('alice', groups, other, [{ ...fieldGrant, condition }])).toBe(false)
+    expect(
+      allows('alice', groups, title, [titleGrant, { ...fieldDeny, ...other, condition }]),
+    ).toBe(true)
+  }
   expect(condition).not.toHaveBeenCalled()
 })

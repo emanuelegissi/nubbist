@@ -396,14 +396,19 @@ test('entity field access follows retained bindings through remapping and explic
   } as const
   function readable(approved: (typeof titleBinding)[], current: typeof titleBinding) {
     const { retained } = compareSchema(report, report, approved, [current])
-    return allows('alice', new Set(), { ...target, fieldId: current.fieldId }, [
-      {
-        ...target,
-        subject: { type: 'authenticated' },
-        effect: 'allow',
-        approvedFieldIds: retained,
-      },
-    ])
+    return allows(
+      'alice',
+      new Set(),
+      { ...target, resource: { type: 'field', entityId: target.resource.id, id: current.fieldId } },
+      [
+        {
+          ...target,
+          subject: { type: 'authenticated' },
+          effect: 'allow',
+          approvedFieldIds: retained,
+        },
+      ],
+    )
   }
   expect(readable([titleBinding], titleBinding)).toBe(true)
   expect(readable([titleBinding], { ...notes, fieldId: 'new' })).toBe(false)

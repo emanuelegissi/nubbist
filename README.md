@@ -624,8 +624,9 @@ migration, restart, revocations and audit rollback.
 The internal `allows` function in `apps/server/src/access.ts` evaluates
 synthetic rules for one admitted user. The caller supplies complete current
 group membership, the requested target and rules with conditions bound to
-the current context. Each rule must match the document ID, resource type,
-stable resource ID and operation exactly. An empty document ID, resource
+the current context. Rules must match the document ID and operation
+exactly. Resources match by type and stable ID, with the entity-to-field
+rules below. An empty document ID, resource
 ID or operation denies access. A page `view` grant cannot authorize a
 widget with the same ID or a read of the underlying entity.
 
@@ -648,12 +649,17 @@ ordinary rules. No runtime route uses this evaluator yet.
 
 ### Approved fields on entity grants
 
-An entity decision without a field ID checks the operation on the entity
-alone. For each requested field, pass its stable `fieldId` alongside the
-entity target. The same grant must match the subject, document, entity,
-operation and row condition and include that ID in `approvedFieldIds`.
-Missing or empty approval lists expose no fields. An applicable entity
-denial blocks every field.
+An entity decision checks the operation on the entity alone. For a field
+decision, use the same resource shape for the request and a direct field
+rule, for example `{ type: 'field', entityId: 'courses', id: 'title-id' }`.
+
+- A direct grant covers only that field on the named entity. It grants no
+  access to the entity as a whole, sibling fields or a hidden primary key.
+- An entity grant covers the field only if its own `approvedFieldIds`
+  includes the field ID. Missing or empty approval lists expose no fields.
+- Both kinds of rule must match the subject and row condition. A matching
+  entity denial blocks every field. A field denial blocks just that field,
+  even when an entity grant includes it. Rule order has no effect.
 
 The synthetic caller supplies the IDs retained by `compareSchema` for
 each grant and operation using the current bindings. For example, changing
@@ -661,8 +667,9 @@ a binding from `courses.title` to `courses.notes` removes its approval even
 when the field ID stays the same. Approval for reading a field cannot be
 reused to update it.
 
-The evaluator trusts the caller to refresh these lists. It does not load
-saved approvals, combine separate field rules or project live records.
+The synthetic caller must refresh these lists and supply current direct
+field bindings. The evaluator does not load saved approvals, project
+live records or issue opaque row handles.
 
 ### Test-only read-only course query
 

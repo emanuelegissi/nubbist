@@ -1,7 +1,9 @@
 type Subject = { type: 'authenticated' } | { type: 'user' | 'group'; id: string }
 type Target = {
   documentId: string
-  resource: { type: 'page' | 'widget' | 'action' | 'entity' | 'field'; id: string }
+  resource:
+    | { type: 'page' | 'widget' | 'action' | 'entity'; id: string }
+    | { type: 'field'; entityId: string; id: string }
   operation: string
 }
 type Rule = Target & {
@@ -12,34 +14,34 @@ type Rule = Target & {
   condition?: () => boolean | null
 }
 
+function matchesResource(rule: Rule, target: Target['resource']) {
+  const resource = rule.resource
+  if (target.type !== 'field') return resource.type === target.type && resource.id === target.id
+  if (resource.type === 'field')
+    return resource.entityId === target.entityId && resource.id === target.id
+  if (resource.type !== 'entity' || resource.id !== target.entityId) return false
+  // Entity denials cover every field. Approvals belong to one grant.
+  return (
+    rule.effect === 'deny' ||
+    (Array.isArray(rule.approvedFieldIds) && rule.approvedFieldIds.includes(target.id))
+  )
+}
+
 // Synthetic only. The caller supplies one admitted principal, complete group
 // membership and conditions bound to the current evaluation context.
 export function allows(
   userId: string,
   groups: ReadonlySet<string>,
-  target: Target & { fieldId?: string },
+  target: Target,
   rules: readonly Rule[],
 ): boolean {
   if (!userId || !target.documentId || !target.resource.id || !target.operation) return false
-  const { fieldId } = target
-  if (fieldId !== undefined && (!fieldId || target.resource.type !== 'entity')) return false
+  const targetResource = target.resource
+  if (targetResource.type === 'field' && !targetResource.entityId) return false
   let granted = false
   for (const rule of rules) {
-    if (
-      rule.documentId !== target.documentId ||
-      rule.resource.type !== target.resource.type ||
-      rule.resource.id !== target.resource.id ||
-      rule.operation !== target.operation
-    )
-      continue
-
-    // Entity denials cover every field. Never pool approvals across grants.
-    if (
-      fieldId !== undefined &&
-      rule.effect === 'allow' &&
-      (!Array.isArray(rule.approvedFieldIds) || !rule.approvedFieldIds.includes(fieldId))
-    )
-      continue
+    if (rule.documentId !== target.documentId || rule.operation !== target.operation) continue
+    if (!matchesResource(rule, targetResource)) continue
 
     const { subject, effect, condition } = rule
     switch (subject.type) {
