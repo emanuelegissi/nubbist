@@ -1,6 +1,7 @@
+import { decodeCell, text } from '@nubbist/contracts/codecs'
 import { preparePolicy } from '@nubbist/expressions'
 import { expect, test, vi } from 'vitest'
-import { allows } from '../src/access.js'
+import { allows, projectRow } from '../src/access.js'
 
 const managers = { type: 'group', id: 'managers' } as const
 const employees = { type: 'group', id: 'employees' } as const
@@ -214,4 +215,65 @@ test('unrelated field rules cannot grant, deny or run conditions', () => {
     ).toBe(true)
   }
   expect(condition).not.toHaveBeenCalled()
+})
+
+const course = { documentId: courses.documentId, entityId: courses.resource.id }
+
+test('a field-only projection never reads the hidden key or unrequested siblings', () => {
+  const hidden = vi.fn(() => decodeCell(text, 'private'))
+  const read = vi.fn(() => decodeCell(text, 'Safety'))
+  const fields = new Map([
+    ['primary-key', hidden],
+    ['title-id', read],
+    ['notes-id', hidden],
+  ])
+  const notesGrant = { ...direct, ...courseField('notes-id') }
+  const result = projectRow('alice', groups, [fieldGrant, notesGrant], { ...course, fields }, [
+    'primary-key',
+    'title-id',
+    'title-id',
+    'unknown',
+  ])
+  expect(result).toEqual({ 'title-id': { state: 'valid', value: 'Safety' } })
+  expect(read).toHaveBeenCalledOnce()
+  expect(hidden).not.toHaveBeenCalled()
+})
+
+test('row conditions omit denied fields while preserving a readable NULL', () => {
+  const read = vi.fn(() => decodeCell(text, 'Safety'))
+  const fields = new Map([
+    ['title-id', read],
+    ['notes-id', () => decodeCell(text, null)],
+  ])
+  const both = { ...grant, approvedFieldIds: ['title-id', 'notes-id'] }
+  const rules = [both, { ...fieldDeny, condition: () => true }]
+  expect(projectRow('alice', groups, rules, { ...course, fields }, both.approvedFieldIds)).toEqual({
+    'notes-id': { state: 'null' },
+  })
+  expect(read).not.toHaveBeenCalled()
+})
+
+test('no row escapes when no requested field can be read', () => {
+  const read = vi.fn(() => decodeCell(text, 'Safety'))
+  const row = { ...course, fields: new Map([['title-id', read]]) }
+  const update = { ...fieldGrant, operation: 'update' }
+  expect(projectRow('alice', groups, [update], row, ['title-id'])).toBeUndefined()
+  expect(projectRow('alice', groups, [fieldGrant, deny], row, ['title-id'])).toBeUndefined()
+  expect(projectRow('alice', groups, [fieldGrant], row, [])).toBeUndefined()
+  expect(
+    projectRow('alice', groups, [fieldGrant], { ...row, documentId: 'other' }, ['title-id']),
+  ).toBeUndefined()
+  expect(read).not.toHaveBeenCalled()
+})
+
+test('projected cell states omit conversion diagnostics', () => {
+  for (const [stored, state] of [
+    [42n, 'invalid'],
+    [undefined, 'error'],
+  ] as const) {
+    const fields = new Map([['title-id', () => decodeCell(text, stored)]])
+    expect(projectRow('alice', groups, [titleGrant], { ...course, fields }, ['title-id'])).toEqual({
+      'title-id': { state },
+    })
+  }
 })

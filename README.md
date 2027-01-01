@@ -671,6 +671,23 @@ The synthetic caller must refresh these lists and supply current direct
 field bindings. The evaluator does not load saved approvals, project
 live records or issue opaque row handles.
 
+### Authorized row projection
+
+`projectRow` in `apps/server/src/access.ts` takes a synthetic row with
+trusted readers keyed by stable field ID. It checks the `read` operation
+for each distinct requested field before calling its reader. The caller
+must bind the row conditions and readers to the same current row.
+
+A title-only grant can return `{"title-id":{"state":"valid","value":"Safety"}}`
+without reading the primary key or notes. Unknown, unrequested and denied
+fields are omitted. An authorized NULL returns `{"state":"null"}`.
+Invalid and failed cells expose their state without diagnostic details.
+If no requested field is visible, the function returns `undefined` so
+the caller can omit the entire row.
+
+This helper covers scalar values only. Live SQL, paging, row handles and
+the existing test-only course endpoint remain separate.
+
 ### Test-only read-only course query
 
 Normal startup leaves the record query route unregistered. A disposable

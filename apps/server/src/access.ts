@@ -1,3 +1,5 @@
+import type { CellState } from '@nubbist/contracts/codecs'
+
 type Subject = { type: 'authenticated' } | { type: 'user' | 'group'; id: string }
 type Target = {
   documentId: string
@@ -71,4 +73,35 @@ export function allows(
     } else return false
   }
   return granted
+}
+
+type Scalar = string | number | boolean
+type VisibleCell = { state: 'valid'; value: Scalar } | { state: 'null' | 'invalid' | 'error' }
+
+// Trusted readers are bound to one synthetic row, keyed by stable field ID.
+export function projectRow(
+  userId: string,
+  groups: ReadonlySet<string>,
+  rules: readonly Rule[],
+  row: {
+    documentId: string
+    entityId: string
+    fields: ReadonlyMap<string, () => CellState<Scalar>>
+  },
+  requested: readonly string[],
+) {
+  const visible: [string, VisibleCell][] = []
+  for (const id of new Set(requested)) {
+    const read = row.fields.get(id)
+    if (!read) continue
+    const resource = { type: 'field', entityId: row.entityId, id } as const
+    if (!allows(userId, groups, { documentId: row.documentId, resource, operation: 'read' }, rules))
+      continue
+    const cell = read()
+    visible.push([
+      id,
+      cell.state === 'valid' ? { state: 'valid', value: cell.value } : { state: cell.state },
+    ])
+  }
+  return visible.length ? Object.fromEntries(visible) : undefined
 }
