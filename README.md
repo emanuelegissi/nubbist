@@ -739,7 +739,16 @@ the visible page and count unchanged. After the second connection commits
 an assignment removal, the open reader loses that department on its next
 query while retaining any other assignments.
 
-This fixture exercises SQLite visibility between requests. It adds no
+The aggregate test grants access to an enrolment only when the manager
+is assigned to both the course and employee departments. It returns only
+course ID, visible participant count and total minutes. A course with
+only hidden enrolments looks empty, with count zero and a NULL total.
+Removing the Support assignment removes its course and reduces First aid
+from 525 to 510 minutes on the next read. Employee names and private notes
+stay outside the projection.
+
+The fixture uses valid integer minutes and fixed synthetic permissions.
+It exercises SQLite visibility between requests. It adds no
 production route and does not test revocation during an in-flight reply
 or save.
 

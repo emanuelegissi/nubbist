@@ -310,6 +310,9 @@ function managerFixture() {
       (10,1,'Hidden','2027-01-01','2027-01-01'),
       (20,2,'First aid','2027-01-02','2027-01-02'),
       (30,5,'Induction','2027-01-03','2027-01-03');
+    INSERT INTO employees VALUES
+      (11,2,'Ada','private A'),(12,5,'Lee','private B'),(13,1,'Kim','private C');
+    INSERT INTO enrolments VALUES (20,11,510),(20,12,15),(10,13,60);
   `)
   open('initialize').close()
   const reader = open()
@@ -332,7 +335,26 @@ function managerFixture() {
       limit,
     )
   }
-  return { courses, admin }
+  // The fixture grants aggregate access only for managed courses and employees.
+  // Filter children before the outer join so an empty visible course survives.
+  function totals(userId: string) {
+    return reader.query(
+      `
+      WITH managed AS (
+        SELECT department_id FROM main.department_managers WHERE user_id = ?
+      ), visible AS (
+        SELECT e.course_id, e.minutes FROM main.enrolments AS e
+        JOIN main.employees AS p ON p.id = e.employee_id
+        WHERE p.department_id IN managed
+      )
+      SELECT c.id, count(v.course_id) AS participants, sum(v.minutes) AS minutes
+      FROM main.courses AS c LEFT JOIN visible AS v ON v.course_id = c.id
+      WHERE c.department_id IN managed
+      GROUP BY c.id ORDER BY c.id`,
+      userId,
+    )
+  }
+  return { courses, totals, admin }
 }
 
 test('manager assignments scope course lists and direct key reads', () => {
@@ -376,4 +398,39 @@ test('committed revocation immediately affects an open manager reader', () => {
   revoke(5n)
   expect(courses('alice')).toEqual([])
   expect(courses('bob')).toHaveLength(1)
+})
+
+test('manager totals expose only course IDs, visible counts and minutes', () => {
+  const { totals } = managerFixture()
+  expect(totals('alice')).toEqual([
+    { id: 20n, participants: 2n, minutes: 525n },
+    { id: 30n, participants: 0n, minutes: null },
+  ])
+  expect(totals('bob')).toEqual([{ id: 10n, participants: 1n, minutes: 60n }])
+  expect(totals('unassigned')).toEqual([])
+})
+
+test('hidden enrolments cannot affect totals or distinguish an empty course', () => {
+  const { totals, admin } = managerFixture()
+  const alice = totals('alice')
+  const bob = totals('bob')
+  admin.write([{ sql: 'INSERT INTO enrolments VALUES (20,13,90),(30,13,120),(10,11,45)' }])
+  expect(totals('alice')).toEqual(alice)
+  expect(totals('bob')).toEqual(bob)
+  admin.write([{ sql: "INSERT INTO department_managers VALUES ('alice',1)" }])
+  expect(totals('alice')).toEqual([
+    { id: 10n, participants: 2n, minutes: 105n },
+    { id: 20n, participants: 3n, minutes: 615n },
+    { id: 30n, participants: 1n, minutes: 120n },
+  ])
+})
+
+test('removing a department drops its courses and its employees from remaining totals', () => {
+  const { totals, admin } = managerFixture()
+  expect(totals('alice')[0]).toEqual({ id: 20n, participants: 2n, minutes: 525n })
+  admin.write([
+    { sql: "DELETE FROM department_managers WHERE user_id='alice' AND department_id=5" },
+  ])
+  expect(totals('alice')).toEqual([{ id: 20n, participants: 1n, minutes: 510n }])
+  expect(totals('bob')).toEqual([{ id: 10n, participants: 1n, minutes: 60n }])
 })
