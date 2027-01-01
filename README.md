@@ -665,6 +665,25 @@ text `N/A`. The test checks the storage class and range before comparison.
 This is a fixed test query with bound limits and threshold. Production
 SQL translation and live record authorization remain deferred.
 
+### SQLite nullable identity parity
+
+`apps/server/tests/identity-policy.test.ts` compares a fixed parameterized
+SQLite query with the server evaluator on synthetic integer relationship
+keys. SQLite compares INTEGER values directly. The interpreter compares
+canonical decimal strings from the int64 codec so adjacent large keys
+remain distinct.
+
+- `record.assignee_id !== null && record.assignee_id === user.id` requires
+  a non-NULL assignee. Two NULLs cannot establish an assignment.
+- `ISNULL(record.assignee_id)` and `record.assignee_id === null` can
+  explicitly grant access to unassigned rows. Neither requires a user key.
+- An omitted dependency is unavailable. Invalid storage on either side
+  blocks decisions that depend on the comparison, including an otherwise
+  granted request with a conditional denial.
+
+The test covers predicate and decision semantics only. It adds no live
+identity mapping, preview UI or SQL compiler.
+
 ### Approved fields on entity grants
 
 An entity decision checks the operation on the entity alone. For a field

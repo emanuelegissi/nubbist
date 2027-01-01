@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**1 January 2027 · Phase 2 in progress · Next 2.16**
+**1 January 2027 · Phase 2 in progress · Next 2.17**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -17,7 +17,7 @@ Completion here applies to the named increment. Server paths below are
 relative to `apps/server`. Browser specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 645 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 659 Vitest
 tests, production builds and 51 Playwright tests.
 Hosted CI and manual deployment remain unverified.
 
@@ -64,7 +64,8 @@ Hosted CI and manual deployment remain unverified.
 | 2.12 · Field rule precedence | `cf21abb` | [Field decisions](../README.md#approved-fields-on-entity-grants) use one entity-qualified field target. Four new access cases verify denial precedence, conditional grants, sibling and key isolation, and reused IDs. Synthetic bindings only. |
 | 2.13 · Authorized row projection | `807c2a3` | [Synthetic scalar projection](../README.md#authorized-row-projection) in `src/access.ts` checks read access before invoking field readers. Four new tests cover hidden keys, siblings, duplicate requests, NULL, redacted errors and empty projections. No live queries or row handles. |
 | 2.14 · Style dependency authorization | `41293cc` | [Style conditions](../README.md#style-dependency-checks) check all scalar dependencies before reading values. Seven shared Node and Chromium cases plus access and binding regressions cover hidden branches and revocation. No rendering or live queries. The first-owner test timed out once and passed on a full unchanged rerun. |
-| 2.15 · SQLite predicate parity | Working tree | [Duration threshold](../README.md#sqlite-duration-predicate-parity) in `tests/duration-policy.test.ts` compares 240 decisions across two storage modes, 15 values, two thresholds and four rule cases. Fixed test SQL only. |
+| 2.15 · SQLite predicate parity | `5072027` | [Duration threshold](../README.md#sqlite-duration-predicate-parity) in `tests/duration-policy.test.ts` compares 240 decisions across two storage modes, 15 values, two thresholds and four rule cases. Fixed test SQL only. |
+| 2.16 · Nullable key predicate parity | Working tree | [Identity predicates](../README.md#sqlite-nullable-identity-parity) in `tests/identity-policy.test.ts` compare 13 synthetic key pairs and check unavailable inputs and unguarded binding rejection. Fixed SQL only. |
 
 ### Document management limitations
 
@@ -111,7 +112,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.16 · Nullable key predicate parity | Next | Compare guarded identity equality and explicit NULL checks under §8 in SQLite and the server evaluator. Verify missing keys, mismatched storage and denial precedence using synthetic inputs. |
+| 2.17 · Department manager isolation | Next | Use a synthetic §2 course fixture and §8 manager assignments to verify scoped course reads, immediate removal and isolation of visible counts. Keep production routes disabled. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |
