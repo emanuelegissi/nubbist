@@ -299,3 +299,81 @@ test('the final enforcement check rolls back creation if the policy fails to pro
   }
   expect(inspect()).toEqual(before)
 })
+
+// Fixed §2 projection for an admitted manager with approved course ID and title.
+// The harness supplies the stable user ID independently of the requested key.
+function managerFixture() {
+  const { open } = fixture(`
+    INSERT INTO departments VALUES (2,'Operations'),(5,'Support');
+    INSERT INTO department_managers VALUES ('alice',2),('alice',5),('bob',1);
+    INSERT INTO courses VALUES
+      (10,1,'Hidden','2027-01-01','2027-01-01'),
+      (20,2,'First aid','2027-01-02','2027-01-02'),
+      (30,5,'Induction','2027-01-03','2027-01-03');
+  `)
+  open('initialize').close()
+  const reader = open()
+  onTestFinished(() => reader.close())
+  const admin = open()
+  onTestFinished(() => admin.close())
+  function courses(userId: string, id: bigint | null = null, limit = 100) {
+    return reader.query(
+      `
+      SELECT c.id, c.title, count(*) OVER () AS visible
+      FROM main.courses AS c
+      WHERE EXISTS (
+        SELECT 1 FROM main.department_managers AS m
+        WHERE m.user_id = ? AND m.department_id = c.department_id
+      ) AND (? IS NULL OR c.id = ?)
+      ORDER BY c.id LIMIT ?`,
+      userId,
+      id,
+      id,
+      limit,
+    )
+  }
+  return { courses, admin }
+}
+
+test('manager assignments scope course lists and direct key reads', () => {
+  const { courses } = managerFixture()
+  expect(courses('alice')).toEqual([
+    { id: 20n, title: 'First aid', visible: 2n },
+    { id: 30n, title: 'Induction', visible: 2n },
+  ])
+  expect(courses('bob')).toEqual([{ id: 10n, title: 'Hidden', visible: 1n }])
+  expect(courses('unassigned')).toEqual([])
+  expect(courses('alice', 20n)).toEqual([{ id: 20n, title: 'First aid', visible: 1n }])
+  expect(courses('alice', 10n)).toEqual([])
+  expect(courses('alice', 999n)).toEqual([])
+})
+
+test('hidden inserts leave visible course rows and counts unchanged', () => {
+  const { courses, admin } = managerFixture()
+  const before = courses('alice')
+  admin.write([{ sql: "INSERT INTO courses VALUES(15,1,'Private','2027-01-01','2027-01-01')" }])
+  expect(courses('alice')).toEqual(before)
+  expect(courses('alice', null, 1)).toEqual([{ id: 20n, title: 'First aid', visible: 2n }])
+  expect(courses('bob')).toEqual([
+    { id: 10n, title: 'Hidden', visible: 2n },
+    { id: 15n, title: 'Private', visible: 2n },
+  ])
+})
+
+test('committed revocation immediately affects an open manager reader', () => {
+  const { courses, admin } = managerFixture()
+  expect(courses('alice')).toHaveLength(2)
+  const revoke = (department: bigint) =>
+    admin.write([
+      {
+        sql: 'DELETE FROM department_managers WHERE user_id = ? AND department_id = ?',
+        values: ['alice', department],
+      },
+    ])
+  revoke(2n)
+  expect(courses('alice', 20n)).toEqual([])
+  expect(courses('alice')).toEqual([{ id: 30n, title: 'Induction', visible: 1n }])
+  revoke(5n)
+  expect(courses('alice')).toEqual([])
+  expect(courses('bob')).toHaveLength(1)
+})

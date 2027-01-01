@@ -725,6 +725,24 @@ the caller can omit the entire row.
 This helper covers scalar values only. Live SQL, paging, row handles and
 the existing test-only course endpoint remain separate.
 
+### Department manager isolation
+
+The synthetic manager fixture in `apps/server/tests/document.test.ts`
+uses the training schema and two protected connections to the same
+disposable document. It assumes admission and approval to read course IDs
+and titles. A fixed parameterized query checks `department_managers` by
+stable user ID and course department on every list and direct key read.
+
+The query filters before counting and limiting results. A hidden course
+and a missing course both return no rows. Adding a hidden course leaves
+the visible page and count unchanged. After the second connection commits
+an assignment removal, the open reader loses that department on its next
+query while retaining any other assignments.
+
+This fixture exercises SQLite visibility between requests. It adds no
+production route and does not test revocation during an in-flight reply
+or save.
+
 ### Test-only read-only course query
 
 Normal startup leaves the record query route unregistered. A disposable
