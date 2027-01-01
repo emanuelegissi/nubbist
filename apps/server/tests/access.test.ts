@@ -5,35 +5,40 @@ import { allows } from '../src/access.js'
 const managers = { type: 'group', id: 'managers' } as const
 const employees = { type: 'group', id: 'employees' } as const
 const groups = new Set([managers.id, employees.id])
-const grant = { subject: managers, effect: 'allow' } as const
-const deny = { subject: employees, effect: 'deny' } as const
-const direct = { subject: { type: 'user', id: 'alice' }, effect: 'allow' } as const
+const courses = {
+  documentId: 'training',
+  resource: { type: 'entity', id: 'courses' },
+  operation: 'read',
+} as const
+const grant = { ...courses, subject: managers, effect: 'allow' } as const
+const deny = { ...courses, subject: employees, effect: 'deny' } as const
+const direct = { ...courses, subject: { type: 'user', id: 'alice' }, effect: 'allow' } as const
 
 test('only an applicable grant gives access, including for owners', () => {
-  expect(allows('alice', groups, [])).toBe(false)
-  expect(allows('alice', groups, [grant])).toBe(true)
-  expect(allows('alice', new Set(), [direct])).toBe(true)
-  expect(allows('bob', new Set(['owner']), [direct, grant])).toBe(false)
+  expect(allows('alice', groups, courses, [])).toBe(false)
+  expect(allows('alice', groups, courses, [grant])).toBe(true)
+  expect(allows('alice', new Set(), courses, [direct])).toBe(true)
+  expect(allows('bob', new Set(['owner']), courses, [direct, grant])).toBe(false)
   const everyone = { ...grant, subject: { type: 'authenticated' } } as const
-  expect(allows('', groups, [everyone])).toBe(false)
-  expect(allows('bob', new Set(), [everyone])).toBe(true)
+  expect(allows('', groups, courses, [everyone])).toBe(false)
+  expect(allows('bob', new Set(), courses, [everyone])).toBe(true)
 })
 
 test('group denial wins in either order and changing membership takes effect immediately', () => {
   const current = new Set(['managers'])
   const rules = [grant, direct, deny]
-  expect(allows('alice', current, rules)).toBe(true)
+  expect(allows('alice', current, courses, rules)).toBe(true)
   current.add('employees')
-  expect(allows('alice', current, rules)).toBe(false)
-  expect(allows('alice', current, rules.toReversed())).toBe(false)
+  expect(allows('alice', current, courses, rules)).toBe(false)
+  expect(allows('alice', current, courses, rules.toReversed())).toBe(false)
   current.delete('managers')
-  expect(allows('alice', current, [grant])).toBe(false)
+  expect(allows('alice', current, courses, [grant])).toBe(false)
 })
 
 test('unrelated subjects cannot trigger predicate evaluation', () => {
   const condition = vi.fn(() => null)
   expect(
-    allows('bob', new Set(['managers']), [
+    allows('bob', new Set(['managers']), courses, [
       grant,
       { ...deny, condition },
       { ...deny, subject: direct.subject, condition },
@@ -52,9 +57,11 @@ test.each([
     variables: { record: { department: 'number' } },
   })
   const condition = () => predicate({ values: { record: { department } } })
-  expect(allows('alice', groups, [{ ...grant, condition }])).toBe(allowed)
-  expect(allows('alice', groups, [direct, { ...deny, condition }])).toBe(unblocked)
-  expect(allows('alice', groups, [direct, { ...grant, condition }])).toBe(department !== 'N/A')
+  expect(allows('alice', groups, courses, [{ ...grant, condition }])).toBe(allowed)
+  expect(allows('alice', groups, courses, [direct, { ...deny, condition }])).toBe(unblocked)
+  expect(allows('alice', groups, courses, [direct, { ...grant, condition }])).toBe(
+    department !== 'N/A',
+  )
 })
 
 test('missing membership decisions fail closed even after a grant', () => {
@@ -64,6 +71,37 @@ test('missing membership decisions fail closed even after a grant', () => {
   })
   const condition = () => predicate({ values: {} })
   for (const rule of [grant, deny]) {
-    expect(allows('alice', groups, [direct, { ...rule, condition }])).toBe(false)
+    expect(allows('alice', groups, courses, [direct, { ...rule, condition }])).toBe(false)
   }
+})
+
+test.each([
+  { ...courses, documentId: 'archive' },
+  { ...courses, resource: { type: 'field', id: 'courses' } },
+  { ...courses, resource: { type: 'entity', id: 'Courses' } },
+  { ...courses, operation: 'update' },
+] as const)('isolates rules before evaluating conditions for %j', (other) => {
+  const condition = vi.fn(() => true)
+  expect(allows('alice', groups, other, [{ ...grant, condition }])).toBe(false)
+  expect(allows('alice', groups, courses, [grant, { ...deny, ...other, condition }])).toBe(true)
+  expect(condition).not.toHaveBeenCalled()
+})
+
+test('page view grants no access to a widget with the same ID', () => {
+  const page = { ...courses, resource: { type: 'page', id: 'courses' }, operation: 'view' } as const
+  const rules = [{ ...grant, ...page }]
+  expect(allows('alice', groups, page, rules)).toBe(true)
+  expect(
+    allows('alice', groups, { ...page, resource: { type: 'widget', id: 'courses' } }, rules),
+  ).toBe(false)
+  expect(allows('alice', groups, courses, rules)).toBe(false)
+})
+
+test('missing target identifiers cannot match equally incomplete rules', () => {
+  for (const target of [
+    { ...courses, documentId: '' },
+    { ...courses, resource: { ...courses.resource, id: '' } },
+    { ...courses, operation: '' },
+  ])
+    expect(allows('alice', groups, target, [{ ...grant, ...target }])).toBe(false)
 })

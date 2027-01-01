@@ -623,9 +623,16 @@ migration, restart, revocations and audit rollback.
 
 The internal `allows` function in `apps/server/src/access.ts` evaluates
 synthetic rules for one admitted user. The caller supplies complete current
-group membership and rules for a single document, resource, operation and
-row. The evaluator skips unrelated users and groups before evaluating
-conditions. An authenticated-user rule applies to every admitted user.
+group membership, the requested target and rules with conditions bound to
+the current context. Each rule must match the document ID, resource type,
+stable resource ID and operation exactly. An empty document ID, resource
+ID or operation denies access. A page `view` grant cannot authorize a
+widget with the same ID or a read of the underlying entity.
+
+The evaluator checks the target and subject before running any condition.
+An authenticated-user rule applies to every admitted user on the matching
+target. The synthetic caller supplies trusted operation names. The evaluator
+does not validate persisted rules or resolve a page's dependencies.
 
 | Applicable condition | Allow rule | Deny rule |
 |---|---|---|

@@ -1,20 +1,35 @@
 type Subject = { type: 'authenticated' } | { type: 'user' | 'group'; id: string }
-type Rule = {
+type Target = {
+  documentId: string
+  resource: { type: 'page' | 'widget' | 'action' | 'entity' | 'field'; id: string }
+  operation: string
+}
+type Rule = Target & {
   subject: Subject
   effect: 'allow' | 'deny'
   condition?: () => boolean | null
 }
 
 // Synthetic only. The caller supplies one admitted principal, complete group
-// membership and rules scoped to one document, resource, operation and row.
+// membership and conditions bound to the current evaluation context.
 export function allows(
   userId: string,
   groups: ReadonlySet<string>,
+  target: Target,
   rules: readonly Rule[],
 ): boolean {
-  if (!userId) return false
+  if (!userId || !target.documentId || !target.resource.id || !target.operation) return false
   let granted = false
-  for (const { subject, effect, condition } of rules) {
+  for (const rule of rules) {
+    if (
+      rule.documentId !== target.documentId ||
+      rule.resource.type !== target.resource.type ||
+      rule.resource.id !== target.resource.id ||
+      rule.operation !== target.operation
+    )
+      continue
+
+    const { subject, effect, condition } = rule
     switch (subject.type) {
       case 'user':
         if (subject.id !== userId) continue
