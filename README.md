@@ -1105,7 +1105,7 @@ exclude fallback functions.
 
 ### Restricted policy expressions
 
-Use `preparePolicy(source, schema)` for synthetic predicate tests. Ordinary
+Use `preparePolicy(source, schema)` for synthetic row predicates. Ordinary
 `prepare` retains the full formula language. The policy evaluator returns
 true, false or NULL and throws on invalid dependencies. It cannot grant
 access. Live membership resolution, server enforcement and SQL translation
@@ -1132,6 +1132,25 @@ assigned({ values: { record: { assignee_id: 11 }, user: { id: 11 } } }) // true
   results separately for grants and denials.
 - Binding rejects other operations even in inactive branches, including
   draft access, lookups, aggregates, fallback handlers and capability calls.
+
+#### Page predicate scope
+
+For a page `view` condition, the trusted caller must choose page scope
+when binding. Omitting the third argument preserves row scope.
+
+```ts
+const canView = preparePolicy('user.id === "alice" && INGROUP("g1")', {
+  variables: { user: { id: 'string' } },
+  approvedGroupIds: new Set(['g1']),
+}, 'page')
+canView({ values: { user: { id: 'alice' } }, memberships: { g1: true } })
+```
+
+Page predicates can use declared identity fields and approved group checks
+before any widget or row loads. Binding rejects record, draft, widget and
+browser inputs even in skipped branches and even if the schema contains
+those fields. These tests use synthetic identity and membership. Live
+navigation, route checks and relationship membership remain deferred.
 
 #### Synthetic group membership
 
@@ -1221,7 +1240,7 @@ tracking, a formula editor and extensible functions remain deferred.
 
 ### Verification and performance
 
-`npm run check` compares 149 formula values, 68 formula errors and 29 policy
+`npm run check` compares 149 formula values, 68 formula errors and 40 policy
 outcomes in Node and
 headless Chromium using a standalone test bundle. jsep's declarations
 use a CommonJS export assignment. The package checks its implementation

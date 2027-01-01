@@ -3,6 +3,7 @@ import {
   ExpressionError,
   failed,
   prepare,
+  preparePolicy,
   type Row,
   type Scalar,
   type Schema,
@@ -286,6 +287,24 @@ export const errors = [
   ['1 / 1e-320', 'calculation'],
   ['"x"'.repeat(350), 'limit'],
 ] as const
+
+export const pagePolicies = [
+  ['user.id === 11 && INGROUP("g1")', true],
+  ['user.id === 11 && INGROUP("g2")', false],
+  ['!INGROUP("g3")', { error: 'unavailable' }],
+  ['true || INGROUP("unknown")', { error: 'binding' }],
+  ['record.department_id === 1', { error: 'binding' }],
+  ['true || ISNULL(record.notes)', { error: 'binding' }],
+  ['false && draft.hours > 0', { error: 'binding' }],
+  ['true || newRecord.title === ""', { error: 'binding' }],
+  ['false && value === 0', { error: 'binding' }],
+  ['user.id === 11 || widget.selected', { error: 'binding' }],
+  ['true || HASPERMISSION("read")', { error: 'binding' }],
+] as const
+
+export function pageOutcome(source: string) {
+  return outcome(source, (expression, schema) => preparePolicy(expression, schema, 'page'))
+}
 
 export const policies = [
   ['INGROUP("g1") && record.department_id === 1', true],

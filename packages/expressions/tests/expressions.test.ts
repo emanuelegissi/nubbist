@@ -1,6 +1,15 @@
 import { ExpressionError, failed, prepare, preparePolicy, type Row } from '@nubbist/expressions'
 import { expect, test, vi } from 'vitest'
-import { context, errors, examples, outcome, policies, schema } from './examples.ts'
+import {
+  context,
+  errors,
+  examples,
+  outcome,
+  pageOutcome,
+  pagePolicies,
+  policies,
+  schema,
+} from './examples.ts'
 
 test.each(examples)('%s', (source, expected) => {
   expect(outcome(source)).toEqual(expected)
@@ -269,4 +278,8 @@ test('a bound group check reads fresh trusted decisions on every evaluation', ()
   expect(() => check({ values: {}, memberships: JSON.parse('{"g1":1}') })).toThrow('invalid')
   expect(() => preparePolicy(source, { variables: {} })).toThrow('binding')
   expect(() => prepare(source, schema)).toThrow('binding')
+})
+
+test.each(pagePolicies)('page policy: %s', (source, expected) => {
+  expect(pageOutcome(source)).toEqual(expected)
 })

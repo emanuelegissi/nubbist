@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**1 January 2027 · Phase 2 in progress · Next 2.10**
+**1 January 2027 · Phase 2 in progress · Next 2.11**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -17,7 +17,7 @@ Completion here applies to the named increment. Server paths below are
 relative to `apps/server`. Browser specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 609 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 621 Vitest
 tests, production builds and 51 Playwright tests.
 Hosted CI and manual deployment remain unverified.
 
@@ -58,7 +58,8 @@ Hosted CI and manual deployment remain unverified.
 | 2.6 · Expression contexts | `bcbe021` | [Restricted predicates](../README.md#restricted-policy-expressions) bind only approved operations, require guarded field equality and check all dependencies. Node and Chromium agree on 21 policy and 217 formula cases. No SQL or runtime authorization. |
 | 2.7 · Group membership predicates | `d43ffa4` | [Synthetic membership](../README.md#synthetic-group-membership) binds approved group IDs and requires fresh explicit Boolean decisions. Tests cover revocation and missing inputs. Node and Chromium agree on 29 policy and 217 formula cases. No live enforcement. |
 | 2.8 · Ordinary access decisions | `c7b6ce5` | [Decision rules](../README.md#ordinary-access-decisions) in `src/access.ts` and eight cases in `tests/access.test.ts` verify default denial, subject matching, group changes, precedence, NULL and failed predicates. Synthetic preselected rules only. |
-| 2.9 · Resource and operation matching | Working tree | `src/access.ts` matches document, resource kind, stable ID and operation before conditions. Six new cases in `tests/access.test.ts` cover unrelated grants and denials, page isolation and empty targets. Synthetic rules only. |
+| 2.9 · Resource and operation matching | `f863570` | `src/access.ts` matches document, resource kind, stable ID and operation before conditions. Six new cases in `tests/access.test.ts` cover unrelated grants and denials, page isolation and empty targets. Synthetic rules only. |
+| 2.10 · Page predicate scope | Working tree | [Page scope](../README.md#page-predicate-scope) limits policy inputs to identity and approved groups. Eleven shared Node and Chromium cases and a server test cover inactive branches and page decisions without a row. Synthetic only. |
 
 ### Document management limitations
 
@@ -105,7 +106,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.10 · Page predicate scope | Next | Restrict synthetic page `view` conditions to trusted identity and approved group inputs under §8. Reject record and draft dependencies even in inactive branches. Defer live navigation and routes. |
+| 2.11 · Approved entity fields | Next | Bind synthetic entity grants to approved field IDs per operation under §8. Verify new and remapped fields stay private and approvals cannot cross grants. Keep live queries and persistence separate. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |

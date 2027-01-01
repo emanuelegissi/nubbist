@@ -1,8 +1,12 @@
 // Fixed test entry bundled for Chromium and executed directly by Node.
 import { preparePolicy } from '@nubbist/expressions'
-import { errors, examples, outcome, policies } from './examples.ts'
+import { errors, examples, outcome, pageOutcome, pagePolicies, policies } from './examples.ts'
 
 const results = [...examples, ...errors].map(([source]) => outcome(source))
 console.log(
-  JSON.stringify([...results, ...policies.map(([source]) => outcome(source, preparePolicy))]),
+  JSON.stringify([
+    ...results,
+    ...policies.map(([source]) => outcome(source, preparePolicy)),
+    ...pagePolicies.map(([source]) => pageOutcome(source)),
+  ]),
 )

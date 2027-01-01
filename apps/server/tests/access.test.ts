@@ -105,3 +105,25 @@ test('missing target identifiers cannot match equally incomplete rules', () => {
   ])
     expect(allows('alice', groups, target, [{ ...grant, ...target }])).toBe(false)
 })
+
+test('page view conditions need only identity and current membership before any row loads', () => {
+  const page = { ...courses, resource: { type: 'page', id: 'courses' }, operation: 'view' } as const
+  const check = preparePolicy(
+    'user.id === "alice" && INGROUP("managers")',
+    {
+      variables: { user: { id: 'string' } },
+      approvedGroupIds: new Set(['managers']),
+    },
+    'page',
+  )
+  function view(id: string, current: Set<string>) {
+    const condition = () =>
+      check({ values: { user: { id } }, memberships: { managers: current.has('managers') } })
+    return allows(id, current, page, [
+      { ...page, subject: { type: 'authenticated' }, effect: 'allow', condition },
+    ])
+  }
+  expect(view('alice', groups)).toBe(true)
+  expect(view('bob', groups)).toBe(false)
+  expect(view('alice', new Set())).toBe(false)
+})

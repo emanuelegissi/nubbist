@@ -13,4 +13,5 @@ export declare function prepare(source: string, schema: Schema): (context: Conte
 export declare function preparePolicy(
   source: string,
   schema: Schema,
+  scope?: 'row' | 'page',
 ): (context: Context) => boolean | null

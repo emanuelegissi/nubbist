@@ -48,14 +48,15 @@ function bounded(value: unknown): readonly Row[] {
 
 // Bind the complete tree before any context value or provider is read.
 // Each term pairs a static type with a fixed interpreter operation.
-export const prepare: typeof publicPrepare = (source, schema) => compile(source, schema, false)
+export const prepare: typeof publicPrepare = (source, schema) => compile(source, schema, 'formula')
 
-export function preparePolicy(source: string, schema: Schema) {
-  const evaluate = compile(source, schema, true)
+export function preparePolicy(source: string, schema: Schema, scope: 'row' | 'page' = 'row') {
+  if (scope !== 'row' && scope !== 'page') reject('binding')
+  const evaluate = compile(source, schema, scope)
   return (context: Context) => evaluate(context) as boolean | null
 }
 
-function compile(source: string, schema: Schema, policy: boolean) {
+function compile(source: string, schema: Schema, scope: 'formula' | 'row' | 'page') {
   function variable(key: string) {
     if (!['record', 'draft', 'newRecord', 'user', 'value'].includes(key)) reject('binding')
     return own(schema.variables, key)
@@ -283,7 +284,8 @@ function compile(source: string, schema: Schema, policy: boolean) {
   function policyField(node: Node) {
     const { object, key } = member(node)
     const root = name(object)
-    if (node.optional || (root !== 'record' && root !== 'user')) reject('binding')
+    const allowed = root === 'user' || (scope === 'row' && root === 'record')
+    if (node.optional || !allowed) reject('binding')
     return `${root}.${key}`
   }
 
@@ -355,6 +357,7 @@ function compile(source: string, schema: Schema, policy: boolean) {
   }
 
   const tree = parse(source)
+  const policy = scope !== 'formula'
   const root = policy ? predicate(tree) : bind(tree)
   if (policy && root.type !== 'boolean') reject('type')
   return ({ values, provider, memberships }: Context) => {
