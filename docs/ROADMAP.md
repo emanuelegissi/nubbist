@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**1 January 2027 · Phase 2 in progress · Next 2.14**
+**1 January 2027 · Phase 2 in progress · Next 2.15**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -17,7 +17,7 @@ Completion here applies to the named increment. Server paths below are
 relative to `apps/server`. Browser specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 633 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 643 Vitest
 tests, production builds and 51 Playwright tests.
 Hosted CI and manual deployment remain unverified.
 
@@ -62,7 +62,8 @@ Hosted CI and manual deployment remain unverified.
 | 2.10 · Page predicate scope | `5aec13c` | [Page scope](../README.md#page-predicate-scope) limits policy inputs to identity and approved groups. Eleven shared Node and Chromium cases and a server test cover inactive branches and page decisions without a row. Synthetic only. |
 | 2.11 · Approved entity fields | `ec68225` | [Entity field approvals](../README.md#approved-fields-on-entity-grants) in `src/access.ts` require a matching grant with the field ID. Four access and inspection cases cover grant isolation, denial, remapping and reapproval. Synthetic callers supply current retained IDs per grant. |
 | 2.12 · Field rule precedence | `cf21abb` | [Field decisions](../README.md#approved-fields-on-entity-grants) use one entity-qualified field target. Four new access cases verify denial precedence, conditional grants, sibling and key isolation, and reused IDs. Synthetic bindings only. |
-| 2.13 · Authorized row projection | Working tree | [Synthetic scalar projection](../README.md#authorized-row-projection) in `src/access.ts` checks read access before invoking field readers. Four new tests cover hidden keys, siblings, duplicate requests, NULL, redacted errors and empty projections. No live queries or row handles. |
+| 2.13 · Authorized row projection | `807c2a3` | [Synthetic scalar projection](../README.md#authorized-row-projection) in `src/access.ts` checks read access before invoking field readers. Four new tests cover hidden keys, siblings, duplicate requests, NULL, redacted errors and empty projections. No live queries or row handles. |
+| 2.14 · Style dependency authorization | Working tree | [Style conditions](../README.md#style-dependency-checks) check all scalar dependencies before reading values. Seven shared Node and Chromium cases plus access and binding regressions cover hidden branches and revocation. No rendering or live queries. The first-owner test timed out once and passed on a full unchanged rerun. |
 
 ### Document management limitations
 
@@ -109,7 +110,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.14 · Style dependency authorization | Next | Verify §8 synthetic style conditions cannot use denied fields, even in inactive branches. Skip rules with forbidden dependencies before evaluation. Defer rendering and live queries. |
+| 2.15 · SQLite predicate parity | Next | Compare one parameterized whole-minute duration threshold against the §8 evaluator using synthetic SQLite storage classes. Verify NULL, mixed values, invalid ranges and denial behavior before expanding SQL support. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |

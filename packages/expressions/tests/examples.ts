@@ -4,6 +4,7 @@ import {
   failed,
   prepare,
   preparePolicy,
+  prepareStyle,
   type Row,
   type Scalar,
   type Schema,
@@ -345,4 +346,22 @@ export function outcome(source: string, compile: typeof prepare = prepare) {
     if (error instanceof ExpressionError) return { error: error.code }
     throw error
   }
+}
+
+export const styles = [
+  ['record.durationSeconds > 8 * 3600', true],
+  ['record.durationSeconds > 9 * 3600', false],
+  ['record.notes === "private"', false],
+  ['true || ISNULL(record.notes)', false],
+  ['true ? true : record.notes === "private"', false],
+  ['record.durationSeconds > 0 && record.notes === null', false],
+  ['record.durationSeconds / 0 > 0', false],
+] as const
+
+export function styleOutcome(source: string) {
+  const match = prepareStyle(source, { durationSeconds: 'number', notes: 'string' })
+  return match(
+    (name) => name === 'durationSeconds',
+    (name) => (name === 'durationSeconds' ? 30600 : 'private'),
+  )
 }

@@ -1212,6 +1212,23 @@ decisions raise `unavailable`, even under negation or in a skipped branch.
 Only the restricted interpreter accepts `INGROUP`. Policies still exclude
 `HASPERMISSION`.
 
+### Style dependency checks
+
+`prepareStyle(source, fields)` binds a Boolean condition against declared
+scalar fields on `record`. It collects the field names in every branch.
+For example, `record.durationSeconds > 8 * 3600` matches a 510-minute
+enrolment when the duration is readable.
+
+Call the resulting function with `canRead` and `readField` for the same
+current row. The trusted caller maps names to stable field IDs and checks
+effective permissions, including widget restrictions. Each evaluation checks
+access before reading any values. Even `true || ISNULL(record.notes)` skips
+the style if notes are private. Permissions and results are never cached.
+
+Unknown fields and unsupported expressions fail at binding. Denied access,
+runtime failures and NULL results produce no match. The synthetic helper
+does not render styles, resolve relationships or query live documents.
+
 ### Text operations
 
 `record.full_name.trim().toLowerCase().includes("rossi")` trims whitespace
@@ -1282,8 +1299,8 @@ tracking, a formula editor and extensible functions remain deferred.
 
 ### Verification and performance
 
-`npm run check` compares 149 formula values, 68 formula errors and 40 policy
-outcomes in Node and
+`npm run check` compares 149 formula values, 68 formula errors, 40 policy
+outcomes and 7 style outcomes in Node and
 headless Chromium using a standalone test bundle. jsep's declarations
 use a CommonJS export assignment. The package checks its implementation
 with TypeScript's Preserve module mode and exposes a parser-independent

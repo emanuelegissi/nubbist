@@ -1,5 +1,5 @@
 import { decodeCell, text } from '@nubbist/contracts/codecs'
-import { preparePolicy } from '@nubbist/expressions'
+import { preparePolicy, prepareStyle } from '@nubbist/expressions'
 import { expect, test, vi } from 'vitest'
 import { allows, projectRow } from '../src/access.js'
 
@@ -276,4 +276,22 @@ test('projected cell states omit conversion diagnostics', () => {
       'title-id': { state },
     })
   }
+})
+
+test('style dependencies require current read access even when the branch would be skipped', () => {
+  const match = prepareStyle('record.title === "Safety" || record.notes === "private"', {
+    title: 'string',
+    notes: 'string',
+  })
+  const both = { ...grant, approvedFieldIds: ['title-id', 'notes-id'] }
+  const notesDeny = { ...deny, ...courseField('notes-id') }
+  const current = new Set(['managers'])
+  const canRead = (name: string) =>
+    allows('alice', current, courseField(`${name}-id`), [both, notesDeny])
+  const read = vi.fn((name: string) => (name === 'title' ? 'Safety' : 'private'))
+  expect(match(canRead, read)).toBe(true)
+  read.mockClear()
+  current.add('employees')
+  expect(match(canRead, read)).toBe(false)
+  expect(read).not.toHaveBeenCalled()
 })

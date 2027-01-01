@@ -2,7 +2,7 @@ import type { ObjectExpression } from '@jsep-plugin/object'
 import type jsep from 'jsep'
 import { binary, scalarCall, textMember, unary } from './operations.ts'
 import { decimal, member, type Node, name, parse } from './parse.ts'
-import type { prepare as publicPrepare } from './public.d.ts'
+import type { prepare as publicPrepare, prepareStyle as publicPrepareStyle } from './public.d.ts'
 import {
   type Context,
   checked,
@@ -56,7 +56,28 @@ export function preparePolicy(source: string, schema: Schema, scope: 'row' | 'pa
   return (context: Context) => evaluate(context) as boolean | null
 }
 
-function compile(source: string, schema: Schema, scope: 'formula' | 'row' | 'page') {
+// Bind the entire condition once. Never cache row-specific permissions or results.
+export const prepareStyle: typeof publicPrepareStyle = (source, fields) => {
+  const dependencies = new Set<string>()
+  const evaluate = compile(source, { variables: { record: fields } }, { dependencies })
+  return (canRead, readField) => {
+    try {
+      for (const key of dependencies) if (canRead(key) !== true) return false
+      const record = Object.fromEntries<Row[string]>(
+        [...dependencies].map((key) => [key, readField(key)]),
+      )
+      return evaluate({ values: { record } }) === true
+    } catch {
+      return false
+    }
+  }
+}
+
+function compile(
+  source: string,
+  schema: Schema,
+  scope: 'formula' | 'row' | 'page' | { dependencies: Set<string> },
+) {
   function variable(key: string) {
     if (!['record', 'draft', 'newRecord', 'user', 'value'].includes(key)) reject('binding')
     return own(schema.variables, key)
@@ -65,9 +86,13 @@ function compile(source: string, schema: Schema, scope: 'formula' | 'row' | 'pag
   function field(node: Node) {
     const { object, key } = member(node)
     const root = name(object)
-    const scope = variable(root)
-    if (typeof scope === 'string') reject('type')
-    const type = own(scope, key)
+    const fields = variable(root)
+    if (typeof fields === 'string') reject('type')
+    const type = own(fields, key)
+    if (typeof scope === 'object') {
+      if (typeof type !== 'string') reject('binding')
+      scope.dependencies.add(key)
+    }
     return {
       type,
       get(run: Run) {
@@ -357,9 +382,9 @@ function compile(source: string, schema: Schema, scope: 'formula' | 'row' | 'pag
   }
 
   const tree = parse(source)
-  const policy = scope !== 'formula'
+  const policy = scope === 'row' || scope === 'page'
   const root = policy ? predicate(tree) : bind(tree)
-  if (policy && root.type !== 'boolean') reject('type')
+  if (scope !== 'formula' && root.type !== 'boolean') reject('type')
   return ({ values, provider, memberships }: Context) => {
     let budget = 1024
     const run: Run = {

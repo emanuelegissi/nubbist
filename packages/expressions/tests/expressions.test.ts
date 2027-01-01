@@ -1,4 +1,11 @@
-import { ExpressionError, failed, prepare, preparePolicy, type Row } from '@nubbist/expressions'
+import {
+  ExpressionError,
+  failed,
+  prepare,
+  preparePolicy,
+  prepareStyle,
+  type Row,
+} from '@nubbist/expressions'
 import { expect, test, vi } from 'vitest'
 import {
   context,
@@ -9,6 +16,8 @@ import {
   pagePolicies,
   policies,
   schema,
+  styleOutcome,
+  styles,
 } from './examples.ts'
 
 test.each(examples)('%s', (source, expected) => {
@@ -282,4 +291,36 @@ test('a bound group check reads fresh trusted decisions on every evaluation', ()
 
 test.each(pagePolicies)('page policy: %s', (source, expected) => {
   expect(pageOutcome(source)).toEqual(expected)
+})
+
+test.each(styles)('style: %s', (source, expected) => {
+  expect(styleOutcome(source)).toBe(expected)
+})
+
+test('style conditions check every dependency before reading any value', () => {
+  const match = prepareStyle('record.a > 0 || record.b > 0', { a: 'number', b: 'number' })
+  const read = vi.fn(() => 1)
+  expect(match((key) => key === 'a', read)).toBe(false)
+  expect(
+    match(() => {
+      throw new Error('unavailable')
+    }, read),
+  ).toBe(false)
+  expect(read).not.toHaveBeenCalled()
+  expect(
+    match(
+      () => true,
+      () => null,
+    ),
+  ).toBe(false)
+})
+
+test('style binding requires a Boolean result and declared record scalars', () => {
+  for (const source of [
+    'record.a',
+    'true || draft.a > 0',
+    'true || record.hidden > 0',
+    'employees.exists({id:11})',
+  ])
+    expect(() => prepareStyle(source, { a: 'number' })).toThrow(ExpressionError)
 })
