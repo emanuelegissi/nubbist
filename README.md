@@ -647,6 +647,24 @@ For example, a Managers grant permits access when Employees has no rule.
 An Employees denial blocks a member of both groups. Owners follow the same
 ordinary rules. No runtime route uses this evaluator yet.
 
+### SQLite duration predicate parity
+
+`apps/server/tests/duration-policy.test.ts` compares a parameterized SQLite
+threshold with the shared duration codec, `preparePolicy` and `allows`.
+The fixture uses both an ordinary untyped column and STRICT ANY to preserve
+mixed storage classes. SQLite evaluates `minutes > 480` as true for the
+text `N/A`. The test checks the storage class and range before comparison.
+
+- Only INTEGER minutes convertible to safe integer seconds are valid numbers.
+  The codec supports signed durations. The training table separately
+  requires positive minutes.
+- NULL produces an unknown comparison. It cannot grant access or clear a
+  relevant denial. Invalid storage blocks the decision even under negation
+  or a Boolean OR with a true branch.
+
+This is a fixed test query with bound limits and threshold. Production
+SQL translation and live record authorization remain deferred.
+
 ### Approved fields on entity grants
 
 An entity decision checks the operation on the entity alone. For a field
