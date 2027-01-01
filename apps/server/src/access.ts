@@ -7,6 +7,8 @@ type Target = {
 type Rule = Target & {
   subject: Subject
   effect: 'allow' | 'deny'
+  // Only IDs retained by compareSchema for this grant and operation.
+  approvedFieldIds?: readonly string[]
   condition?: () => boolean | null
 }
 
@@ -15,10 +17,12 @@ type Rule = Target & {
 export function allows(
   userId: string,
   groups: ReadonlySet<string>,
-  target: Target,
+  target: Target & { fieldId?: string },
   rules: readonly Rule[],
 ): boolean {
   if (!userId || !target.documentId || !target.resource.id || !target.operation) return false
+  const { fieldId } = target
+  if (fieldId !== undefined && (!fieldId || target.resource.type !== 'entity')) return false
   let granted = false
   for (const rule of rules) {
     if (
@@ -26,6 +30,14 @@ export function allows(
       rule.resource.type !== target.resource.type ||
       rule.resource.id !== target.resource.id ||
       rule.operation !== target.operation
+    )
+      continue
+
+    // Entity denials cover every field. Never pool approvals across grants.
+    if (
+      fieldId !== undefined &&
+      rule.effect === 'allow' &&
+      (!Array.isArray(rule.approvedFieldIds) || !rule.approvedFieldIds.includes(fieldId))
     )
       continue
 

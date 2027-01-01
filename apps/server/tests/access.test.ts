@@ -127,3 +127,33 @@ test('page view conditions need only identity and current membership before any 
   expect(view('bob', groups)).toBe(false)
   expect(view('alice', new Set())).toBe(false)
 })
+
+const title = { ...courses, fieldId: 'title-id' }
+const titleGrant = { ...grant, approvedFieldIds: [title.fieldId] }
+
+test('an entity grant alone exposes no fields', () => {
+  expect(allows('alice', groups, title, [grant])).toBe(false)
+  expect(
+    allows('alice', groups, title, [{ ...grant, approvedFieldIds: JSON.parse('"title-id"') }]),
+  ).toBe(false)
+  expect(allows('alice', groups, title, [titleGrant])).toBe(true)
+  expect(allows('alice', groups, { ...courses, fieldId: 'notes-id' }, [titleGrant])).toBe(false)
+  expect(allows('alice', groups, { ...courses, fieldId: '' }, [grant])).toBe(false)
+})
+
+test('field approvals stay with the matching subject, operation and row condition', () => {
+  const update = { ...title, operation: 'update' }
+  const conditional = { ...titleGrant, condition: () => false }
+  const rules = [titleGrant, direct, { ...direct, operation: 'update' }]
+  expect(allows('alice', new Set(), title, rules)).toBe(false)
+  expect(allows('alice', groups, update, rules)).toBe(false)
+  expect(allows('alice', groups, title, [conditional, direct])).toBe(false)
+  expect(allows('alice', groups, title, [titleGrant, deny])).toBe(false)
+})
+
+test('an unrelated field grant cannot trigger a failing condition', () => {
+  const condition = vi.fn(() => null)
+  const notes = { ...grant, approvedFieldIds: ['notes-id'], condition }
+  expect(allows('alice', groups, title, [notes, titleGrant])).toBe(true)
+  expect(condition).not.toHaveBeenCalled()
+})

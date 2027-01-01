@@ -646,6 +646,24 @@ For example, a Managers grant permits access when Employees has no rule.
 An Employees denial blocks a member of both groups. Owners follow the same
 ordinary rules. No runtime route uses this evaluator yet.
 
+### Approved fields on entity grants
+
+An entity decision without a field ID checks the operation on the entity
+alone. For each requested field, pass its stable `fieldId` alongside the
+entity target. The same grant must match the subject, document, entity,
+operation and row condition and include that ID in `approvedFieldIds`.
+Missing or empty approval lists expose no fields. An applicable entity
+denial blocks every field.
+
+The synthetic caller supplies the IDs retained by `compareSchema` for
+each grant and operation using the current bindings. For example, changing
+a binding from `courses.title` to `courses.notes` removes its approval even
+when the field ID stays the same. Approval for reading a field cannot be
+reused to update it.
+
+The evaluator trusts the caller to refresh these lists. It does not load
+saved approvals, combine separate field rules or project live records.
+
 ### Test-only read-only course query
 
 Normal startup leaves the record query route unregistered. A disposable

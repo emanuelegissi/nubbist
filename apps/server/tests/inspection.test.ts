@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished, test } from 'vitest'
+import { allows } from '../src/access.js'
 import { compareSchema } from '../src/comparison.js'
 import { openHome } from '../src/home.js'
 import { inspectSchema, type SchemaReport } from '../src/inspection.js'
@@ -383,4 +384,29 @@ test('ambiguous reports fail closed and reserved sources never retain approval',
   )
   const duplicate = { sources: [...report.sources, ...report.sources] }
   expect(() => compareSchema(report, duplicate, [], [])).toThrow('ambiguous_schema')
+})
+
+test('entity field access follows retained bindings through remapping and explicit review', () => {
+  const report = inspect(courses)
+  const notes = { ...titleBinding, column: 'notes' }
+  const target = {
+    documentId: 'training',
+    resource: { type: 'entity', id: 'courses' },
+    operation: 'read',
+  } as const
+  function readable(approved: (typeof titleBinding)[], current: typeof titleBinding) {
+    const { retained } = compareSchema(report, report, approved, [current])
+    return allows('alice', new Set(), { ...target, fieldId: current.fieldId }, [
+      {
+        ...target,
+        subject: { type: 'authenticated' },
+        effect: 'allow',
+        approvedFieldIds: retained,
+      },
+    ])
+  }
+  expect(readable([titleBinding], titleBinding)).toBe(true)
+  expect(readable([titleBinding], { ...notes, fieldId: 'new' })).toBe(false)
+  expect(readable([titleBinding], notes)).toBe(false)
+  expect(readable([notes], notes)).toBe(true)
 })
