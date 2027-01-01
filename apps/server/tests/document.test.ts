@@ -379,6 +379,21 @@ function managerFixture() {
       offset,
     )
   }
+  // The caller has approval for employee IDs and names. Resolve the whole
+  // visible roster in one query, independently of access to the course alone.
+  function labels(userId: string, courseId: bigint) {
+    return reader.query(
+      `${managed}
+      SELECT p.id, p.full_name AS label
+      FROM main.enrolments AS e
+      JOIN main.courses AS c ON c.id = e.course_id
+      JOIN main.employees AS p ON p.id = e.employee_id
+      WHERE e.course_id = ? AND c.department_id IN managed AND p.department_id IN managed
+      ORDER BY p.id`,
+      userId,
+      courseId,
+    )
+  }
   // The fixture grants aggregate access only for managed courses and employees.
   // Filter children before the outer join so an empty visible course survives.
   function totals(userId: string) {
@@ -401,7 +416,7 @@ function managerFixture() {
       employees: employees(userId, departmentId),
     }
   }
-  return { courses, totals, admin, departments, filtered }
+  return { courses, totals, admin, departments, filtered, labels }
 }
 
 test('manager assignments scope course lists and direct key reads', () => {
@@ -571,4 +586,44 @@ test('a stale department selection stays empty until cleared after revocation', 
   expect(filtered('alice', 5n)).toEqual({ courses: [], employees: [] })
   expect(filtered('alice', null)).toEqual(retained)
   expect(filtered('unassigned', null)).toEqual({ courses: [], employees: [] })
+})
+
+test('roster labels distinguish equal names by authorized ID and omit private notes', () => {
+  const { labels, admin } = managerFixture()
+  admin.write([
+    { sql: "INSERT INTO employees VALUES (14,2,'Ada','private D')" },
+    { sql: 'INSERT INTO enrolments VALUES (20,14,30)' },
+  ])
+  expect(labels('alice', 20n)).toEqual([
+    { id: 11n, label: 'Ada' },
+    { id: 12n, label: 'Lee' },
+    { id: 14n, label: 'Ada' },
+  ])
+  expect(labels('alice', 30n)).toEqual([])
+})
+
+test('a visible course or employee alone cannot reveal an enrolment label', () => {
+  const { labels, admin } = managerFixture()
+  admin.write([{ sql: 'INSERT INTO enrolments VALUES (20,13,90),(10,11,45)' }])
+  expect(labels('alice', 20n)).toEqual([
+    { id: 11n, label: 'Ada' },
+    { id: 12n, label: 'Lee' },
+  ])
+  expect(labels('bob', 10n)).toEqual([{ id: 13n, label: 'Kim' }])
+  expect(labels('alice', 10n)).toEqual([])
+  expect(labels('bob', 20n)).toEqual([])
+  expect(labels('unassigned', 20n)).toEqual([])
+  expect(labels('alice', 999n)).toEqual([])
+})
+
+test('repeated roster reads recheck both assignments after revocation', () => {
+  const { labels, admin } = managerFixture()
+  admin.write([{ sql: 'INSERT INTO enrolments VALUES (30,11,45)' }])
+  expect(labels('alice', 20n)).toHaveLength(2)
+  expect(labels('alice', 30n)).toEqual([{ id: 11n, label: 'Ada' }])
+  admin.write([
+    { sql: "DELETE FROM department_managers WHERE user_id='alice' AND department_id=5" },
+  ])
+  expect(labels('alice', 20n)).toEqual([{ id: 11n, label: 'Ada' }])
+  expect(labels('alice', 30n)).toEqual([])
 })

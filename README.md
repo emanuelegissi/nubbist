@@ -754,6 +754,13 @@ either direction, then ascending course ID to keep tied dates stable.
 Hidden matches cannot occupy a page slot or affect the visible match count.
 The same search reflects revoked assignments on the next query.
 
+The roster fixture resolves employee labels in one query per course.
+It assumes permission to read employee IDs and full names. Both the
+course and the employee must belong to assigned departments. Equal
+names remain distinct by ID. The result contains only ID and label.
+A hidden course, a missing course and an empty visible roster each
+return no labels. The next read rechecks both assignments.
+
 The aggregate test grants access to an enrolment only when the manager
 is assigned to both the course and employee departments. It returns only
 course ID, visible participant count and total minutes. A course with
