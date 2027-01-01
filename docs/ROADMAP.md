@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**1 January 2027 · Phase 2 in progress · Next 2.19**
+**1 January 2027 · Phase 2 in progress · Next 2.20**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -17,7 +17,7 @@ Completion here applies to the named increment. Server paths below are
 relative to `apps/server`. Browser specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 665 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 668 Vitest
 tests, production builds and 51 Playwright tests.
 Hosted CI and manual deployment remain unverified.
 
@@ -67,7 +67,8 @@ Hosted CI and manual deployment remain unverified.
 | 2.15 · SQLite predicate parity | `5072027` | [Duration threshold](../README.md#sqlite-duration-predicate-parity) in `tests/duration-policy.test.ts` compares 240 decisions across two storage modes, 15 values, two thresholds and four rule cases. Fixed test SQL only. |
 | 2.16 · Nullable key predicate parity | `49b5578` | [Identity predicates](../README.md#sqlite-nullable-identity-parity) in `tests/identity-policy.test.ts` compare 13 synthetic key pairs and check unavailable inputs and unguarded binding rejection. Fixed SQL only. |
 | 2.17 · Department manager isolation | `90fb0fb` | Three [manager tests](../README.md#department-manager-isolation) in `tests/document.test.ts` verify scoped lists, key reads, counts before limits and committed revocation across protected connections. Fixed synthetic SQL only. |
-| 2.18 · Manager aggregate isolation | Working tree | Three [aggregate cases](../README.md#department-manager-isolation) in `tests/document.test.ts` verify course and employee restrictions, hidden-only enrolments, exact projections and revocation. Synthetic SQL with valid integer minutes only. |
+| 2.18 · Manager aggregate isolation | `37278c1` | Three [aggregate cases](../README.md#department-manager-isolation) in `tests/document.test.ts` verify course and employee restrictions, hidden-only enrolments, exact projections and revocation. Synthetic SQL with valid integer minutes only. |
+| 2.19 · Manager search and ordering | Working tree | Three [manager search cases](../README.md#department-manager-isolation) in `tests/document.test.ts` verify escaped title matches, stable date ordering across pages, hidden rows, counts and revocation. Synthetic SQL and ASCII case matching only. |
 
 ### Document management limitations
 
@@ -114,7 +115,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.19 · Manager search and ordering | Next | Verify §2 course title search and start-date ordering under §8 department restrictions. Check hidden matches, limits and revocation in the protected fixture. Keep production routes disabled. |
+| 2.20 · Manager department filters | Next | Verify §2 shared department filtering for courses and employees. Restrict choices to authorized departments, test stale selections after revocation and exclude private notes. Keep production routes disabled. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |

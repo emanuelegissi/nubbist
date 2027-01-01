@@ -730,7 +730,7 @@ the existing test-only course endpoint remain separate.
 The synthetic manager fixture in `apps/server/tests/document.test.ts`
 uses the training schema and two protected connections to the same
 disposable document. It assumes admission and approval to read course IDs
-and titles. A fixed parameterized query checks `department_managers` by
+and titles and sort by start date. A parameterized query checks `department_managers` by
 stable user ID and course department on every list and direct key read.
 
 The query filters before counting and limiting results. A hidden course
@@ -738,6 +738,13 @@ and a missing course both return no rows. Adding a hidden course leaves
 the visible page and count unchanged. After the second connection commits
 an assignment removal, the open reader loses that department on its next
 query while retaining any other assignments.
+
+Title search binds a literal substring and escapes SQL wildcard characters.
+The tests cover ASCII case-insensitive matches with SQLite `LIKE`. Unicode
+case folding remains unverified. Courses sort by canonical start date in
+either direction, then ascending course ID to keep tied dates stable.
+Hidden matches cannot occupy a page slot or affect the visible match count.
+The same search reflects revoked assignments on the next query.
 
 The aggregate test grants access to an enrolment only when the manager
 is assigned to both the course and employee departments. It returns only

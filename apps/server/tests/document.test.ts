@@ -300,7 +300,7 @@ test('the final enforcement check rolls back creation if the policy fails to pro
   expect(inspect()).toEqual(before)
 })
 
-// Fixed §2 projection for an admitted manager with approved course ID and title.
+// Fixed §2 projection for an admitted manager with approved course ID, title and start-date sorting.
 // The harness supplies the stable user ID independently of the requested key.
 function managerFixture() {
   const { open } = fixture(`
@@ -319,7 +319,18 @@ function managerFixture() {
   onTestFinished(() => reader.close())
   const admin = open()
   onTestFinished(() => admin.close())
-  function courses(userId: string, id: bigint | null = null, limit = 100) {
+  function courses(
+    userId: string,
+    options: {
+      id?: bigint
+      search?: string
+      descending?: boolean
+      limit?: number
+      offset?: number
+    } = {},
+  ) {
+    const { id = null, search = '', descending = false, limit = 100, offset = 0 } = options
+    const pattern = `%${search.replace(/[!%_]/g, '!$&')}%`
     return reader.query(
       `
       SELECT c.id, c.title, count(*) OVER () AS visible
@@ -328,11 +339,14 @@ function managerFixture() {
         SELECT 1 FROM main.department_managers AS m
         WHERE m.user_id = ? AND m.department_id = c.department_id
       ) AND (? IS NULL OR c.id = ?)
-      ORDER BY c.id LIMIT ?`,
+      AND c.title LIKE ? ESCAPE '!'
+      ORDER BY c.starts_on ${descending ? 'DESC' : 'ASC'}, c.id LIMIT ? OFFSET ?`,
       userId,
       id,
       id,
+      pattern,
       limit,
+      offset,
     )
   }
   // The fixture grants aggregate access only for managed courses and employees.
@@ -365,9 +379,9 @@ test('manager assignments scope course lists and direct key reads', () => {
   ])
   expect(courses('bob')).toEqual([{ id: 10n, title: 'Hidden', visible: 1n }])
   expect(courses('unassigned')).toEqual([])
-  expect(courses('alice', 20n)).toEqual([{ id: 20n, title: 'First aid', visible: 1n }])
-  expect(courses('alice', 10n)).toEqual([])
-  expect(courses('alice', 999n)).toEqual([])
+  expect(courses('alice', { id: 20n })).toEqual([{ id: 20n, title: 'First aid', visible: 1n }])
+  expect(courses('alice', { id: 10n })).toEqual([])
+  expect(courses('alice', { id: 999n })).toEqual([])
 })
 
 test('hidden inserts leave visible course rows and counts unchanged', () => {
@@ -375,7 +389,7 @@ test('hidden inserts leave visible course rows and counts unchanged', () => {
   const before = courses('alice')
   admin.write([{ sql: "INSERT INTO courses VALUES(15,1,'Private','2027-01-01','2027-01-01')" }])
   expect(courses('alice')).toEqual(before)
-  expect(courses('alice', null, 1)).toEqual([{ id: 20n, title: 'First aid', visible: 2n }])
+  expect(courses('alice', { limit: 1 })).toEqual([{ id: 20n, title: 'First aid', visible: 2n }])
   expect(courses('bob')).toEqual([
     { id: 10n, title: 'Hidden', visible: 2n },
     { id: 15n, title: 'Private', visible: 2n },
@@ -393,7 +407,7 @@ test('committed revocation immediately affects an open manager reader', () => {
       },
     ])
   revoke(2n)
-  expect(courses('alice', 20n)).toEqual([])
+  expect(courses('alice', { id: 20n })).toEqual([])
   expect(courses('alice')).toEqual([{ id: 30n, title: 'Induction', visible: 1n }])
   revoke(5n)
   expect(courses('alice')).toEqual([])
@@ -433,4 +447,57 @@ test('removing a department drops its courses and its employees from remaining t
   ])
   expect(totals('alice')).toEqual([{ id: 20n, participants: 1n, minutes: 510n }])
   expect(totals('bob')).toEqual([{ id: 10n, participants: 1n, minutes: 60n }])
+})
+
+test('manager title search treats wildcards and escape characters literally', () => {
+  const { courses, admin } = managerFixture()
+  admin.write([{ sql: "INSERT INTO courses VALUES(40,2,'100%_Ready!','2027-01-04','2027-01-04')" }])
+  for (const search of ['%', '_', '!', '%_rEaD']) {
+    expect(courses('alice', { search })).toEqual([{ id: 40n, title: '100%_Ready!', visible: 1n }])
+  }
+  expect(courses('alice', { search: 'hidden' })).toEqual([])
+  expect(courses('bob', { search: 'IDD' })).toEqual([{ id: 10n, title: 'Hidden', visible: 1n }])
+})
+
+test('manager search filters before counting and paging with stable ties in both directions', () => {
+  const { courses, admin } = managerFixture()
+  admin.write([
+    {
+      sql: `INSERT INTO courses VALUES
+    (40,5,'Aid basics','2027-01-01','2027-01-01'),
+    (15,2,'Advanced AID','2027-01-02','2027-01-02')`,
+    },
+  ])
+  const search = 'aId'
+  const first = { id: 40n, title: 'Aid basics', visible: 3n }
+  const tied = [
+    { id: 15n, title: 'Advanced AID', visible: 3n },
+    { id: 20n, title: 'First aid', visible: 3n },
+  ]
+  expect(courses('alice', { search })).toEqual([first, ...tied])
+  admin.write([
+    {
+      sql: `INSERT INTO courses VALUES
+    (5,1,'Hidden aid','2026-12-01','2026-12-01'),
+    (50,1,'Private aid','2027-02-01','2027-02-01')`,
+    },
+  ])
+  for (const descending of [false, true]) {
+    const expected = descending ? [...tied, first] : [first, ...tied]
+    for (const [offset, row] of expected.entries()) {
+      expect(courses('alice', { search, descending, limit: 1, offset })).toEqual([row])
+    }
+    expect(courses('alice', { search, descending, limit: 1, offset: 3 })).toEqual([])
+  }
+})
+
+test('a repeated manager search loses revoked matches and refreshes the count', () => {
+  const { courses, admin } = managerFixture()
+  const options = { search: 'i', descending: true, limit: 1 }
+  expect(courses('alice', options)).toEqual([{ id: 30n, title: 'Induction', visible: 2n }])
+  admin.write([
+    { sql: "DELETE FROM department_managers WHERE user_id='alice' AND department_id=5" },
+  ])
+  expect(courses('alice', options)).toEqual([{ id: 20n, title: 'First aid', visible: 1n }])
+  expect(courses('alice', { search: 'duction' })).toEqual([])
 })
