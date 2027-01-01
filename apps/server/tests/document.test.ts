@@ -319,29 +319,59 @@ function managerFixture() {
   onTestFinished(() => reader.close())
   const admin = open()
   onTestFinished(() => admin.close())
+  const managed = `WITH managed AS (
+    SELECT department_id FROM main.department_managers WHERE user_id = ?
+  )`
+  // The selection can only narrow current assignments. NULL clears it.
+  const selected = `${managed}, selected AS (
+    SELECT department_id FROM managed WHERE ? IS NULL OR department_id = ?
+  )`
+  function departments(userId: string) {
+    return reader.query(
+      `${managed}
+      SELECT id, name FROM main.departments WHERE id IN managed ORDER BY name, id`,
+      userId,
+    )
+  }
+  function employees(userId: string, departmentId: bigint | null) {
+    return reader.query(
+      `${selected}
+      SELECT id, full_name FROM main.employees WHERE department_id IN selected ORDER BY id`,
+      userId,
+      departmentId,
+      departmentId,
+    )
+  }
   function courses(
     userId: string,
     options: {
       id?: bigint
+      departmentId?: bigint | null
       search?: string
       descending?: boolean
       limit?: number
       offset?: number
     } = {},
   ) {
-    const { id = null, search = '', descending = false, limit = 100, offset = 0 } = options
+    const {
+      id = null,
+      departmentId = null,
+      search = '',
+      descending = false,
+      limit = 100,
+      offset = 0,
+    } = options
     const pattern = `%${search.replace(/[!%_]/g, '!$&')}%`
     return reader.query(
-      `
+      `${selected}
       SELECT c.id, c.title, count(*) OVER () AS visible
       FROM main.courses AS c
-      WHERE EXISTS (
-        SELECT 1 FROM main.department_managers AS m
-        WHERE m.user_id = ? AND m.department_id = c.department_id
-      ) AND (? IS NULL OR c.id = ?)
+      WHERE c.department_id IN selected AND (? IS NULL OR c.id = ?)
       AND c.title LIKE ? ESCAPE '!'
       ORDER BY c.starts_on ${descending ? 'DESC' : 'ASC'}, c.id LIMIT ? OFFSET ?`,
       userId,
+      departmentId,
+      departmentId,
       id,
       id,
       pattern,
@@ -353,10 +383,7 @@ function managerFixture() {
   // Filter children before the outer join so an empty visible course survives.
   function totals(userId: string) {
     return reader.query(
-      `
-      WITH managed AS (
-        SELECT department_id FROM main.department_managers WHERE user_id = ?
-      ), visible AS (
+      `${managed}, visible AS (
         SELECT e.course_id, e.minutes FROM main.enrolments AS e
         JOIN main.employees AS p ON p.id = e.employee_id
         WHERE p.department_id IN managed
@@ -368,7 +395,13 @@ function managerFixture() {
       userId,
     )
   }
-  return { courses, totals, admin }
+  function filtered(userId: string, departmentId: bigint | null) {
+    return {
+      courses: courses(userId, { departmentId }),
+      employees: employees(userId, departmentId),
+    }
+  }
+  return { courses, totals, admin, departments, filtered }
 }
 
 test('manager assignments scope course lists and direct key reads', () => {
@@ -500,4 +533,42 @@ test('a repeated manager search loses revoked matches and refreshes the count', 
   ])
   expect(courses('alice', options)).toEqual([{ id: 20n, title: 'First aid', visible: 1n }])
   expect(courses('alice', { search: 'duction' })).toEqual([])
+})
+
+test('department choices contain only assigned IDs and names', () => {
+  const { departments } = managerFixture()
+  expect(departments('alice')).toEqual([
+    { id: 2n, name: 'Operations' },
+    { id: 5n, name: 'Support' },
+  ])
+  expect(departments('bob')).toEqual([{ id: 1n, name: 'Safety' }])
+  expect(departments('unassigned')).toEqual([])
+})
+
+test('one department selection narrows courses and employees without private notes', () => {
+  const { filtered, courses } = managerFixture()
+  expect(filtered('alice', 2n)).toEqual({
+    courses: [{ id: 20n, title: 'First aid', visible: 1n }],
+    employees: [{ id: 11n, full_name: 'Ada' }],
+  })
+  expect(filtered('alice', 5n)).toEqual({
+    courses: [{ id: 30n, title: 'Induction', visible: 1n }],
+    employees: [{ id: 12n, full_name: 'Lee' }],
+  })
+  expect(courses('alice', { departmentId: 2n, search: 'Induction' })).toEqual([])
+  expect(filtered('alice', 1n)).toEqual({ courses: [], employees: [] })
+  expect(filtered('alice', 999n)).toEqual({ courses: [], employees: [] })
+})
+
+test('a stale department selection stays empty until cleared after revocation', () => {
+  const { admin, departments, filtered } = managerFixture()
+  const retained = filtered('alice', 2n)
+  expect(filtered('alice', 5n).employees).toHaveLength(1)
+  admin.write([
+    { sql: "DELETE FROM department_managers WHERE user_id='alice' AND department_id=5" },
+  ])
+  expect(departments('alice')).toEqual([{ id: 2n, name: 'Operations' }])
+  expect(filtered('alice', 5n)).toEqual({ courses: [], employees: [] })
+  expect(filtered('alice', null)).toEqual(retained)
+  expect(filtered('unassigned', null)).toEqual({ courses: [], employees: [] })
 })

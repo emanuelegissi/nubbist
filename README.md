@@ -739,6 +739,14 @@ the visible page and count unchanged. After the second connection commits
 an assignment removal, the open reader loses that department on its next
 query while retaining any other assignments.
 
+The shared filter fixture assumes permission to read department IDs and
+names and employee IDs and full names. Choices include only currently
+assigned departments. One selected ID narrows both courses and employees.
+A hidden, unknown or revoked selection yields two empty lists. Clearing
+the selection with NULL restores only currently authorized rows. Employee
+private notes stay outside the query. These are separate protected reads,
+so each checks assignments when it runs.
+
 Title search binds a literal substring and escapes SQL wildcard characters.
 The tests cover ASCII case-insensitive matches with SQLite `LIKE`. Unicode
 case folding remains unverified. Courses sort by canonical start date in
