@@ -619,6 +619,26 @@ is no owner override. `apps/server/tests/admission.test.ts` exercises two
 same-schema imports with distinct synthetic records, ID substitution,
 migration, restart, revocations and audit rollback.
 
+### Ordinary access decisions
+
+The internal `allows` function in `apps/server/src/access.ts` evaluates
+synthetic rules for one admitted user. The caller supplies complete current
+group membership and rules for a single document, resource, operation and
+row. The evaluator skips unrelated users and groups before evaluating
+conditions. An authenticated-user rule applies to every admitted user.
+
+| Applicable condition | Allow rule | Deny rule |
+|---|---|---|
+| True or unconditional | Grants | Blocks |
+| False | No effect | No effect |
+| NULL | No effect | Blocks |
+| Evaluation failure | Blocks | Blocks |
+
+At least one grant is required. Any block wins regardless of rule order.
+For example, a Managers grant permits access when Employees has no rule.
+An Employees denial blocks a member of both groups. Owners follow the same
+ordinary rules. No runtime route uses this evaluator yet.
+
 ### Test-only read-only course query
 
 Normal startup leaves the record query route unregistered. A disposable
