@@ -112,14 +112,12 @@ export function allowsPageResource(
 
 type DisplayMetadata = { id: string; title: string; icon?: string; description?: string }
 
-function projectMetadata(items: readonly DisplayMetadata[], permitted: (id: string) => boolean) {
-  const visible: DisplayMetadata[] = []
-  for (const item of items) {
-    if (!permitted(item.id)) continue
-    const { id, title, icon, description } = item
-    visible.push({ id, title, icon, description })
-  }
-  return visible
+type WidgetDefinition = DisplayMetadata & {
+  binding?: { entityId: string; fields: readonly DisplayMetadata[] }
+}
+
+function displaySummary({ id, title, icon, description }: DisplayMetadata) {
+  return { id, title, icon, description }
 }
 
 export function projectWidgetMetadata(
@@ -127,11 +125,24 @@ export function projectWidgetMetadata(
   groups: ReadonlySet<string>,
   rules: readonly Rule[],
   document: RegisteredDocument,
-  page: { id: string; widgets: readonly DisplayMetadata[] },
+  page: { id: string; widgets: readonly WidgetDefinition[] },
 ) {
-  return projectMetadata(page.widgets, (id) =>
-    allowsPageResource(userId, groups, rules, document, { type: 'widget', id, pageId: page.id }),
-  )
+  const visible: (DisplayMetadata & { fields?: DisplayMetadata[] })[] = []
+  for (const widget of page.widgets) {
+    const request = { type: 'widget', id: widget.id, pageId: page.id } as const
+    if (!allowsPageResource(userId, groups, rules, document, request)) continue
+    const summary = displaySummary(widget)
+    if (widget.binding) {
+      const { entityId, fields } = widget.binding
+      const readable = projectFieldMetadata(userId, groups, rules, {
+        documentId: document.id,
+        entityId,
+        fields,
+      })
+      visible.push({ ...summary, fields: readable })
+    } else visible.push(summary)
+  }
+  return visible
 }
 
 type Entity = { documentId: string; entityId: string }
@@ -150,9 +161,9 @@ export function projectFieldMetadata(
   rules: readonly Rule[],
   entity: Entity & { fields: readonly DisplayMetadata[] },
 ) {
-  return projectMetadata(entity.fields, (id) =>
-    allows(userId, groups, fieldRead(entity, id), rules),
-  )
+  return entity.fields
+    .filter((field) => allows(userId, groups, fieldRead(entity, field.id), rules))
+    .map(displaySummary)
 }
 
 type PageSummary = { id: string; title: string }
@@ -160,7 +171,7 @@ type Page = PageSummary & { listed: boolean; links?: readonly string[] }
 type PageGroup = { id: string; title: string; pages: readonly Page[] }
 
 export type TestPages = {
-  widgets?: readonly (DisplayMetadata & { pageId: string })[]
+  widgets?: readonly (WidgetDefinition & { pageId: string })[]
   documentId: string
   entries: readonly (Page | PageGroup)[]
   rules: readonly Rule[]

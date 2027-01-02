@@ -678,8 +678,15 @@ When the fixture supplies `pages.widgets`, each widget has a unique ID
 and a registered page ID. The selected page includes `requested.widgets`
 with permitted display summaries in fixture order. An empty array means
 no widgets are visible on that page. Sidebar entries and links contain
-no widget summaries. The route exposes no internal configuration, field
-definitions, records or write operations.
+no widget summaries.
+
+A fixture widget can bind to one entity and an ordered list of fields.
+Only visible widgets with a binding return a `fields` array. The server
+checks each configured field against that entity’s current read rules.
+A grant on another entity cannot expose a field with the same ID.
+When no bound fields are readable the widget retains an empty array.
+The response contains only display summaries. Binding details, internal
+configuration, record values and write operations remain excluded.
 
 ### Listed and unlisted pages
 

@@ -524,6 +524,67 @@ test('runtime widget summaries follow the selected page and current membership',
   })
 })
 
+test('runtime fields require a visible widget and current read permission on its entity', async () => {
+  const f = fixture()
+  const { id } = f.load('Training', 'Fire safety')
+  await f.change(id)
+  await f.grant(id)
+  f.db.exec("INSERT INTO memberships VALUES ('g','b')")
+  const page = { id: 'courses', title: 'Courses' }
+  const grid = { id: 'grid', title: 'Course list' }
+  const title = { id: 'title', title: 'Course title', icon: 'text', description: 'Course name' }
+  const fields = [
+    title,
+    { id: 'notes', title: 'Private notes' },
+    { id: 'new', title: 'Unapproved' },
+  ]
+  const view = {
+    documentId: id,
+    operation: 'view',
+    effect: 'allow',
+    subject: { type: 'user', id: 'b' },
+  } as const
+  const read = { ...view, operation: 'read' } as const
+  await f.restart({
+    documentId: id,
+    entries: [{ ...page, listed: true }],
+    widgets: [
+      { ...grid, pageId: page.id, binding: { entityId: 'courses', fields } },
+      { id: 'hidden', title: 'Hidden', pageId: page.id, binding: { entityId: 'staff', fields } },
+    ],
+    rules: [
+      { ...view, resource: { type: 'page', id: page.id } },
+      { ...view, resource: { type: 'widget', id: grid.id } },
+      {
+        ...read,
+        subject: { type: 'group', id: 'g' },
+        resource: { type: 'entity', id: 'courses' },
+        approvedFieldIds: ['title', 'notes'],
+      },
+      { ...read, effect: 'deny', resource: { type: 'field', entityId: 'courses', id: 'notes' } },
+      {
+        ...read,
+        resource: { type: 'entity', id: 'staff' },
+        approvedFieldIds: ['title', 'notes', 'new'],
+      },
+    ],
+  })
+  const metadata = async () => {
+    const response = await f.request(`${runtime}/${id}/runtime`, f.bob)
+    expect(response.statusCode).toBe(200)
+    return response.json()
+  }
+  expect(await metadata()).toEqual({
+    sidebar: [page],
+    requested: { ...page, widgets: [{ ...grid, fields: [title] }] },
+  })
+  f.db.exec("DELETE FROM memberships WHERE group_id='g' AND user_id='b'")
+  expect(await metadata()).toEqual({
+    sidebar: [page],
+    requested: { ...page, widgets: [{ ...grid, fields: [] }] },
+  })
+})
+
 test('revocation, suspension, membership, origin and session checks apply on every page', async () => {
   let id = ''
   const f = fixture(() => ({ userId: 'b', documentId: id }))
