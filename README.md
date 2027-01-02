@@ -669,9 +669,15 @@ first sidebar entry. An empty sidebar leaves the launch page unset.
 Explicit requests never fall back, so an authorized unlisted bookmark
 still opens and a denied bookmark stays unresolved.
 
+The synthetic sidebar accepts standalone pages and one level of groups.
+It preserves the configured order within and between groups. A group
+appears with its ID and title only when at least one permitted listed
+page remains. Opening an unlisted bookmark cannot reveal an otherwise
+empty group. Launch selection follows page order across group boundaries.
+
 The fixture assumes unique stable IDs within one document. It covers
-membership loss on the next request. Sidebar groups, runtime metadata
-and the browser empty state remain outside this fixture.
+membership loss on the next request. Runtime metadata, collapsible
+controls and the browser empty state remain outside this fixture.
 
 ### SQLite duration predicate parity
 

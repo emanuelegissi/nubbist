@@ -76,6 +76,8 @@ export function allows(
 }
 
 type PageSummary = { id: string; title: string }
+type Page = PageSummary & { listed: boolean }
+type PageGroup = { id: string; title: string; pages: readonly Page[] }
 
 // Synthetic pages in sidebar order. Recompute for each admitted request.
 export function projectPages(
@@ -83,24 +85,32 @@ export function projectPages(
   groups: ReadonlySet<string>,
   rules: readonly Rule[],
   documentId: string,
-  pages: readonly (PageSummary & { listed: boolean })[],
+  entries: readonly (Page | PageGroup)[],
   requestedId?: string,
   defaultId?: string,
 ) {
-  const sidebar: PageSummary[] = []
+  const sidebar: (PageSummary & { pages?: PageSummary[] })[] = []
   let requested: PageSummary | undefined
-  for (const page of pages) {
+
+  function visit(page: Page, destination: PageSummary[]) {
     const { id, listed } = page
-    if (!listed && id !== requestedId) continue
+    if (!listed && id !== requestedId) return
     const resource = { type: 'page', id } as const
-    if (!allows(userId, groups, { documentId, resource, operation: 'view' }, rules)) continue
+    if (!allows(userId, groups, { documentId, resource, operation: 'view' }, rules)) return
     const summary = { id, title: page.title }
-    if (listed) sidebar.push(summary)
+    if (listed) destination.push(summary)
     if (id === requestedId) requested = summary
+    // On launch keep the first visible page unless the listed default appears.
+    if (requestedId === undefined && listed && (!requested || id === defaultId)) requested = summary
   }
-  // Only a document launch may fall back. A denied direct request stays unresolved.
-  if (requestedId === undefined)
-    requested = sidebar.find((page) => page.id === defaultId) ?? sidebar[0]
+
+  for (const entry of entries) {
+    if ('pages' in entry) {
+      const pages: PageSummary[] = []
+      for (const page of entry.pages) visit(page, pages)
+      if (pages.length) sidebar.push({ id: entry.id, title: entry.title, pages })
+    } else visit(entry, sidebar)
+  }
   return { sidebar, requested }
 }
 

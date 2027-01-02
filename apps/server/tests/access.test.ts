@@ -147,6 +147,42 @@ test('an empty sidebar permits an authorized deep link but has no launch page', 
   })
 })
 
+test('sidebar drops empty groups and keeps authorized children in configured order', () => {
+  const [courses, details, payroll, notes, staff] = pages
+  const entries = [
+    { id: 'empty', title: 'Unused', pages: [] },
+    { id: 'private', title: 'Confidential', pages: [payroll] },
+    { id: 'training', title: 'Training', pages: [staff, notes, details, courses] },
+  ]
+  const open = (defaultId?: string) =>
+    projectPages('alice', groups, pageRules, 'training', entries, undefined, defaultId)
+  const children = [
+    { id: 'staff', title: 'Employees' },
+    { id: 'courses', title: 'Courses' },
+  ]
+  expect(open('payroll')).toStrictEqual({
+    sidebar: [{ id: 'training', title: 'Training', pages: children }],
+    requested: children[0],
+  })
+  expect(open('courses').requested).toEqual(children[1])
+})
+
+test('an unlisted bookmark opens without exposing its group or changing sidebar order', () => {
+  const [courses, details, payroll, notes, staff] = pages
+  const entries = [
+    courses,
+    { id: 'links', title: 'Internal links', pages: [details, payroll] },
+    { id: 'people', title: 'People', pages: [notes, staff] },
+  ]
+  expect(projectPages('alice', groups, pageRules, 'training', entries, 'details')).toStrictEqual({
+    sidebar: [
+      { id: 'courses', title: 'Courses' },
+      { id: 'people', title: 'People', pages: [{ id: 'staff', title: 'Employees' }] },
+    ],
+    requested: { id: 'details', title: 'Course details' },
+  })
+})
+
 test('losing page grants removes sidebar entries and blocks an unlisted bookmark', () => {
   const current = new Set([managers.id])
   const open = () => projectPages('alice', current, pageRules, 'training', pages, 'details')
