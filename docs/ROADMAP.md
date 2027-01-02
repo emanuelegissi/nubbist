@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**2 January 2027 · Phase 2 in progress · Next 2.35**
+**2 January 2027 · Phase 2 in progress · Next 2.36**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -17,7 +17,7 @@ Completion here applies to the named increment. Server paths below are
 relative to `apps/server`. Browser specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 709 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 712 Vitest
 tests, production builds and 51 Playwright tests.
 Hosted CI and manual deployment remain unverified.
 
@@ -83,7 +83,8 @@ Hosted CI and manual deployment remain unverified.
 | 2.31 · Empty sidebar groups | `7328ae0` | Two [sidebar cases](../README.md#listed-and-unlisted-pages) in `tests/access.test.ts` verify empty group removal, order, grouped launch selection and unlisted bookmarks without group disclosure. One synthetic group level in `src/access.ts`. |
 | 2.32 · Navigation destinations | `830f271` | Two [navigation cases](../README.md#listed-and-unlisted-pages) in `tests/access.test.ts` verify authored link order, unlisted destinations, denied and unknown IDs and membership loss. Synthetic page summaries only in `src/access.ts`. |
 | 2.33 · Page-bound widget access | `e1b2bbe` | Three [widget access cases](../README.md#page-bound-widget-and-action-access) in `tests/access.test.ts` verify independent grants, registration, page substitution, document scope and membership loss. Synthetic registry in `src/access.ts` only. |
-| 2.34 · Page-bound action access | Working tree | Four [action access cases](../README.md#page-bound-widget-and-action-access) in `tests/access.test.ts` verify page view and action execute grants, registry isolation, page substitution and membership loss. Shared synthetic decision only. No command execution. |
+| 2.34 · Page-bound action access | `37bc19c` | Four [action access cases](../README.md#page-bound-widget-and-action-access) in `tests/access.test.ts` verify page view and action execute grants, registry isolation, page substitution and membership loss. Shared synthetic decision only. No command execution. |
+| 2.35 · Runtime widget metadata | Working tree | Three [metadata cases](../README.md#page-bound-widget-and-action-access) in `tests/access.test.ts` verify display field filtering, registered page checks and membership loss. Synthetic projection only. Full check passed unchanged on retry after authentication and administration timeouts. |
 
 ### Document management limitations
 
@@ -130,7 +131,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.35 · Runtime widget metadata | Next | Verify §10 with synthetic page definitions. Omit denied widget metadata and stale entries after membership changes. Keep production routes disabled. |
+| 2.36 · Runtime field metadata | Next | Verify §10 with synthetic shared entity definitions. Omit denied and unapproved field metadata and recheck after membership changes. Keep production routes disabled. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |

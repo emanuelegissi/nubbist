@@ -698,8 +698,15 @@ Every request requires current page `view` permission, including direct
 requests that omit the page ID. Widgets also require widget `view`.
 Actions require action `execute`, even when a visible widget shares the
 same ID. The fixture assumes valid registrations and current membership.
-It neither serves runtime metadata nor executes commands. Record and
-field permissions must still be checked separately.
+
+For a synthetic page, `projectWidgetMetadata` checks each widget against
+its registered page before reading display fields. It returns authorized
+IDs, titles, icons and descriptions in page order. Internal configuration
+stays out of the result. Losing either grant removes the entry on the
+next projection.
+
+The fixture does not serve runtime requests, clear browser caches or
+execute commands. Record and field permissions remain separate.
 
 ### SQLite duration predicate parity
 

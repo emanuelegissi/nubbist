@@ -1,7 +1,13 @@
 import { decodeCell, text } from '@nubbist/contracts/codecs'
 import { preparePolicy, prepareStyle } from '@nubbist/expressions'
 import { expect, test, vi } from 'vitest'
-import { allows, allowsPageResource, projectPages, projectRow } from '../src/access.js'
+import {
+  allows,
+  allowsPageResource,
+  projectPages,
+  projectRow,
+  projectWidgetMetadata,
+} from '../src/access.js'
 
 const managers = { type: 'group', id: 'managers' } as const
 const employees = { type: 'group', id: 'employees' } as const
@@ -297,6 +303,52 @@ test('widget and action view grants cannot authorize execution of the same ID', 
   const rules = [...pageRules, widgetGrant, { ...actionGrant, operation: 'view' }]
   expect(allowsPageResource('alice', groups, rules, training, actionGrant.resource)).toBe(false)
 })
+
+const rosterMetadata = {
+  id: 'roster',
+  title: 'Roster',
+  icon: 'people',
+  description: 'Participants',
+}
+
+test('widget metadata excludes denied widgets and internal configuration', () => {
+  const document = {
+    ...training,
+    widgetPages: new Map([
+      ['notes', 'details'],
+      ['roster', 'details'],
+    ]),
+  }
+  const denied = {
+    id: 'notes',
+    get title(): string {
+      throw new Error('denied metadata read')
+    },
+    icon: 'private',
+    description: 'Private notes',
+  }
+  const page = { id: 'details', widgets: [denied, { ...rosterMetadata, config: 'internal' }] }
+  const rules = [...pageRules, widgetGrant]
+  expect(projectWidgetMetadata('alice', groups, rules, document, page)).toStrictEqual([
+    rosterMetadata,
+  ])
+  expect(
+    projectWidgetMetadata('alice', groups, rules, document, { ...page, id: 'courses' }),
+  ).toEqual([])
+})
+
+test.each([employees, managers])(
+  'widget metadata disappears after losing $id membership',
+  ({ id }) => {
+    const current = new Set([managers.id, employees.id])
+    const page = { id: 'details', widgets: [rosterMetadata] }
+    const read = () =>
+      projectWidgetMetadata('alice', current, [...pageRules, widgetGrant], training, page)
+    expect(read()).toStrictEqual([rosterMetadata])
+    current.delete(id)
+    expect(read()).toEqual([])
+  },
+)
 
 test('page view grants no access to a widget with the same ID', () => {
   const page = { ...courses, resource: { type: 'page', id: 'courses' }, operation: 'view' } as const

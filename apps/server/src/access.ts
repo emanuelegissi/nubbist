@@ -75,16 +75,18 @@ export function allows(
   return granted
 }
 
+type RegisteredDocument = {
+  id: string
+  widgetPages: ReadonlyMap<string, string>
+  actionPages: ReadonlyMap<string, string>
+}
+
 // Synthetic registrations and resource kind come from the server after admission.
 export function allowsPageResource(
   userId: string,
   groups: ReadonlySet<string>,
   rules: readonly Rule[],
-  document: {
-    id: string
-    widgetPages: ReadonlyMap<string, string>
-    actionPages: ReadonlyMap<string, string>
-  },
+  document: RegisteredDocument,
   request: { type: 'widget' | 'action'; id: string; pageId?: string },
 ) {
   const { type, id } = request
@@ -106,6 +108,26 @@ export function allowsPageResource(
       rules,
     )
   )
+}
+
+type WidgetMetadata = { id: string; title: string; icon?: string; description?: string }
+
+// Only copy display fields after verifying the registered page and widget.
+export function projectWidgetMetadata(
+  userId: string,
+  groups: ReadonlySet<string>,
+  rules: readonly Rule[],
+  document: RegisteredDocument,
+  page: { id: string; widgets: readonly WidgetMetadata[] },
+) {
+  const visible: WidgetMetadata[] = []
+  for (const widget of page.widgets) {
+    const request = { type: 'widget', id: widget.id, pageId: page.id } as const
+    if (!allowsPageResource(userId, groups, rules, document, request)) continue
+    const { id, title, icon, description } = widget
+    visible.push({ id, title, icon, description })
+  }
+  return visible
 }
 
 type PageSummary = { id: string; title: string }
