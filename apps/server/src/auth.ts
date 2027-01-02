@@ -3,8 +3,7 @@ import { credentialFieldBytes, passwordChange } from '@nubbist/contracts/admin'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { registerAdmin } from './admin.ts'
 import { isOwner } from './administration.ts'
-import { registerRuntimeDocuments } from './admission.ts'
-import type { TestCourseGrant } from './courses.ts'
+import { registerRuntimeDocuments, type TestRuntime } from './admission.ts'
 import { hashPassword, storeCredential, verifyPassword } from './credentials.ts'
 import { type Home, lifetimeSeconds, login, resolveUser, revokeSession } from './sessions.ts'
 
@@ -24,13 +23,13 @@ export async function registerSessionApi(
     loopbackHttp,
     instanceDirectory,
     snapshotMaxBytes,
-    testCourseGrant,
+    testRuntime,
   }: {
     db: Home
     loopbackHttp: boolean
     instanceDirectory?: string
     snapshotMaxBytes: number
-    testCourseGrant?: TestCourseGrant
+    testRuntime?: TestRuntime
   },
 ) {
   const name = loopbackHttp ? 'nubbist_dev' : '__Host-nubbist'
@@ -64,7 +63,7 @@ export async function registerSessionApi(
     instanceDirectory,
     snapshotMaxBytes,
   })
-  registerRuntimeDocuments(app, db, readToken, instanceDirectory, testCourseGrant)
+  registerRuntimeDocuments(app, db, readToken, instanceDirectory, testRuntime)
 
   function profile(user: NonNullable<ReturnType<typeof resolveUser>>) {
     return { ...user, isOwner: isOwner(db, String(user.id)) }

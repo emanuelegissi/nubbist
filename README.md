@@ -651,8 +651,22 @@ The mixed-group test in `apps/server/tests/admission.test.ts` gives a
 non-owner direct document admission. It reads current memberships from
 a disposable home for each synthetic Courses page decision. Removing
 Employees lifts the denial. Removing Managers then removes the only page
-grant while the document remains accessible. The test calls `allows`
-directly. Runtime routes do not yet enforce page rules.
+grant while the document remains accessible.
+
+### Test-only runtime page metadata
+
+Normal startup leaves `GET /api/documents/:id/runtime` unregistered.
+A disposable server can receive `{ pages }` as the fifth argument of
+`createServer`. This server-supplied fixture defines one document ID,
+page entries, rules and an optional default page ID. Requests cannot
+supply definitions, identity or memberships.
+
+The route requires a live session (401 otherwise) and current admission
+to the configured active document (404 otherwise). It reads memberships
+from home on each request. The no-store JSON response contains the
+filtered `sidebar` and, when available, the launch page under `requested`
+with permitted navigation links. Admission alone yields `{"sidebar":[]}`.
+No widget or field configuration, records or write operations are exposed.
 
 ### Listed and unlisted pages
 
@@ -899,8 +913,8 @@ exports or the full §9 save path. Production record routes remain disabled.
 ### Test-only read-only course query
 
 Normal startup leaves the record query route unregistered. A disposable
-file-backed server can receive a grant provider as the fifth argument of
-`createServer`. It returns one `{ userId, documentId }` pair or `undefined`.
+file-backed server can receive `{ courseGrant }` as the fifth argument of
+`createServer`. The provider returns one `{ userId, documentId }` pair or `undefined`.
 Only the test harness supplies this function. Grants are never persisted.
 
 The test route accepts same-origin `POST /api/documents/:id/query` with

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished, test } from 'vitest'
-import { allows } from '../src/access.js'
+import type { TestPages } from '../src/access.js'
 import type { TestCourseGrant } from '../src/courses.js'
 import { migrateHome, migrations, openHome } from '../src/home.js'
 import { importDocument } from '../src/import.js'
@@ -23,7 +23,8 @@ function fixture(testCourseGrant?: TestCourseGrant) {
   const alice = seed(db)
   const bob = session(db, 'b')
   db.exec("INSERT INTO groups VALUES ('g','Team')")
-  const start = () => createServer(undefined, undefined, undefined, { home }, testCourseGrant)
+  const start = (pages?: TestPages) =>
+    createServer(undefined, undefined, undefined, { home }, { courseGrant: testCourseGrant, pages })
   let app = start()
   onTestFinished(async () => {
     await app.close()
@@ -66,9 +67,9 @@ function fixture(testCourseGrant?: TestCourseGrant) {
     request(`${base}/${id}/grants/${subject}`, alice, method)
   const list = async (token = bob) => (await request(runtime, token)).json()
   const get = (id: string, token = bob) => request(`${runtime}/${id}`, token)
-  const restart = async () => {
+  const restart = async (pages?: TestPages) => {
     await app.close()
-    app = start()
+    app = start(pages)
   }
   const audit = () =>
     db.all(
@@ -79,7 +80,23 @@ function fixture(testCourseGrant?: TestCourseGrant) {
     body: Record<string, unknown> = { entity: 'courses', limit: 10 },
     token = bob,
   ) => request(`${runtime}/${id}/query`, token, 'POST', body)
-  return { db, alice, bob, load, query, request, change, grant, list, get, restart, audit, root }
+  const hasRuntimeRoute = () => app.hasRoute({ method: 'GET', url: '/api/documents/:id/runtime' })
+  return {
+    db,
+    alice,
+    bob,
+    load,
+    query,
+    request,
+    change,
+    grant,
+    list,
+    get,
+    restart,
+    audit,
+    root,
+    hasRuntimeRoute,
+  }
 }
 
 test('v6 migration preserves inspection bytes and provenance and enforces grant references', () => {
@@ -295,11 +312,14 @@ test('an audit failure rolls back state changes, admission and revocation', asyn
   expect(f.audit().map((row) => row.action)).toEqual(['document.activate', 'document.grant'])
 })
 
-test('ordinary installations have no course query route even for admitted owners', async () => {
+test('ordinary installations have no runtime metadata or course query route even for admitted owners', async () => {
   const f = fixture()
   const { id } = f.load('First', 'Safety')
   await f.change(id)
   await f.grant(id, 'users/a')
+  const metadata = await f.request(`${runtime}/${id}/runtime`)
+  expect(metadata.statusCode).toBe(404)
+  expect(f.hasRuntimeRoute()).toBe(false)
   expect((await f.query(id, undefined, f.alice)).statusCode).toBe(404)
 })
 
@@ -340,13 +360,32 @@ test('course queries require independent live admission and an exact user and do
   expect((await f.query(other.id)).json()).toEqual(denied)
 })
 
-test('document admission and mixed-group Courses page access are independent', async () => {
+test('runtime metadata requires a live session and admission to the configured document', async () => {
+  const f = fixture()
+  const { id } = f.load('Training', 'Fire safety')
+  const other = f.load('Other', 'Private')
+  await f.restart({ documentId: id, entries: [], rules: [] })
+  const url = `${runtime}/${id}/runtime`
+  expect((await f.request(url, '')).statusCode).toBe(401)
+  expect(f.hasRuntimeRoute()).toBe(true)
+  await f.change(id)
+  const denied = await f.request(url, f.bob)
+  expect(denied.statusCode).toBe(404)
+  expect(denied.json()).toEqual({ error: 'document_not_found' })
+  await f.change(other.id)
+  await f.grant(other.id)
+  expect((await f.request(`${runtime}/${other.id}/runtime`, f.bob)).json()).toEqual(denied.json())
+  await f.grant(id)
+  expect((await f.request(url, f.bob)).statusCode).toBe(200)
+  expect((await f.change(id, 'pending_review')).statusCode).toBe(204)
+  expect((await f.request(url, f.bob)).statusCode).toBe(404)
+})
+
+test('runtime navigation filters links and rechecks mixed groups in the same session', async () => {
   const f = fixture()
   const { id } = f.load('Training', 'Fire safety')
   await f.change(id)
   await f.grant(id)
-  expect((await f.get(id)).statusCode).toBe(200)
-
   const page = {
     documentId: id,
     resource: { type: 'page', id: 'courses' },
@@ -354,22 +393,35 @@ test('document admission and mixed-group Courses page access are independent', a
   } as const
   const allow = { ...page, subject: { type: 'group', id: 'managers' }, effect: 'allow' } as const
   const deny = { ...page, subject: { type: 'group', id: 'employees' }, effect: 'deny' } as const
-  function canView(rules: (typeof allow | typeof deny)[]) {
-    const groups = f.db.all("SELECT group_id FROM memberships WHERE user_id='b'")
-    return allows('b', new Set(groups.map((row) => String(row.group_id))), page, rules)
+  await f.restart({
+    documentId: id,
+    entries: [
+      { id: 'courses', title: 'Courses', listed: true, links: ['details', 'payroll'] },
+      { id: 'details', title: 'Details', listed: false },
+      { id: 'payroll', title: 'Private salaries', listed: true },
+    ],
+    rules: [allow, deny, { ...allow, resource: { type: 'page', id: 'details' } }],
+  })
+  const read = async (token = f.bob) => {
+    const response = await f.request(`${runtime}/${id}/runtime`, token)
+    expect(response.statusCode).toBe(200)
+    expect(response.headers['cache-control']).toBe('no-store')
+    return response.json()
   }
-
+  expect(await read()).toEqual({ sidebar: [] })
   f.db.exec(`INSERT INTO groups VALUES ('managers','Managers'),('employees','Employees');
     INSERT INTO memberships VALUES ('employees','b'),('managers','b')`)
-  expect(canView([])).toBe(false)
-  expect(canView([allow])).toBe(true)
-  expect(canView([allow, deny])).toBe(false)
-  expect(canView([deny, allow])).toBe(false)
-
+  expect(await read()).toEqual({ sidebar: [] })
   f.db.exec("DELETE FROM memberships WHERE group_id='employees' AND user_id='b'")
-  expect(canView([allow, deny])).toBe(true)
+  const courses = { id: 'courses', title: 'Courses' }
+  expect(await read()).toEqual({
+    sidebar: [courses],
+    requested: { ...courses, links: [{ id: 'details', title: 'Details' }] },
+  })
+  await f.grant(id, 'users/a')
+  expect(await read(f.alice)).toEqual({ sidebar: [] })
   f.db.exec("DELETE FROM memberships WHERE group_id='managers' AND user_id='b'")
-  expect(canView([allow, deny])).toBe(false)
+  expect(await read()).toEqual({ sidebar: [] })
   expect((await f.get(id)).statusCode).toBe(200)
 })
 

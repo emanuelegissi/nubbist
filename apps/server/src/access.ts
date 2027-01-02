@@ -159,6 +159,13 @@ type PageSummary = { id: string; title: string }
 type Page = PageSummary & { listed: boolean; links?: readonly string[] }
 type PageGroup = { id: string; title: string; pages: readonly Page[] }
 
+export type TestPages = {
+  documentId: string
+  entries: readonly (Page | PageGroup)[]
+  rules: readonly Rule[]
+  defaultId?: string
+}
+
 // Synthetic pages in sidebar order. Recompute for each admitted request.
 export function projectPages(
   userId: string,

@@ -1,12 +1,15 @@
 import { documentChange } from '@nubbist/contracts/admin'
 import { courseQuery } from '@nubbist/contracts/query'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { projectPages, type TestPages } from './access.ts'
 import { AdminError, administration } from './administration.ts'
 import { readCourses, type TestCourseGrant } from './courses.ts'
 import { openManagedDocument } from './document.ts'
 import type { SchemaReport } from './inspection.ts'
 import { documentRegistry, isDocumentId } from './registry.ts'
 import { type Home, resolveUser } from './sessions.ts'
+
+export type TestRuntime = { pages?: TestPages; courseGrant?: TestCourseGrant }
 
 type ReadToken = (request: FastifyRequest) => string | undefined
 type Target = { Params: { id: string } }
@@ -129,7 +132,7 @@ export function registerRuntimeDocuments(
   db: Home,
   readToken: ReadToken,
   directory?: string,
-  testCourseGrant?: TestCourseGrant,
+  { pages, courseGrant }: TestRuntime = {},
 ) {
   const accessible = `SELECT d.id,d.name FROM documents d WHERE d.state='active'
     AND EXISTS (SELECT 1 FROM document_grants g WHERE g.document_id=d.id
@@ -154,12 +157,25 @@ export function registerRuntimeDocuments(
     return row || reply.code(404).send({ error: 'document_not_found' })
   })
 
-  if (!directory || !testCourseGrant) return
+  if (pages) {
+    app.get<Target>('/documents/:id/runtime', async (request, reply) => {
+      const user = identity(request)
+      if (typeof user !== 'string') return reply.code(401).send({ error: 'authentication_failed' })
+      const { id } = request.params
+      if (id !== pages.documentId || !admitted(user, id))
+        return reply.code(404).send({ error: 'document_not_found' })
+      const memberships = db.all('SELECT group_id FROM memberships WHERE user_id=?', user)
+      const groups = new Set(memberships.map((row) => String(row.group_id)))
+      return projectPages(user, groups, pages.rules, id, pages.entries, undefined, pages.defaultId)
+    })
+  }
+
+  if (!directory || !courseGrant) return
   app.post<Target>('/documents/:id/query', { bodyLimit: 4096 }, async (request, reply) => {
     const user = identity(request)
     if (typeof user !== 'string') return reply.code(401).send({ error: 'authentication_failed' })
     const { id } = request.params
-    const grant = admitted(user, id) && testCourseGrant()
+    const grant = admitted(user, id) && courseGrant()
     if (!grant || grant.userId !== user || grant.documentId !== id)
       return reply.code(404).send({ error: 'document_not_found' })
     const parsed = courseQuery.safeParse(request.body)
