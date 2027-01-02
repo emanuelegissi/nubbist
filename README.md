@@ -674,6 +674,14 @@ and unknown IDs both return 404 with `page_not_found` and no metadata.
 Blank or repeated page IDs return 400 with `invalid_query`. Only omitting
 `pageId` selects the launch page.
 
+When the fixture supplies `pages.actions`, the selected page includes
+`requested.actions` in configured order. Each navigation action requires
+`view` on its registered source page, `execute` on the action and `view`
+on an existing destination. An authorized unlisted destination qualifies.
+The response includes only display fields and `destinationId`. Losing
+either grant on the action or destination removes the summary on the
+next request. The route never executes actions.
+
 When the fixture supplies `pages.widgets`, each widget has a unique ID
 and a registered page ID. The selected page includes `requested.widgets`
 with permitted display summaries in fixture order. An empty array means

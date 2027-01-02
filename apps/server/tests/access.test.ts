@@ -8,6 +8,8 @@ import {
   projectPages,
   projectRow,
   projectWidgetMetadata,
+  registerTestPages,
+  type TestPages,
 } from '../src/access.js'
 
 const managers = { type: 'group', id: 'managers' } as const
@@ -111,13 +113,29 @@ const pageRules = ['courses', 'details', 'staff'].map(
     }) as const,
 )
 
+function trainingPages(overrides: Partial<TestPages> = {}) {
+  return registerTestPages({
+    documentId: 'training',
+    entries: pages,
+    rules: pageRules,
+    ...overrides,
+  })
+}
+
+test('ambiguous action registrations are rejected', () => {
+  const action = { id: 'open', title: 'Open', pageId: 'courses', destinationId: 'details' }
+  expect(() => trainingPages({ actions: [action, { ...action, pageId: 'staff' }] })).toThrow(
+    'Duplicate fixture resource ID',
+  )
+})
+
 test('sidebar preserves permitted listed pages in order and direct access includes unlisted pages', () => {
   const sidebar = [
     { id: 'courses', title: 'Courses' },
     { id: 'staff', title: 'Employees' },
   ]
   const open = (id: string) =>
-    projectPages('alice', groups, pageRules, 'training', pages, id, 'staff')
+    projectPages('alice', groups, trainingPages({ defaultId: 'staff' }), id)
   expect(open('courses')).toEqual({ sidebar, requested: sidebar[0] })
   expect(open('details')).toEqual({
     sidebar,
@@ -130,7 +148,7 @@ test('sidebar preserves permitted listed pages in order and direct access includ
 
 test('launch prefers the listed default and otherwise follows permitted sidebar order', () => {
   const launch = (defaultId?: string) =>
-    projectPages('alice', groups, pageRules, 'training', pages, undefined, defaultId).requested
+    projectPages('alice', groups, trainingPages({ defaultId })).requested
   expect(launch('staff')).toEqual({ id: 'staff', title: 'Employees' })
   for (const id of ['payroll', 'details', 'unknown', undefined]) {
     expect(launch(id)).toEqual({ id: 'courses', title: 'Courses' })
@@ -139,14 +157,14 @@ test('launch prefers the listed default and otherwise follows permitted sidebar 
 
 test('launch skips a denied first page', () => {
   const rules = pageRules.filter((rule) => rule.resource.id !== 'courses')
-  const result = projectPages('alice', groups, rules, 'training', pages, undefined, 'courses')
+  const result = projectPages('alice', groups, trainingPages({ rules, defaultId: 'courses' }))
   expect(result.requested).toEqual({ id: 'staff', title: 'Employees' })
 })
 
 test('an empty sidebar permits an authorized deep link but has no launch page', () => {
   const rules = pageRules.filter((rule) => rule.resource.id === 'details')
   const open = (id?: string) =>
-    projectPages('alice', groups, rules, 'training', pages, id, 'details')
+    projectPages('alice', groups, trainingPages({ rules, defaultId: 'details' }), id)
   expect(open()).toStrictEqual({ sidebar: [], requested: undefined })
   expect(open('details')).toEqual({
     sidebar: [],
@@ -162,7 +180,7 @@ test('sidebar drops empty groups and keeps authorized children in configured ord
     { id: 'training', title: 'Training', pages: [staff, notes, details, courses] },
   ]
   const open = (defaultId?: string) =>
-    projectPages('alice', groups, pageRules, 'training', entries, undefined, defaultId)
+    projectPages('alice', groups, trainingPages({ entries, defaultId }))
   const children = [
     { id: 'staff', title: 'Employees' },
     { id: 'courses', title: 'Courses' },
@@ -181,7 +199,7 @@ test('an unlisted bookmark opens without exposing its group or changing sidebar 
     { id: 'links', title: 'Internal links', pages: [details, payroll] },
     { id: 'people', title: 'People', pages: [notes, staff] },
   ]
-  expect(projectPages('alice', groups, pageRules, 'training', entries, 'details')).toStrictEqual({
+  expect(projectPages('alice', groups, trainingPages({ entries }), 'details')).toStrictEqual({
     sidebar: [
       { id: 'courses', title: 'Courses' },
       { id: 'people', title: 'People', pages: [{ id: 'staff', title: 'Employees' }] },
@@ -204,7 +222,7 @@ test('navigation resolves only authorized page IDs and keeps unlisted links in a
     ...pageRules,
     { ...pageRules[0], resource: { type: 'page', id: 'missing' } as const },
   ]
-  const result = projectPages('alice', groups, rules, 'training', entries)
+  const result = projectPages('alice', groups, trainingPages({ rules, entries }))
   expect(result.requested).toStrictEqual({
     id: 'courses',
     title: 'Courses',
@@ -221,7 +239,7 @@ test('membership loss removes a destination link while the source stays authoriz
   const entries = [{ ...courses, links: ['details'] }, details]
   const current = new Set([managers.id, employees.id])
   const rules = [{ ...pageRules[0], subject: employees }, pageRules[1]]
-  const open = (id: string) => projectPages('alice', current, rules, 'training', entries, id)
+  const open = (id: string) => projectPages('alice', current, trainingPages({ rules, entries }), id)
   expect(open('courses').requested?.links).toEqual([{ id: 'details', title: 'Course details' }])
   current.delete(managers.id)
   expect(open('courses').requested?.links).toEqual([])
@@ -230,7 +248,7 @@ test('membership loss removes a destination link while the source stays authoriz
 
 test('losing page grants removes sidebar entries and blocks an unlisted bookmark', () => {
   const current = new Set([managers.id])
-  const open = () => projectPages('alice', current, pageRules, 'training', pages, 'details')
+  const open = () => projectPages('alice', current, trainingPages(), 'details')
   expect(open().requested?.id).toBe('details')
   current.clear()
   expect(open()).toStrictEqual({ sidebar: [], requested: undefined })

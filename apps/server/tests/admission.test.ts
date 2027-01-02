@@ -585,6 +585,66 @@ test('runtime fields require a visible widget and current read permission on its
   })
 })
 
+test('runtime navigation actions require the registered source, execute grant and visible destination', async () => {
+  const f = fixture()
+  const { id } = f.load('Training', 'Fire safety')
+  await f.change(id)
+  await f.grant(id)
+  f.db.exec(`INSERT INTO groups VALUES ('operators','Operators');
+    INSERT INTO memberships VALUES ('g','b'), ('operators','b')`)
+  const courses = { id: 'courses', title: 'Courses' }
+  const details = { id: 'details', title: 'Details' }
+  const open = { id: 'open', title: 'Open details', destinationId: details.id }
+  const view = {
+    documentId: id,
+    operation: 'view',
+    effect: 'allow',
+    subject: { type: 'user', id: 'b' },
+  } as const
+  const execute = (id: string) =>
+    ({
+      ...view,
+      operation: 'execute',
+      resource: { type: 'action', id },
+      subject: { type: 'group', id: 'operators' },
+    }) as const
+  await f.restart({
+    documentId: id,
+    entries: [
+      { ...courses, listed: true },
+      { ...details, listed: false },
+      { id: 'payroll', title: 'Private salaries', listed: false },
+    ],
+    actions: [
+      { ...open, pageId: courses.id },
+      { ...open, pageId: courses.id, id: 'no-grant' },
+      { ...open, pageId: courses.id, id: 'private', destinationId: 'payroll' },
+      { ...open, pageId: courses.id, id: 'broken', destinationId: 'unknown' },
+      { ...open, pageId: details.id, id: 'back', destinationId: courses.id },
+    ],
+    rules: [
+      { ...view, resource: { type: 'page', id: courses.id } },
+      { ...view, resource: { type: 'page', id: details.id }, subject: { type: 'group', id: 'g' } },
+      execute('open'),
+      execute('private'),
+      execute('broken'),
+      execute('back'),
+    ],
+  })
+  const read = async () => {
+    const response = await f.request(`${runtime}/${id}/runtime`, f.bob)
+    expect(response.statusCode).toBe(200)
+    return response.json()
+  }
+  const empty = { sidebar: [courses], requested: { ...courses, actions: [] } }
+  expect(await read()).toEqual({ sidebar: [courses], requested: { ...courses, actions: [open] } })
+  f.db.exec("DELETE FROM memberships WHERE group_id='g' AND user_id='b'")
+  expect(await read()).toEqual(empty)
+  f.db.exec(`INSERT INTO memberships VALUES ('g','b');
+    DELETE FROM memberships WHERE group_id='operators' AND user_id='b'`)
+  expect(await read()).toEqual(empty)
+})
+
 test('revocation, suspension, membership, origin and session checks apply on every page', async () => {
   let id = ''
   const f = fixture(() => ({ userId: 'b', documentId: id }))

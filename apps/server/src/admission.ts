@@ -1,7 +1,7 @@
 import { documentChange } from '@nubbist/contracts/admin'
 import { courseQuery } from '@nubbist/contracts/query'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
-import { projectPages, projectWidgetMetadata, type TestPages } from './access.ts'
+import { projectPages, registerTestPages, type TestPages } from './access.ts'
 import { AdminError, administration } from './administration.ts'
 import { readCourses, type TestCourseGrant } from './courses.ts'
 import { openManagedDocument } from './document.ts'
@@ -159,12 +159,7 @@ export function registerRuntimeDocuments(
   })
 
   if (pages) {
-    const { widgets } = pages
-    const widgetPages = new Map(widgets?.map((widget) => [widget.id, widget.pageId]))
-    if (widgets && widgetPages.size !== widgets.length)
-      throw new Error('Duplicate fixture widget ID')
-    const document = { id: pages.documentId, widgetPages, actionPages: new Map<string, string>() }
-
+    const document = registerTestPages(pages)
     app.get<RuntimeRequest>('/documents/:id/runtime', async (request, reply) => {
       const user = identity(request)
       if (typeof user !== 'string') return reply.code(401).send({ error: 'authentication_failed' })
@@ -176,23 +171,10 @@ export function registerRuntimeDocuments(
         return reply.code(400).send({ error: 'invalid_query' })
       const memberships = db.all('SELECT group_id FROM memberships WHERE user_id=?', user)
       const groups = new Set(memberships.map((row) => String(row.group_id)))
-      const result = projectPages(
-        user,
-        groups,
-        pages.rules,
-        id,
-        pages.entries,
-        pageId,
-        pages.defaultId,
-      )
+      const result = projectPages(user, groups, document, pageId)
       if (pageId !== undefined && !result.requested)
         return reply.code(404).send({ error: 'page_not_found' })
-      if (!widgets || !result.requested) return result
-      const visible = projectWidgetMetadata(user, groups, pages.rules, document, {
-        id: result.requested.id,
-        widgets,
-      })
-      return { sidebar: result.sidebar, requested: { ...result.requested, widgets: visible } }
+      return result
     })
   }
 

@@ -170,7 +170,10 @@ type PageSummary = { id: string; title: string }
 type Page = PageSummary & { listed: boolean; links?: readonly string[] }
 type PageGroup = { id: string; title: string; pages: readonly Page[] }
 
+type NavigationAction = DisplayMetadata & { pageId: string; destinationId: string }
+
 export type TestPages = {
+  actions?: readonly NavigationAction[]
   widgets?: readonly (WidgetDefinition & { pageId: string })[]
   documentId: string
   entries: readonly (Page | PageGroup)[]
@@ -178,19 +181,32 @@ export type TestPages = {
   defaultId?: string
 }
 
+function indexResourcePages(items: readonly { id: string; pageId: string }[] = []) {
+  const registry = new Map(items.map((item) => [item.id, item.pageId]))
+  if (registry.size !== items.length) throw new Error('Duplicate fixture resource ID')
+  return registry
+}
+
+export function registerTestPages(pages: TestPages) {
+  return {
+    ...pages,
+    id: pages.documentId,
+    widgetPages: indexResourcePages(pages.widgets),
+    actionPages: indexResourcePages(pages.actions),
+  }
+}
+
 // Synthetic pages in sidebar order. Recompute for each admitted request.
 export function projectPages(
   userId: string,
   groups: ReadonlySet<string>,
-  rules: readonly Rule[],
-  documentId: string,
-  entries: readonly (Page | PageGroup)[],
+  document: ReturnType<typeof registerTestPages>,
   requestedId?: string,
-  defaultId?: string,
 ) {
+  const { documentId, rules, entries, defaultId, actions, widgets } = document
   const sidebar: (PageSummary & { pages?: PageSummary[] })[] = []
   const permitted = new Map<string, Page>()
-  let requested: (PageSummary & { links?: PageSummary[] }) | undefined
+  let selected: PageSummary | undefined
 
   function visit(page: Page, destination: PageSummary[]) {
     const { id, listed } = page
@@ -199,9 +215,9 @@ export function projectPages(
     permitted.set(id, page)
     const summary = { id, title: page.title }
     if (listed) destination.push(summary)
-    if (id === requestedId) requested = summary
+    if (id === requestedId) selected = summary
     // On launch keep the first visible page unless the listed default appears.
-    if (requestedId === undefined && listed && (!requested || id === defaultId)) requested = summary
+    if (requestedId === undefined && listed && (!selected || id === defaultId)) selected = summary
   }
 
   for (const entry of entries) {
@@ -211,16 +227,34 @@ export function projectPages(
       if (pages.length) sidebar.push({ id: entry.id, title: entry.title, pages })
     } else visit(entry, sidebar)
   }
-  // Resolve only the selected page’s links, after visiting all possible destinations.
-  const links = requested && permitted.get(requested.id)?.links
-  if (requested && links) {
-    requested = {
-      ...requested,
-      links: links.flatMap((id) => {
-        const target = permitted.get(id)
-        return target ? [{ id, title: target.title }] : []
-      }),
-    }
+  if (!selected) return { sidebar, requested: undefined }
+  // Keep the sidebar summary separate from the selected page's metadata.
+  const pageId = selected.id
+  const requested: PageSummary & {
+    links?: PageSummary[]
+    actions?: (DisplayMetadata & { destinationId: string })[]
+    widgets?: ReturnType<typeof projectWidgetMetadata>
+  } = { ...selected }
+  const links = permitted.get(pageId)?.links
+  if (links) {
+    requested.links = links.flatMap((id) => {
+      const target = permitted.get(id)
+      return target ? [{ id, title: target.title }] : []
+    })
+  }
+  if (actions) {
+    requested.actions = actions.flatMap((action) => {
+      if (!permitted.has(action.destinationId)) return []
+      const request = { type: 'action', id: action.id, pageId } as const
+      if (!allowsPageResource(userId, groups, rules, document, request)) return []
+      return [{ ...displaySummary(action), destinationId: action.destinationId }]
+    })
+  }
+  if (widgets) {
+    requested.widgets = projectWidgetMetadata(userId, groups, rules, document, {
+      id: pageId,
+      widgets,
+    })
   }
   return { sidebar, requested }
 }
