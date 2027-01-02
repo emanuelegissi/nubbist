@@ -75,20 +75,36 @@ export function allows(
   return granted
 }
 
-// The admitted document supplies the synthetic registry, even for direct widget requests.
-export function canViewWidget(
+// Synthetic registrations and resource kind come from the server after admission.
+export function allowsPageResource(
   userId: string,
   groups: ReadonlySet<string>,
   rules: readonly Rule[],
-  document: { id: string; widgetPages: ReadonlyMap<string, string> },
-  request: { widgetId: string; pageId?: string },
+  document: {
+    id: string
+    widgetPages: ReadonlyMap<string, string>
+    actionPages: ReadonlyMap<string, string>
+  },
+  request: { type: 'widget' | 'action'; id: string; pageId?: string },
 ) {
-  const pageId = document.widgetPages.get(request.widgetId)
+  const { type, id } = request
+  const registry = type === 'widget' ? document.widgetPages : document.actionPages
+  const pageId = registry.get(id)
   if (!pageId || (request.pageId !== undefined && request.pageId !== pageId)) return false
-  const target = { documentId: document.id, operation: 'view' }
+  const documentId = document.id
   return (
-    allows(userId, groups, { ...target, resource: { type: 'page', id: pageId } }, rules) &&
-    allows(userId, groups, { ...target, resource: { type: 'widget', id: request.widgetId } }, rules)
+    allows(
+      userId,
+      groups,
+      { documentId, resource: { type: 'page', id: pageId }, operation: 'view' },
+      rules,
+    ) &&
+    allows(
+      userId,
+      groups,
+      { documentId, resource: { type, id }, operation: type === 'widget' ? 'view' : 'execute' },
+      rules,
+    )
   )
 }
 

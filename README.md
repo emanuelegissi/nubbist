@@ -686,17 +686,20 @@ The fixture assumes unique stable IDs within one document. It covers
 membership loss on the next request. Runtime metadata, collapsible
 controls and the browser empty state remain outside this fixture.
 
-### Page-bound widget access
+### Page-bound widget and action access
 
-For an admitted user, `canViewWidget` in `apps/server/src/access.ts`
-looks up the widget ID in the document’s trusted synthetic registry.
-An unknown widget or a supplied page ID that differs from the registered
-page fails the check. Even a request with only a widget ID requires
-current `view` grants for both the registered page and the widget.
+For an admitted user, `allowsPageResource` in `apps/server/src/access.ts`
+resolves the registered page using the document’s separate synthetic
+widget and action registries. The server chooses the resource kind.
+A missing registration or a supplied page ID that differs from the
+registered page fails the check.
 
-The fixture assumes valid registrations and current group membership.
-This decision grants no record or action access. Runtime routes and
-widget configuration delivery remain outside the fixture.
+Every request requires current page `view` permission, including direct
+requests that omit the page ID. Widgets also require widget `view`.
+Actions require action `execute`, even when a visible widget shares the
+same ID. The fixture assumes valid registrations and current membership.
+It neither serves runtime metadata nor executes commands. Record and
+field permissions must still be checked separately.
 
 ### SQLite duration predicate parity
 
