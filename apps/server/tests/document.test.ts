@@ -477,8 +477,18 @@ function managerFixture() {
     return (secondCourseId = courseId) =>
       manager.write([
         {
-          sql: `${updateTitle} AND title = ?`,
-          values: [userId, 'Revised', courseId, course.title],
+          sql: `${updateTitle} AND title = ? AND NOT EXISTS (
+            SELECT 1 ${roster} AND e.course_id = ? AND e.employee_id NOT IN (?, ?)
+          )`,
+          values: [
+            userId,
+            'Revised',
+            courseId,
+            course.title,
+            courseId,
+            rows[0].employee_id,
+            rows[1].employee_id,
+          ],
           requireOne: true,
         },
         edit(courseId, rows[0]),
@@ -632,11 +642,14 @@ test('a course and both authorized enrolments commit together', () => {
 test.each([
   ['revoked employee', "DELETE FROM department_managers WHERE user_id='alice' AND department_id=5"],
   ['different parent', 'INSERT INTO enrolments VALUES (30,12,15)'],
+  ['new visible child', 'INSERT INTO enrolments VALUES (20,14,30)'],
   ['stale title', "UPDATE courses SET title = 'Concurrent' WHERE id = 20"],
   ['stale minutes', 'UPDATE enrolments SET minutes = 45 WHERE course_id = 20 AND employee_id = 12'],
   ['deleted child', 'DELETE FROM enrolments WHERE course_id = 20 AND employee_id = 12'],
 ])('roster save rejects %s and preserves committed data', (reason, sql) => {
   const { admin, draftRoster } = managerFixture()
+  if (reason === 'new visible child')
+    admin.write([{ sql: "INSERT INTO employees VALUES (14,2,'Pat',NULL)" }])
   const saveRoster = draftRoster('alice', 20n)
   admin.write([{ sql }])
   const snapshot = () =>
@@ -647,6 +660,24 @@ test.each([
     'unexpected_row_count',
   )
   expect(snapshot()).toEqual(before)
+})
+
+test.each([
+  [20n, 13n],
+  [30n, 11n],
+])('an unrelated addition (%s, %s) leaves the visible draft valid', (course, employee) => {
+  const { admin, draftRoster } = managerFixture()
+  const saveRoster = draftRoster('alice', 20n)
+  admin.write([{ sql: 'INSERT INTO enrolments VALUES (?,?,30)', values: [course, employee] }])
+  saveRoster()
+  expect(admin.query('SELECT title FROM courses WHERE id = 20')).toEqual([{ title: 'Revised' }])
+  expect(
+    admin.query(
+      'SELECT minutes FROM enrolments WHERE course_id = ? AND employee_id = ?',
+      course,
+      employee,
+    ),
+  ).toEqual([{ minutes: 30n }])
 })
 
 test('manager totals expose only course IDs, visible counts and minutes', () => {
