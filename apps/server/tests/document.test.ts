@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { durationMinutes, int64, text } from '@nubbist/contracts/codecs'
 import { prepare } from '@nubbist/expressions'
 import { expect, onTestFinished, test, vi } from 'vitest'
@@ -435,7 +436,14 @@ function managerFixture() {
       employees: employees(userId, departmentId),
     }
   }
-  return { courses, totals, admin, departments, filtered, labels, formulas }
+  async function sendCoursePage(userId: string, send: (page: ReturnType<typeof courses>) => void) {
+    const page = courses(userId, { limit: 1 })
+    // Yield with a buffered reply. Keep the final protected read and handoff synchronous.
+    await Promise.resolve()
+    if (isDeepStrictEqual(page, courses(userId, { limit: 1 }))) send(page)
+  }
+
+  return { courses, sendCoursePage, totals, admin, departments, filtered, labels, formulas }
 }
 
 test('manager assignments scope course lists and direct key reads', () => {
@@ -479,6 +487,42 @@ test('committed revocation immediately affects an open manager reader', () => {
   revoke(5n)
   expect(courses('alice')).toEqual([])
   expect(courses('bob')).toHaveLength(1)
+})
+
+test.each([
+  [2n, 'row', 30n],
+  [5n, 'count', 20n],
+] as const)(
+  'revoking department %s withholds a pending page with a stale %s',
+  async (department, _, remaining) => {
+    const { sendCoursePage, admin } = managerFixture()
+    const send = vi.fn()
+    const pending = sendCoursePage('alice', send)
+    admin.write([
+      {
+        sql: 'DELETE FROM department_managers WHERE user_id = ? AND department_id = ?',
+        values: ['alice', department],
+      },
+    ])
+    await pending
+    expect(send).not.toHaveBeenCalled()
+
+    await sendCoursePage('alice', send)
+    expect(send).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ id: remaining, visible: 1n }),
+    ])
+  },
+)
+
+test('a manager page handed off before revocation is delivered once', async () => {
+  const { sendCoursePage, admin } = managerFixture()
+  const send = vi.fn()
+  await sendCoursePage('alice', send)
+  expect(send).toHaveBeenCalledExactlyOnceWith([{ id: 20n, title: 'First aid', visible: 2n }])
+  admin.write([{ sql: "DELETE FROM department_managers WHERE user_id='alice'" }])
+  await sendCoursePage('alice', send)
+  expect(send).toHaveBeenNthCalledWith(2, [])
+  expect(send).toHaveBeenCalledTimes(2)
 })
 
 test('manager totals expose only course IDs, visible counts and minutes', () => {

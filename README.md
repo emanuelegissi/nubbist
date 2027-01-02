@@ -779,9 +779,16 @@ schema, so a formula cannot select or filter on them in any branch.
 Visible durations in this fixture use valid integer minutes. Permissions
 are synthetic. This test provider evaluates aggregates in memory and
 does not implement production SQL translation.
-The fixture exercises SQLite visibility between requests. It adds no
-production route and does not test revocation during an in-flight reply
-or save.
+For a pending reply, the fixture buffers a one-row page and yields so
+the second connection can commit a revocation. It repeats the protected
+query and hands the page to a test callback synchronously only if the
+entire result still matches. This catches a changed count even when the
+first course stays visible. A fresh request sees the remaining scope.
+
+This costs a second query and can also suppress a page after an ordinary
+data change. The tests cover assignment changes in one server process.
+Production routes, network delivery, streaming exports and concurrent
+saves remain outside this fixture.
 
 ### Test-only read-only course query
 
