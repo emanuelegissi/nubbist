@@ -708,6 +708,20 @@ next projection.
 The fixture does not serve runtime requests, clear browser caches or
 execute commands. Record and field permissions remain separate.
 
+### Shared field metadata
+
+For an admitted user, `projectFieldMetadata` checks the same document,
+entity, field ID and `read` operation as `projectRow`. An entity grant
+covers only its approved field IDs. A direct field grant covers that
+field alone. A matching denial blocks either grant. An update grant
+cannot reveal read metadata.
+
+The synthetic projection reads titles, icons and descriptions only after
+authorization. It omits internal column names and recomputes the visible
+fields with current memberships on each call. The caller supplies rules
+bound to the evaluation context. The fixture does not derive shared
+permissions from row samples or update browser caches.
+
 ### SQLite duration predicate parity
 
 `apps/server/tests/duration-policy.test.ts` compares a parameterized SQLite

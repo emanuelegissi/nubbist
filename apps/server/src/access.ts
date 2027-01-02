@@ -110,24 +110,49 @@ export function allowsPageResource(
   )
 }
 
-type WidgetMetadata = { id: string; title: string; icon?: string; description?: string }
+type DisplayMetadata = { id: string; title: string; icon?: string; description?: string }
 
-// Only copy display fields after verifying the registered page and widget.
+function projectMetadata(items: readonly DisplayMetadata[], permitted: (id: string) => boolean) {
+  const visible: DisplayMetadata[] = []
+  for (const item of items) {
+    if (!permitted(item.id)) continue
+    const { id, title, icon, description } = item
+    visible.push({ id, title, icon, description })
+  }
+  return visible
+}
+
 export function projectWidgetMetadata(
   userId: string,
   groups: ReadonlySet<string>,
   rules: readonly Rule[],
   document: RegisteredDocument,
-  page: { id: string; widgets: readonly WidgetMetadata[] },
+  page: { id: string; widgets: readonly DisplayMetadata[] },
 ) {
-  const visible: WidgetMetadata[] = []
-  for (const widget of page.widgets) {
-    const request = { type: 'widget', id: widget.id, pageId: page.id } as const
-    if (!allowsPageResource(userId, groups, rules, document, request)) continue
-    const { id, title, icon, description } = widget
-    visible.push({ id, title, icon, description })
+  return projectMetadata(page.widgets, (id) =>
+    allowsPageResource(userId, groups, rules, document, { type: 'widget', id, pageId: page.id }),
+  )
+}
+
+type Entity = { documentId: string; entityId: string }
+
+function fieldRead(entity: Entity, id: string): Target {
+  return {
+    documentId: entity.documentId,
+    resource: { type: 'field', entityId: entity.entityId, id },
+    operation: 'read',
   }
-  return visible
+}
+
+export function projectFieldMetadata(
+  userId: string,
+  groups: ReadonlySet<string>,
+  rules: readonly Rule[],
+  entity: Entity & { fields: readonly DisplayMetadata[] },
+) {
+  return projectMetadata(entity.fields, (id) =>
+    allows(userId, groups, fieldRead(entity, id), rules),
+  )
 }
 
 type PageSummary = { id: string; title: string }
@@ -189,9 +214,7 @@ export function projectRow(
   userId: string,
   groups: ReadonlySet<string>,
   rules: readonly Rule[],
-  row: {
-    documentId: string
-    entityId: string
+  row: Entity & {
     fields: ReadonlyMap<string, () => CellState<Scalar>>
   },
   requested: readonly string[],
@@ -200,9 +223,7 @@ export function projectRow(
   for (const id of new Set(requested)) {
     const read = row.fields.get(id)
     if (!read) continue
-    const resource = { type: 'field', entityId: row.entityId, id } as const
-    if (!allows(userId, groups, { documentId: row.documentId, resource, operation: 'read' }, rules))
-      continue
+    if (!allows(userId, groups, fieldRead(row, id), rules)) continue
     const cell = read()
     visible.push([
       id,

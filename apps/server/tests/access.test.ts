@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest'
 import {
   allows,
   allowsPageResource,
+  projectFieldMetadata,
   projectPages,
   projectRow,
   projectWidgetMetadata,
@@ -480,6 +481,48 @@ test('unrelated field rules cannot grant, deny or run conditions', () => {
 })
 
 const course = { documentId: courses.documentId, entityId: courses.resource.id }
+
+const titleMetadata = { id: 'title-id', title: 'Title', icon: 'text', description: 'Course name' }
+const courseMetadata = {
+  ...course,
+  fields: [
+    { ...titleMetadata, column: 'internal_title' },
+    {
+      id: 'notes-id',
+      get title(): string {
+        throw new Error('restricted metadata read')
+      },
+    },
+  ],
+}
+
+test('shared metadata omits unapproved fields and respects explicit field denials', () => {
+  const read = (rules: Parameters<typeof projectFieldMetadata>[2]) =>
+    projectFieldMetadata('alice', groups, rules, courseMetadata)
+  expect(read([titleGrant])).toStrictEqual([titleMetadata])
+  const both = { ...grant, approvedFieldIds: ['title-id', 'notes-id'] }
+  expect(read([both, { ...deny, ...courseField('notes-id') }])).toStrictEqual([titleMetadata])
+  expect(read([titleGrant, fieldDeny])).toEqual([])
+})
+
+test('direct field metadata grants stay scoped to read, entity and document', () => {
+  const read = (entity: Parameters<typeof projectFieldMetadata>[3]) =>
+    projectFieldMetadata('alice', groups, [fieldGrant], entity)
+  expect(read(courseMetadata)).toStrictEqual([titleMetadata])
+  expect(read({ ...courseMetadata, entityId: 'other' })).toEqual([])
+  expect(read({ ...courseMetadata, documentId: 'other' })).toEqual([])
+  expect(
+    projectFieldMetadata('alice', groups, [{ ...titleGrant, operation: 'update' }], courseMetadata),
+  ).toEqual([])
+})
+
+test('shared metadata drops a field when its granting membership ends', () => {
+  const current = new Set([managers.id])
+  const read = () => projectFieldMetadata('alice', current, [titleGrant], courseMetadata)
+  expect(read()).toStrictEqual([titleMetadata])
+  current.clear()
+  expect(read()).toEqual([])
+})
 
 test('a field-only projection never reads the hidden key or unrequested siblings', () => {
   const hidden = vi.fn(() => decodeCell(text, 'private'))
