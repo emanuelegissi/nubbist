@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**2 January 2027 · Phase 2 in progress · Next 2.37**
+**2 January 2027 · Phase 2 in progress · Next 2.38**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -85,7 +85,8 @@ Hosted CI and manual deployment remain unverified.
 | 2.33 · Page-bound widget access | `e1b2bbe` | Three [widget access cases](../README.md#page-bound-widget-and-action-access) in `tests/access.test.ts` verify independent grants, registration, page substitution, document scope and membership loss. Synthetic registry in `src/access.ts` only. |
 | 2.34 · Page-bound action access | `37bc19c` | Four [action access cases](../README.md#page-bound-widget-and-action-access) in `tests/access.test.ts` verify page view and action execute grants, registry isolation, page substitution and membership loss. Shared synthetic decision only. No command execution. |
 | 2.35 · Runtime widget metadata | `f18f26c` | Three [metadata cases](../README.md#page-bound-widget-and-action-access) in `tests/access.test.ts` verify display field filtering, registered page checks and membership loss. Synthetic projection only. Full check passed unchanged on retry after authentication and administration timeouts. |
-| 2.36 · Runtime field metadata | Working tree | Three [shared field metadata cases](../README.md#shared-field-metadata) in `tests/access.test.ts` verify approvals, denials, direct grants, scope and membership loss. Synthetic projection in `src/access.ts` only. |
+| 2.36 · Runtime field metadata | `6fb0095` | Three [shared field metadata cases](../README.md#shared-field-metadata) in `tests/access.test.ts` verify approvals, denials, direct grants, scope and membership loss. Synthetic projection in `src/access.ts` only. |
+| 2.37 · Authorization prototype review | Working tree | [Review](phase-2-authorization-review.md) gives GO WITH CONDITIONS for test-only page metadata integration. NO-GO for production resource routes and Phase 2 exit. |
 
 ### Document management limitations
 
@@ -132,7 +133,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.37 · Authorization prototype review | Next | Compare the synthetic access and metadata paths with §§8, 10 and 12. Identify duplication, integration gaps and the smallest next enforcement step. Keep production routes disabled. |
+| 2.38 · Test-only runtime page metadata | Next | Exercise §10 page projection through Fastify with server-injected fixtures, current admission and membership. Verify serialized metadata filtering and route absence by default. Keep production routes disabled. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |
