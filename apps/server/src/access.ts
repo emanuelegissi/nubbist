@@ -75,6 +75,31 @@ export function allows(
   return granted
 }
 
+type PageSummary = { id: string; title: string }
+
+// Synthetic pages in sidebar order. Recompute for each admitted request.
+export function projectPages(
+  userId: string,
+  groups: ReadonlySet<string>,
+  rules: readonly Rule[],
+  documentId: string,
+  pages: readonly (PageSummary & { listed: boolean })[],
+  requestedId?: string,
+) {
+  const sidebar: PageSummary[] = []
+  let requested: PageSummary | undefined
+  for (const page of pages) {
+    const { id, listed } = page
+    if (!listed && id !== requestedId) continue
+    const resource = { type: 'page', id } as const
+    if (!allows(userId, groups, { documentId, resource, operation: 'view' }, rules)) continue
+    const summary = { id, title: page.title }
+    if (listed) sidebar.push(summary)
+    if (id === requestedId) requested = summary
+  }
+  return { sidebar, requested }
+}
+
 type Scalar = string | number | boolean
 type VisibleCell = { state: 'valid'; value: Scalar } | { state: 'null' | 'invalid' | 'error' }
 

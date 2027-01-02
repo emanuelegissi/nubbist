@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**2 January 2027 · Phase 2 in progress · Next 2.29**
+**2 January 2027 · Phase 2 in progress · Next 2.30**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -17,7 +17,7 @@ Completion here applies to the named increment. Server paths below are
 relative to `apps/server`. Browser specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 693 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 695 Vitest
 tests, production builds and 51 Playwright tests.
 Hosted CI and manual deployment remain unverified.
 
@@ -77,7 +77,8 @@ Hosted CI and manual deployment remain unverified.
 | 2.25 · Unauthorized child rollback | `ff415c5` | Three [roster save cases](../README.md#department-manager-isolation) in `tests/document.test.ts` verify a valid commit and rollback of the title and first child after employee access loss or a mismatched parent. Synthetic edits only. |
 | 2.26 · Stale update rollback | `40de186` | Three [draft conflicts](../README.md#department-manager-isolation) in `tests/document.test.ts` preserve intervening title edits, minutes edits and child deletion. Original values checked in the synthetic transaction. No client tokens or collection versioning. |
 | 2.27 · Concurrent roster additions | `92d2e41` | Three [addition cases](../README.md#department-manager-isolation) in `tests/document.test.ts` verify rejection after a visible addition and successful saves after hidden or other-course additions. Two-row synthetic draft only. |
-| 2.28 · Mixed-group page access | Working tree | [Page decisions](../README.md#ordinary-access-decisions) in `tests/admission.test.ts` verify default denial, grant, explicit denial in either order and membership changes with independent document admission. Synthetic rules and current home memberships only. |
+| 2.28 · Mixed-group page access | `cd1ca42` | [Page decisions](../README.md#ordinary-access-decisions) in `tests/admission.test.ts` verify default denial, grant, explicit denial in either order and membership changes with independent document admission. Synthetic rules and current home memberships only. |
+| 2.29 · Listed and unlisted pages | Working tree | [Page projection](../README.md#listed-and-unlisted-pages) in `src/access.ts` and two tests in `tests/access.test.ts` verify sidebar order, direct access, denial, unknown IDs and membership loss. Synthetic pages only. |
 
 ### Document management limitations
 
@@ -124,7 +125,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.29 · Listed and unlisted pages | Next | Verify §§8 and 13 with synthetic pages. Filter navigation by page access and sidebar visibility. Require view permission for direct access regardless of listing. Keep production routes disabled. |
+| 2.30 · Default page selection | Next | Verify launch selection with synthetic pages. Prefer a permitted listed default, fall back to the first permitted listed page and handle an empty sidebar without blocking authorized deep links. Keep production routes disabled. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |

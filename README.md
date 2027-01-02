@@ -654,6 +654,19 @@ Employees lifts the denial. Removing Managers then removes the only page
 grant while the document remains accessible. The test calls `allows`
 directly. Runtime routes do not yet enforce page rules.
 
+### Listed and unlisted pages
+
+For an admitted user, `projectPages` in `apps/server/src/access.ts`
+checks synthetic page definitions with the same `view` rules on each
+request. The sidebar contains only permitted listed pages in the supplied
+order. A direct request can also open a permitted unlisted page. Denied
+and unknown IDs both return no requested page. Only the ID and title of
+each permitted result are included.
+
+The fixture assumes unique stable IDs within one document. It covers
+membership loss on the next request. It does not choose a default page,
+build sidebar groups or serve runtime metadata.
+
 ### SQLite duration predicate parity
 
 `apps/server/tests/duration-policy.test.ts` compares a parameterized SQLite

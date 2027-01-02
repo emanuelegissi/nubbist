@@ -1,7 +1,7 @@
 import { decodeCell, text } from '@nubbist/contracts/codecs'
 import { preparePolicy, prepareStyle } from '@nubbist/expressions'
 import { expect, test, vi } from 'vitest'
-import { allows, projectRow } from '../src/access.js'
+import { allows, projectPages, projectRow } from '../src/access.js'
 
 const managers = { type: 'group', id: 'managers' } as const
 const employees = { type: 'group', id: 'employees' } as const
@@ -86,6 +86,46 @@ test.each([
   expect(allows('alice', groups, other, [{ ...grant, condition }])).toBe(false)
   expect(allows('alice', groups, courses, [grant, { ...deny, ...other, condition }])).toBe(true)
   expect(condition).not.toHaveBeenCalled()
+})
+
+const pages = [
+  { id: 'courses', title: 'Courses', listed: true },
+  { id: 'details', title: 'Course details', listed: false },
+  { id: 'payroll', title: 'Private payroll', listed: true },
+  { id: 'notes', title: 'Private notes', listed: false },
+  { id: 'staff', title: 'Employees', listed: true },
+]
+const pageRules = ['courses', 'details', 'staff'].map(
+  (id) =>
+    ({
+      ...grant,
+      resource: { type: 'page', id },
+      operation: 'view',
+    }) as const,
+)
+
+test('sidebar preserves permitted listed pages in order and direct access includes unlisted pages', () => {
+  const sidebar = [
+    { id: 'courses', title: 'Courses' },
+    { id: 'staff', title: 'Employees' },
+  ]
+  const open = (id: string) => projectPages('alice', groups, pageRules, 'training', pages, id)
+  expect(open('courses')).toEqual({ sidebar, requested: sidebar[0] })
+  expect(open('details')).toEqual({
+    sidebar,
+    requested: { id: 'details', title: 'Course details' },
+  })
+  for (const id of ['payroll', 'notes', 'unknown']) {
+    expect(open(id)).toStrictEqual({ sidebar, requested: undefined })
+  }
+})
+
+test('losing page grants removes sidebar entries and blocks an unlisted bookmark', () => {
+  const current = new Set([managers.id])
+  const open = () => projectPages('alice', current, pageRules, 'training', pages, 'details')
+  expect(open().requested?.id).toBe('details')
+  current.clear()
+  expect(open()).toStrictEqual({ sidebar: [], requested: undefined })
 })
 
 test('page view grants no access to a widget with the same ID', () => {
