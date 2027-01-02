@@ -467,7 +467,7 @@ test('runtime and owner preview open unlisted pages without launch fallback', as
   const preview = (query: string) => f.request(`${previewUrl}?pageId=${query}`)
   const direct = await preview('details')
   expect(direct.statusCode).toBe(200)
-  expect(direct.json()).toEqual({ page: details.id })
+  expect(direct.json()).toEqual({ page: details.id, links: [courses.id] })
   expect((await f.request(`${previewUrl}?pageId=details`, f.bob)).statusCode).toBe(403)
   const response = await open('details')
   expect(response.statusCode).toBe(200)
@@ -744,7 +744,7 @@ test('runtime metadata retains only approved bindings when a course field change
   expect(await metadata(notes, notes)).toEqual(both)
 })
 
-test('runtime navigation actions require the registered source, execute grant and visible destination', async () => {
+test('owner preview and runtime agree on navigation after destination and action revocation', async () => {
   const f = fixture()
   const { id } = f.load('Training', 'Fire safety')
   await f.change(id)
@@ -770,7 +770,7 @@ test('runtime navigation actions require the registered source, execute grant an
   await f.restart({
     documentId: id,
     entries: [
-      { ...courses, listed: true },
+      { ...courses, listed: true, links: [details.id, 'payroll', 'unknown'] },
       { ...details, listed: false },
       { id: 'payroll', title: 'Private salaries', listed: false },
     ],
@@ -790,18 +790,27 @@ test('runtime navigation actions require the registered source, execute grant an
       execute('back'),
     ],
   })
-  const read = async () => {
+  async function checkNavigation(links: (typeof details)[], actions: (typeof open)[]) {
     const response = await f.request(`${runtime}/${id}/runtime`, f.bob)
     expect(response.statusCode).toBe(200)
-    return response.json()
+    expect(response.json()).toEqual({
+      sidebar: [courses],
+      requested: { ...courses, links, actions },
+    })
+    const preview = await f.request(`${base}/${id}/preview/b`)
+    expect(preview.statusCode).toBe(200)
+    expect(preview.json()).toEqual({
+      page: courses.id,
+      links: links.map((link) => link.id),
+      actions: actions.map((action) => action.id),
+    })
   }
-  const empty = { sidebar: [courses], requested: { ...courses, actions: [] } }
-  expect(await read()).toEqual({ sidebar: [courses], requested: { ...courses, actions: [open] } })
+  await checkNavigation([details], [open])
   f.db.exec("DELETE FROM memberships WHERE group_id='g' AND user_id='b'")
-  expect(await read()).toEqual(empty)
+  await checkNavigation([], [])
   f.db.exec(`INSERT INTO memberships VALUES ('g','b');
     DELETE FROM memberships WHERE group_id='operators' AND user_id='b'`)
-  expect(await read()).toEqual(empty)
+  await checkNavigation([details], [])
 })
 
 test('revocation, suspension, membership, origin and session checks apply on every page', async () => {

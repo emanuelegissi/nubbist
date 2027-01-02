@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**2 January 2027 · Phase 2 in progress · Next 2.49**
+**2 January 2027 · Phase 2 in progress · Next 2.50**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -97,7 +97,8 @@ Hosted CI and manual deployment remain unverified.
 | 2.45 · Runtime field approval after remapping | `6cbf332` | [Fastify remapping test](../README.md#shared-field-metadata) in `tests/admission.test.ts` feeds retained field IDs into one entity read grant. The unchanged field survives while the remapped field requires a new approved baseline. Fixture restarts only. |
 | 2.46 · Effective-access preview parity | `9149bb1` | [Preview comparison](../README.md#effective-access-preview-parity) in `tests/admission.test.ts` checks three simulated memberships against live Fastify page, widget and field visibility for one admitted user. No preview API. Full check passed on retry after a credential timeout. |
 | 2.47 · Test-only administrator preview | `d345044` | [Owner preview](../README.md#test-only-administrator-preview) in `src/admission.ts` and Fastify tests verify owner checks, target admission and membership changes against runtime IDs. Server-injected launch page, widgets and fields only. |
-| 2.48 · Test-only direct page preview | Working tree | [Direct preview](../README.md#test-only-administrator-preview) shares runtime selection in `src/admission.ts`. Fastify checks cover unlisted access, owner enforcement, invalid IDs, uniform denial without fallback and membership and admission loss. ID-only fixture responses. |
+| 2.48 · Test-only direct page preview | `76cc20c` | [Direct preview](../README.md#test-only-administrator-preview) shares runtime selection in `src/admission.ts`. Fastify checks cover unlisted access, owner enforcement, invalid IDs, uniform denial without fallback and membership and admission loss. ID-only fixture responses. |
+| 2.49 · Test-only navigation preview parity | Working tree | [Owner preview](../README.md#test-only-administrator-preview) in `src/admission.ts` returns permitted link destination and navigation action IDs. Fastify tests compare runtime and preview after losing destination or execute permission. No labels or execution. |
 
 ### Document management limitations
 
@@ -144,7 +145,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.49 · Test-only navigation preview parity | Next | Compare permitted link destination and navigation action IDs in owner preview with the target’s runtime response. Verify revocation without exposing labels or enabling execution. Keep production routes disabled. |
+| 2.50 · Runtime and preview integration review | Next | Revisit the 2.37 findings against §§8, 10 and 12. Check fixture complexity, policy input validation and remaining enforcement gaps. Identify the smallest next step toward persisted rules. Keep production routes disabled. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |

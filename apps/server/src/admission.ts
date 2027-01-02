@@ -79,6 +79,8 @@ export function registerDocumentAdmin(
       if (!requested) return {}
       return {
         page: requested.id,
+        links: requested.links?.map((link) => link.id),
+        actions: requested.actions?.map((action) => action.id),
         widgets: requested.widgets?.map((widget) => ({
           id: widget.id,
           fields: widget.fields?.map((field) => field.id),

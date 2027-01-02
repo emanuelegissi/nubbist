@@ -682,10 +682,15 @@ use the same selection rules and current memberships. Blank or repeated
 IDs return 400 with `invalid_query`. Denied, revoked and unknown pages
 return 404 with `page_not_found` without falling back to the launch page.
 
-A successful preview includes only the selected page ID and visible
-widget and field IDs. It excludes titles, account details and record
-values. This read-only fixture covers user and group grants. It does
-not simulate row-specific conditions or provide an administrator UI.
+A successful preview includes only IDs. Alongside the selected page,
+widgets and fields, `links` lists permitted destination page IDs and
+`actions` lists permitted navigation action IDs in runtime order. Losing
+destination access removes both the link and the action leading there.
+Losing only execution permission leaves the link visible.
+
+The preview excludes labels, account details and record values. This
+read-only fixture covers user and group grants. It does not execute
+actions, simulate row-specific conditions or provide an administrator UI.
 
 ### Test-only runtime page metadata
 
