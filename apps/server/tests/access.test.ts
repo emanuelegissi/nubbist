@@ -183,6 +183,44 @@ test('an unlisted bookmark opens without exposing its group or changing sidebar 
   })
 })
 
+test('navigation resolves only authorized page IDs and keeps unlisted links in authored order', () => {
+  const [courses, details, payroll, notes, staff] = pages
+  const entries = [
+    { ...courses, links: ['staff', 'payroll', 'missing', 'notes', 'details'] },
+    {
+      id: 'group',
+      title: 'Training',
+      pages: [{ ...details, links: ['courses'] }, payroll, notes, staff],
+    },
+  ]
+  const rules = [
+    ...pageRules,
+    { ...pageRules[0], resource: { type: 'page', id: 'missing' } as const },
+  ]
+  const result = projectPages('alice', groups, rules, 'training', entries)
+  expect(result.requested).toStrictEqual({
+    id: 'courses',
+    title: 'Courses',
+    links: [
+      { id: 'staff', title: 'Employees' },
+      { id: 'details', title: 'Course details' },
+    ],
+  })
+  expect(result.sidebar[0]).toStrictEqual({ id: 'courses', title: 'Courses' })
+})
+
+test('membership loss removes a destination link while the source stays authorized', () => {
+  const [courses, details] = pages
+  const entries = [{ ...courses, links: ['details'] }, details]
+  const current = new Set([managers.id, employees.id])
+  const rules = [{ ...pageRules[0], subject: employees }, pageRules[1]]
+  const open = (id: string) => projectPages('alice', current, rules, 'training', entries, id)
+  expect(open('courses').requested?.links).toEqual([{ id: 'details', title: 'Course details' }])
+  current.delete(managers.id)
+  expect(open('courses').requested?.links).toEqual([])
+  expect(open('details').requested).toBeUndefined()
+})
+
 test('losing page grants removes sidebar entries and blocks an unlisted bookmark', () => {
   const current = new Set([managers.id])
   const open = () => projectPages('alice', current, pageRules, 'training', pages, 'details')

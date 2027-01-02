@@ -76,7 +76,7 @@ export function allows(
 }
 
 type PageSummary = { id: string; title: string }
-type Page = PageSummary & { listed: boolean }
+type Page = PageSummary & { listed: boolean; links?: readonly string[] }
 type PageGroup = { id: string; title: string; pages: readonly Page[] }
 
 // Synthetic pages in sidebar order. Recompute for each admitted request.
@@ -90,13 +90,14 @@ export function projectPages(
   defaultId?: string,
 ) {
   const sidebar: (PageSummary & { pages?: PageSummary[] })[] = []
-  let requested: PageSummary | undefined
+  const permitted = new Map<string, Page>()
+  let requested: (PageSummary & { links?: PageSummary[] }) | undefined
 
   function visit(page: Page, destination: PageSummary[]) {
     const { id, listed } = page
-    if (!listed && id !== requestedId) return
     const resource = { type: 'page', id } as const
     if (!allows(userId, groups, { documentId, resource, operation: 'view' }, rules)) return
+    permitted.set(id, page)
     const summary = { id, title: page.title }
     if (listed) destination.push(summary)
     if (id === requestedId) requested = summary
@@ -110,6 +111,17 @@ export function projectPages(
       for (const page of entry.pages) visit(page, pages)
       if (pages.length) sidebar.push({ id: entry.id, title: entry.title, pages })
     } else visit(entry, sidebar)
+  }
+  // Resolve only the selected page’s links, after visiting all possible destinations.
+  const links = requested && permitted.get(requested.id)?.links
+  if (requested && links) {
+    requested = {
+      ...requested,
+      links: links.flatMap((id) => {
+        const target = permitted.get(id)
+        return target ? [{ id, title: target.title }] : []
+      }),
+    }
   }
   return { sidebar, requested }
 }

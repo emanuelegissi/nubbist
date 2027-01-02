@@ -660,8 +660,15 @@ For an admitted user, `projectPages` in `apps/server/src/access.ts`
 checks synthetic page definitions with the same `view` rules on each
 request. The sidebar contains only permitted listed pages in the supplied
 order. A direct request can also open a permitted unlisted page. Denied
-and unknown IDs both return no requested page. Only the ID and title of
-each permitted result are included.
+and unknown IDs both return no requested page.
+
+The selected page can declare navigation links by stable page ID. The
+server fixture resolves these in authored order against permitted pages
+in the same document, including unlisted pages. Unknown and denied
+destinations are omitted. Each link contains only the destination ID
+and title. Links never expand recursively or appear in sidebar entries.
+A membership change takes effect on the next projection. A link grants
+no action or record access.
 
 When no page ID is requested, document launch selects the configured
 default if it appears in the filtered sidebar. Otherwise it selects the
