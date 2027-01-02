@@ -13,6 +13,7 @@ export type TestRuntime = { pages?: TestPages; courseGrant?: TestCourseGrant }
 
 type ReadToken = (request: FastifyRequest) => string | undefined
 type Target = { Params: { id: string } }
+type RuntimeRequest = Target & { Querystring: { pageId?: unknown } }
 type Grant = { Params: { id: string; kind: string; subject: string } }
 
 // Home contains the importer's own reports. Legacy placeholders have none.
@@ -158,15 +159,29 @@ export function registerRuntimeDocuments(
   })
 
   if (pages) {
-    app.get<Target>('/documents/:id/runtime', async (request, reply) => {
+    app.get<RuntimeRequest>('/documents/:id/runtime', async (request, reply) => {
       const user = identity(request)
       if (typeof user !== 'string') return reply.code(401).send({ error: 'authentication_failed' })
       const { id } = request.params
       if (id !== pages.documentId || !admitted(user, id))
         return reply.code(404).send({ error: 'document_not_found' })
+      const { pageId } = request.query
+      if (pageId !== undefined && (typeof pageId !== 'string' || !pageId.trim()))
+        return reply.code(400).send({ error: 'invalid_query' })
       const memberships = db.all('SELECT group_id FROM memberships WHERE user_id=?', user)
       const groups = new Set(memberships.map((row) => String(row.group_id)))
-      return projectPages(user, groups, pages.rules, id, pages.entries, undefined, pages.defaultId)
+      const result = projectPages(
+        user,
+        groups,
+        pages.rules,
+        id,
+        pages.entries,
+        pageId,
+        pages.defaultId,
+      )
+      if (pageId !== undefined && !result.requested)
+        return reply.code(404).send({ error: 'page_not_found' })
+      return result
     })
   }
 

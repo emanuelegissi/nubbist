@@ -425,6 +425,51 @@ test('runtime navigation filters links and rechecks mixed groups in the same ses
   expect((await f.get(id)).statusCode).toBe(200)
 })
 
+test('direct runtime requests open unlisted pages and never substitute the launch page', async () => {
+  const f = fixture()
+  const { id } = f.load('Training', 'Fire safety')
+  await f.change(id)
+  await f.grant(id)
+  f.db.exec("INSERT INTO memberships VALUES ('g','b')")
+  const courses = { id: 'courses', title: 'Courses' }
+  const details = { id: 'details', title: 'Course details' }
+  const view = { documentId: id, operation: 'view', effect: 'allow' } as const
+  await f.restart({
+    documentId: id,
+    defaultId: courses.id,
+    entries: [
+      { ...courses, listed: true },
+      { ...details, listed: false, links: ['courses', 'payroll'] },
+      { id: 'payroll', title: 'Private salaries', listed: true },
+    ],
+    rules: [
+      { ...view, resource: { type: 'page', id: courses.id }, subject: { type: 'user', id: 'b' } },
+      { ...view, resource: { type: 'page', id: details.id }, subject: { type: 'group', id: 'g' } },
+    ],
+  })
+  const url = `${runtime}/${id}/runtime`
+  const open = (query: string) => f.request(`${url}?pageId=${query}`, f.bob)
+  const response = await open('details')
+  expect(response.statusCode).toBe(200)
+  expect(response.json()).toEqual({
+    sidebar: [courses],
+    requested: { ...details, links: [courses] },
+  })
+  for (const query of ['', '%20', 'details&pageId=courses']) {
+    expect((await open(query)).statusCode).toBe(400)
+  }
+
+  f.db.exec("DELETE FROM memberships WHERE group_id='g' AND user_id='b'")
+  for (const page of ['details', 'payroll', 'unknown']) {
+    const denied = await open(page)
+    expect(denied.statusCode).toBe(404)
+    expect(denied.json()).toEqual({ error: 'page_not_found' })
+  }
+  expect((await f.request(url, f.bob)).json()).toEqual({ sidebar: [courses], requested: courses })
+  await f.grant(id, 'users/b', 'DELETE')
+  expect((await open('courses')).json()).toEqual({ error: 'document_not_found' })
+})
+
 test('revocation, suspension, membership, origin and session checks apply on every page', async () => {
   let id = ''
   const f = fixture(() => ({ userId: 'b', documentId: id }))

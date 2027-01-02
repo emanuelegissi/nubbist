@@ -665,8 +665,15 @@ The route requires a live session (401 otherwise) and current admission
 to the configured active document (404 otherwise). It reads memberships
 from home on each request. The no-store JSON response contains the
 filtered `sidebar` and, when available, the launch page under `requested`
-with permitted navigation links. Admission alone yields `{"sidebar":[]}`.
-No widget or field configuration, records or write operations are exposed.
+with permitted navigation links. Admission alone yields `{"sidebar":[]}`
+on launch.
+
+Append `?pageId=details` to request a specific page by stable ID.
+An authorized unlisted page opens without joining the sidebar. Denied
+and unknown IDs both return 404 with `page_not_found` and no metadata.
+Blank or repeated page IDs return 400 with `invalid_query`. Only omitting
+`pageId` selects the launch page. No widget or field configuration,
+records or write operations are exposed.
 
 ### Listed and unlisted pages
 
