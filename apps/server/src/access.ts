@@ -191,6 +191,17 @@ export function registerTestPages(pages: TestPages) {
     }
   }
 
+  for (const { binding } of pages.widgets ?? []) {
+    if (!binding) continue
+    if (!binding.entityId.trim()) throw new Error('Invalid fixture entity ID')
+    const fieldIds = new Set<string>()
+    for (const { id } of binding.fields) {
+      if (!id.trim()) throw new Error('Invalid fixture field ID')
+      if (fieldIds.has(id)) throw new Error('Duplicate fixture field ID')
+      fieldIds.add(id)
+    }
+  }
+
   function indexResourcePages(items: readonly { id: string; pageId: string }[] = []) {
     const registry = new Map<string, string>()
     for (const { id, pageId } of items) {

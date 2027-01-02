@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**2 January 2027 · Phase 2 in progress · Next 2.44**
+**2 January 2027 · Phase 2 in progress · Next 2.45**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -17,7 +17,7 @@ Completion here applies to the named increment. Server paths below are
 relative to `apps/server`. Browser specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 725 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 729 Vitest
 tests, production builds and 51 Playwright tests.
 Hosted CI and manual deployment remain unverified.
 
@@ -92,7 +92,8 @@ Hosted CI and manual deployment remain unverified.
 | 2.40 · Test-only widget metadata integration | `dc16808` | [Runtime widget summaries](../README.md#test-only-runtime-page-metadata) in `src/admission.ts` and Fastify coverage in `tests/admission.test.ts` verify selected page scope, denial and membership loss on serialized launch and direct responses. Server-injected fixtures only. |
 | 2.41 · Test-only field metadata integration | `3f0a579` | [Runtime field summaries](../README.md#test-only-runtime-page-metadata) in `src/access.ts` and Fastify coverage in `tests/admission.test.ts` verify widget visibility, field approval, denial, entity isolation and membership loss. One synthetic entity binding per widget. |
 | 2.42 · Test-only navigation action metadata | `00825cc` | [Runtime action summaries](../README.md#test-only-runtime-page-metadata) in `src/access.ts` with registration and Fastify tests verify source scope, execute permission, destination access and revocation. No command execution. |
-| 2.43 · Runtime page registration checks | Working tree | [Fixture registration](../README.md#listed-and-unlisted-pages) in `src/access.ts` rejects blank or duplicate page and resource IDs and missing source pages. Three access cases and a Fastify startup test cover grouped IDs, independent registries and invalid sources. Missing destinations remain omitted. |
+| 2.43 · Runtime page registration checks | `0b8bbb0` | [Fixture registration](../README.md#listed-and-unlisted-pages) in `src/access.ts` rejects blank or duplicate page and resource IDs and missing source pages. Three access cases and a Fastify startup test cover grouped IDs, independent registries and invalid sources. Missing destinations remain omitted. |
+| 2.44 · Runtime field binding checks | Working tree | Four [binding cases](../README.md#test-only-runtime-page-metadata) in `tests/access.test.ts` verify rejection of blank entity and field IDs and duplicate fields per binding. Reuse across widgets preserves entity-specific read permissions. Synthetic registration only. |
 
 ### Document management limitations
 
@@ -139,7 +140,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.44 · Runtime field binding checks | Next | Reject blank entity or field IDs and ambiguous duplicate field IDs within a synthetic widget binding. Preserve reuse across widgets and independent entity scope. Keep production routes disabled. |
+| 2.45 · Runtime field approval after remapping | Next | Use schema comparison results for a synthetic entity read grant. Verify through Fastify that unchanged approvals survive and remapped fields disappear until explicitly approved. Keep production routes disabled. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |

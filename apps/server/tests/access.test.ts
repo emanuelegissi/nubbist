@@ -160,6 +160,37 @@ test('only registered pages can host widgets and actions, including unlisted pag
   expect(() => trainingPages({ entries, widgets: [widget], actions: [action] })).not.toThrow()
 })
 
+test.each([
+  [' ', ['title'], 'Invalid fixture entity ID'],
+  ['courses', ['title', '  '], 'Invalid fixture field ID'],
+  ['courses', ['title', 'notes', 'title'], 'Duplicate fixture field ID'],
+] as const)('rejects invalid widget bindings: %s %j', (entityId, ids, error) => {
+  const fields = ids.map((id) => ({ id, title: 'Field' }))
+  const widget = { id: 'grid', title: 'Grid', pageId: 'courses', binding: { entityId, fields } }
+  expect(() => trainingPages({ widgets: [widget] })).toThrow(error)
+})
+
+test('field IDs can repeat across widgets while read grants remain entity-specific', () => {
+  const fields = [{ id: 'title', title: 'Title' }]
+  const widgets = ['grid', 'card', 'staff'].map((id) => ({
+    id,
+    title: id,
+    pageId: 'courses',
+    binding: { entityId: id === 'staff' ? 'staff' : 'courses', fields },
+  }))
+  const rules = [
+    ...pageRules,
+    ...widgets.map(({ id }) => ({ ...pageRules[0], resource: { type: 'widget', id } as const })),
+    { ...grant, approvedFieldIds: ['title'] },
+  ]
+  const result = projectPages('alice', groups, trainingPages({ widgets, rules }))
+  expect(result.requested?.widgets).toEqual([
+    { id: 'grid', title: 'grid', fields },
+    { id: 'card', title: 'card', fields },
+    { id: 'staff', title: 'staff', fields: [] },
+  ])
+})
+
 test('ambiguous action registrations are rejected', () => {
   const action = { id: 'open', title: 'Open', pageId: 'courses', destinationId: 'details' }
   expect(() => trainingPages({ actions: [action, { ...action, pageId: 'staff' }] })).toThrow(

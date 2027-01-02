@@ -689,6 +689,10 @@ no widgets are visible on that page. Sidebar entries and links contain
 no widget summaries.
 
 A fixture widget can bind to one entity and an ordered list of fields.
+Registration rejects blank entity or field IDs and repeated field IDs
+within a binding. Multiple widgets can use the same field. Different
+entities can also use the same field ID.
+
 Only visible widgets with a binding return a `fields` array. The server
 checks each configured field against that entity’s current read rules.
 A grant on another entity cannot expose a field with the same ID.
