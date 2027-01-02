@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**2 January 2027 · Phase 2 in progress · Next 2.52**
+**2 January 2027 · Phase 2 in progress · Next 2.53**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -17,7 +17,7 @@ Completion here applies to the named increment. Server paths below are
 relative to `apps/server`. Browser specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 733 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 735 Vitest
 tests, production builds and 51 Playwright tests.
 Hosted CI and manual deployment remain unverified.
 
@@ -100,7 +100,8 @@ Hosted CI and manual deployment remain unverified.
 | 2.48 · Test-only direct page preview | `76cc20c` | [Direct preview](../README.md#test-only-administrator-preview) shares runtime selection in `src/admission.ts`. Fastify checks cover unlisted access, owner enforcement, invalid IDs, uniform denial without fallback and membership and admission loss. ID-only fixture responses. |
 | 2.49 · Test-only navigation preview parity | `e564fe2` | [Owner preview](../README.md#test-only-administrator-preview) in `src/admission.ts` returns permitted link destination and navigation action IDs. Fastify tests compare runtime and preview after losing destination or execute permission. No labels or execution. |
 | 2.50 · Runtime and preview integration review | `d07c8d6` | [Review](phase-2-runtime-review.md) gives GO WITH CONDITIONS for in-memory page rule validation. NO-GO for persisted policies, production resource routes and Phase 2 exit. Full check passed on retry. |
-| 2.51 · Page rule input validation | Working tree | [Page rule decoder](../README.md#page-rule-input-validation) uses a strict admin contract and server-known page IDs. Access and Fastify tests verify evaluator parity and whole-set rejection including malformed denials. Unconditional in-memory page rules only. |
+| 2.51 · Page rule input validation | `9b3ca1c` | [Page rule decoder](../README.md#page-rule-input-validation) uses a strict admin contract and server-known page IDs. Access and Fastify tests verify evaluator parity and whole-set rejection including malformed denials. Unconditional in-memory page rules only. |
+| 2.52 · Page rule subject references | Working tree | [Page rule decoder](../README.md#page-rule-input-validation) checks user and group IDs against home. Access and Fastify tests cover missing and wrong-kind references, renames, deletion and live membership changes. Proposed rules only. |
 
 ### Document management limitations
 
@@ -147,7 +148,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.52 · Page rule subject references | Next | Check proposed user and group IDs against a disposable home before accepting a synthetic rule set. Reject unknown or wrong-kind references without changing runtime membership checks. No persistence or new routes. |
+| 2.53 · Page condition context | Next | Bind a trusted synthetic page predicate to the evaluated user and current memberships on each runtime and preview request. Verify target isolation and revocation. Keep the data-only decoder unconditional and production routes disabled. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |

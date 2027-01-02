@@ -411,7 +411,8 @@ test('runtime navigation filters links and rechecks mixed groups in the same ses
   const page = { resource: { type: 'page', id: 'courses' }, operation: 'view' }
   const allow = { ...page, subject: { type: 'group', id: 'managers' }, effect: 'allow' }
   const deny = { ...page, subject: { type: 'group', id: 'employees' }, effect: 'deny' }
-  const rules = decodePageRules(document, [
+  f.db.exec("INSERT INTO groups VALUES ('managers','Managers'),('employees','Employees')")
+  const rules = decodePageRules(f.db, document, [
     allow,
     deny,
     { ...allow, resource: { type: 'page', id: 'details' } },
@@ -424,8 +425,7 @@ test('runtime navigation filters links and rechecks mixed groups in the same ses
     return response.json()
   }
   expect(await read()).toEqual({ sidebar: [] })
-  f.db.exec(`INSERT INTO groups VALUES ('managers','Managers'),('employees','Employees');
-    INSERT INTO memberships VALUES ('employees','b'),('managers','b')`)
+  f.db.exec("INSERT INTO memberships VALUES ('employees','b'),('managers','b')")
   expect(await read()).toEqual({ sidebar: [] })
   f.db.exec("DELETE FROM memberships WHERE group_id='employees' AND user_id='b'")
   const courses = { id: 'courses', title: 'Courses' }

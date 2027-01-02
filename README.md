@@ -676,9 +676,15 @@ Effects are `allow` or `deny`. A malformed entry, unknown page, predicate
 or extra property rejects the complete array with `invalid_page_rules`.
 An empty array grants nothing.
 
-The decoder checks subject shape without looking up accounts or groups.
-It does not accept persisted rules or HTTP input. Mixed-resource fixtures
-continue to supply trusted typed rules directly.
+For each proposal the decoder checks user IDs against home’s users
+and group IDs against its groups. A missing or wrong-kind reference
+rejects the entire proposal, including when it appears in a denial.
+Renames preserve references. An inactive account still has a valid ID.
+Runtime admission separately requires an active account and checks
+current memberships on every request.
+
+The decoder does not accept persisted rules or HTTP input. Mixed-resource
+fixtures continue to supply trusted typed rules directly.
 
 ### Effective-access preview parity
 

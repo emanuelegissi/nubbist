@@ -1,6 +1,6 @@
 import { decodeCell, text } from '@nubbist/contracts/codecs'
 import { preparePolicy, prepareStyle } from '@nubbist/expressions'
-import { expect, test, vi } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import {
   allows,
   allowsPageResource,
@@ -12,6 +12,7 @@ import {
   registerTestPages,
   type TestPages,
 } from '../src/access.js'
+import { openHome } from '../src/home.js'
 
 const managers = { type: 'group', id: 'managers' } as const
 const employees = { type: 'group', id: 'employees' } as const
@@ -130,10 +131,46 @@ const pageDocument = {
 const pageView = { resource: { type: 'page', id: 'details' }, operation: 'view' } as const
 const pageAllow = { ...pageView, subject: managers, effect: 'allow' }
 
+function ruleHome() {
+  const db = openHome(':memory:')
+  onTestFinished(() => db.close())
+  db.exec(`INSERT INTO users (id, username) VALUES ('alice', 'Alice Smith');
+    INSERT INTO groups VALUES ('managers', 'Managers'), ('employees', 'Employees')`)
+  return db
+}
+
+test('unknown and wrong-kind subjects invalidate the entire proposal, including denials', () => {
+  const db = ruleHome()
+  for (const subject of [
+    { type: 'user', id: 'missing' },
+    { type: 'group', id: 'missing' },
+    { type: 'user', id: 'managers' },
+    { type: 'group', id: 'alice' },
+    { type: 'user', id: 'Alice Smith' },
+    { type: 'group', id: 'Managers' },
+  ]) {
+    const denial = { ...pageAllow, effect: 'deny', subject }
+    expect(() => decodePageRules(db, pageDocument, [pageAllow, denial])).toThrow(
+      'invalid_page_rules',
+    )
+  }
+})
+
+test('subject validation follows stable IDs and rechecks the home on each proposal', () => {
+  const db = ruleHome()
+  const direct = { ...pageAllow, subject: { type: 'user', id: 'alice' } }
+  db.exec(`UPDATE users SET active=0, username='Renamed' WHERE id='alice';
+    UPDATE groups SET name='Renamed' WHERE id='managers'`)
+  expect(decodePageRules(db, pageDocument, [direct, pageAllow])).toHaveLength(2)
+  db.exec("DELETE FROM groups WHERE id='managers'")
+  expect(() => decodePageRules(db, pageDocument, [direct, pageAllow])).toThrow('invalid_page_rules')
+})
+
 test('decoded page rules use the server document and ordinary evaluator precedence', () => {
+  const db = ruleHome()
   const target = { ...pageView, documentId: pageDocument.documentId }
   const check = (input: unknown) =>
-    allows('alice', groups, target, decodePageRules(pageDocument, input))
+    allows('alice', groups, target, decodePageRules(db, pageDocument, input))
   const direct = { ...pageAllow, subject: { type: 'user', id: 'alice' } }
   const all = { ...pageAllow, subject: { type: 'authenticated' } }
   const block = { ...pageAllow, subject: employees, effect: 'deny' }
@@ -148,12 +185,13 @@ test('decoded page rules use the server document and ordinary evaluator preceden
       'alice',
       groups,
       { ...target, documentId: 'other' },
-      decodePageRules(pageDocument, [all]),
+      decodePageRules(db, pageDocument, [all]),
     ),
   ).toBe(false)
 })
 
 test('one malformed denial invalidates the entire page rule set', () => {
+  const db = ruleHome()
   const block = { ...pageAllow, effect: 'deny' }
   for (const invalid of [
     { operation: 'edit' },
@@ -170,12 +208,12 @@ test('one malformed denial invalidates the entire page rule set', () => {
     { resource: { type: 'page', id: 'group' } },
     { resource: { ...pageView.resource, extra: true } },
   ]) {
-    expect(() => decodePageRules(pageDocument, [pageAllow, { ...block, ...invalid }])).toThrow(
+    expect(() => decodePageRules(db, pageDocument, [pageAllow, { ...block, ...invalid }])).toThrow(
       'invalid_page_rules',
     )
   }
   for (const input of [null, pageAllow, [null], [pageAllow, {}]]) {
-    expect(() => decodePageRules(pageDocument, input)).toThrow('invalid_page_rules')
+    expect(() => decodePageRules(db, pageDocument, input)).toThrow('invalid_page_rules')
   }
 })
 

@@ -1,5 +1,6 @@
 import { pageViewRules } from '@nubbist/contracts/admin'
 import type { CellState } from '@nubbist/contracts/codecs'
+import type { Home } from './sessions.ts'
 
 type Subject = { type: 'authenticated' } | { type: 'user' | 'group'; id: string }
 type Target = {
@@ -197,13 +198,21 @@ function collectPageIds(entries: TestPages['entries']) {
 
 // Validate the whole set before exposing any grants to the evaluator.
 export function decodePageRules(
+  db: Home,
   document: Pick<TestPages, 'documentId' | 'entries'>,
   input: unknown,
 ): Rule[] {
   const parsed = pageViewRules.safeParse(input)
+  if (!parsed.success) throw new Error('invalid_page_rules')
   const ids = collectPageIds(document.entries)
-  if (!parsed.success || parsed.data.some((rule) => !ids.has(rule.resource.id)))
-    throw new Error('invalid_page_rules')
+  for (const { resource, subject } of parsed.data) {
+    if (!ids.has(resource.id)) throw new Error('invalid_page_rules')
+    if (subject.type === 'authenticated') continue
+    // Validate references only. Active status and memberships are checked at request time.
+    const sql =
+      subject.type === 'user' ? 'SELECT 1 FROM users WHERE id=?' : 'SELECT 1 FROM groups WHERE id=?'
+    if (!db.get(sql, subject.id)) throw new Error('invalid_page_rules')
+  }
   return parsed.data.map((rule) => ({ ...rule, documentId: document.documentId }))
 }
 
