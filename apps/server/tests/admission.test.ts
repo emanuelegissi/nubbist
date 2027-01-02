@@ -360,6 +360,18 @@ test('course queries require independent live admission and an exact user and do
   expect((await f.query(other.id)).json()).toEqual(denied)
 })
 
+test('an invalid widget registration prevents the test server from becoming ready', async () => {
+  const pages = {
+    documentId: randomUUID(),
+    entries: [],
+    rules: [],
+    widgets: [{ id: 'grid', title: 'Grid', pageId: 'missing' }],
+  }
+  const app = createServer(undefined, undefined, undefined, {}, { pages })
+  onTestFinished(() => app.close())
+  await expect(app.ready()).rejects.toThrow('Unknown fixture source page')
+})
+
 test('runtime metadata requires a live session and admission to the configured document', async () => {
   const f = fixture()
   const { id } = f.load('Training', 'Fire safety')

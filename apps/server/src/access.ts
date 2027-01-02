@@ -181,13 +181,27 @@ export type TestPages = {
   defaultId?: string
 }
 
-function indexResourcePages(items: readonly { id: string; pageId: string }[] = []) {
-  const registry = new Map(items.map((item) => [item.id, item.pageId]))
-  if (registry.size !== items.length) throw new Error('Duplicate fixture resource ID')
-  return registry
-}
-
 export function registerTestPages(pages: TestPages) {
+  const pageIds = new Set<string>()
+  for (const entry of pages.entries) {
+    for (const { id } of 'pages' in entry ? entry.pages : [entry]) {
+      if (!id.trim()) throw new Error('Invalid fixture page ID')
+      if (pageIds.has(id)) throw new Error('Duplicate fixture page ID')
+      pageIds.add(id)
+    }
+  }
+
+  function indexResourcePages(items: readonly { id: string; pageId: string }[] = []) {
+    const registry = new Map<string, string>()
+    for (const { id, pageId } of items) {
+      if (!id.trim()) throw new Error('Invalid fixture resource ID')
+      if (registry.has(id)) throw new Error('Duplicate fixture resource ID')
+      if (!pageIds.has(pageId)) throw new Error('Unknown fixture source page')
+      registry.set(id, pageId)
+    }
+    return registry
+  }
+
   return {
     ...pages,
     id: pages.documentId,

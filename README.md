@@ -724,8 +724,14 @@ appears with its ID and title only when at least one permitted listed
 page remains. Opening an unlisted bookmark cannot reveal an otherwise
 empty group. Launch selection follows page order across group boundaries.
 
-The fixture assumes unique stable IDs within one document. It covers
-membership loss on the next request. Runtime metadata, collapsible
+Before the test server becomes ready, `registerTestPages` checks that
+page IDs are nonblank and unique across standalone and grouped pages,
+including unlisted pages. Widget and action IDs must be nonblank and
+unique within their own kind. Every source page must exist. A sidebar
+group alone cannot serve as a source. Missing navigation destinations
+remain valid fixture inputs and are omitted from responses.
+
+The server checks current membership on each request. Collapsible
 controls and the browser empty state remain outside this fixture.
 
 ### Page-bound widget and action access
@@ -739,7 +745,7 @@ registered page fails the check.
 Every request requires current page `view` permission, including direct
 requests that omit the page ID. Widgets also require widget `view`.
 Actions require action `execute`, even when a visible widget shares the
-same ID. The fixture assumes valid registrations and current membership.
+same ID.
 
 For a synthetic page, `projectWidgetMetadata` checks each widget against
 its registered page before reading display fields. It returns authorized

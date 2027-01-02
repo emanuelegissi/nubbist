@@ -122,6 +122,44 @@ function trainingPages(overrides: Partial<TestPages> = {}) {
   })
 }
 
+test('page IDs must be unique across standalone and grouped pages regardless of listing', () => {
+  const page = pages[0]
+  const group = { id: 'group', title: 'Group', pages: [{ ...page, listed: false }] }
+  for (const entries of [
+    [page, page],
+    [page, group],
+    [group, { ...group, id: 'other' }],
+  ]) {
+    expect(() => trainingPages({ entries })).toThrow('Duplicate fixture page ID')
+  }
+})
+
+test('blank page and resource IDs are rejected at registration', () => {
+  const widget = { id: ' ', pageId: 'courses', title: 'Grid' }
+  expect(() => trainingPages({ entries: [{ ...pages[0], id: '' }] })).toThrow(
+    'Invalid fixture page ID',
+  )
+  expect(() => trainingPages({ widgets: [widget] })).toThrow('Invalid fixture resource ID')
+  expect(() => trainingPages({ actions: [{ ...widget, destinationId: 'details' }] })).toThrow(
+    'Invalid fixture resource ID',
+  )
+})
+
+test('only registered pages can host widgets and actions, including unlisted pages', () => {
+  const entries = [{ id: 'group', title: 'Group', pages }]
+  const widget = { id: 'open', pageId: 'details', title: 'Open' }
+  const action = { ...widget, destinationId: 'missing' }
+  for (const pageId of ['group', 'unknown', '']) {
+    expect(() => trainingPages({ entries, widgets: [{ ...widget, pageId }] })).toThrow(
+      'Unknown fixture source page',
+    )
+    expect(() => trainingPages({ entries, actions: [{ ...action, pageId }] })).toThrow(
+      'Unknown fixture source page',
+    )
+  }
+  expect(() => trainingPages({ entries, widgets: [widget], actions: [action] })).not.toThrow()
+})
+
 test('ambiguous action registrations are rejected', () => {
   const action = { id: 'open', title: 'Open', pageId: 'courses', destinationId: 'details' }
   expect(() => trainingPages({ actions: [action, { ...action, pageId: 'staff' }] })).toThrow(
