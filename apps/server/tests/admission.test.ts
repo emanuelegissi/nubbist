@@ -470,6 +470,60 @@ test('direct runtime requests open unlisted pages and never substitute the launc
   expect((await open('courses')).json()).toEqual({ error: 'document_not_found' })
 })
 
+test('runtime widget summaries follow the selected page and current membership', async () => {
+  const f = fixture()
+  const { id } = f.load('Training', 'Fire safety')
+  await f.change(id)
+  await f.grant(id)
+  f.db.exec("INSERT INTO memberships VALUES ('g','b')")
+  const courses = { id: 'courses', title: 'Courses' }
+  const details = { id: 'details', title: 'Details' }
+  const grid = { id: 'grid', title: 'Course list' }
+  const roster = { id: 'roster', title: 'Roster', icon: 'people', description: 'Participants' }
+  const view = {
+    documentId: id,
+    operation: 'view',
+    effect: 'allow',
+    subject: { type: 'user', id: 'b' },
+  } as const
+  await f.restart({
+    documentId: id,
+    entries: [
+      { ...courses, listed: true, links: [details.id] },
+      { ...details, listed: false },
+    ],
+    widgets: [
+      { ...grid, pageId: courses.id },
+      { ...roster, pageId: details.id },
+      { id: 'notes', pageId: details.id, title: 'Private notes', description: 'Restricted help' },
+    ],
+    rules: [
+      { ...view, resource: { type: 'page', id: courses.id } },
+      { ...view, resource: { type: 'page', id: details.id } },
+      { ...view, resource: { type: 'widget', id: grid.id } },
+      { ...view, resource: { type: 'widget', id: roster.id }, subject: { type: 'group', id: 'g' } },
+    ],
+  })
+  const read = async (query = '') => {
+    const response = await f.request(`${runtime}/${id}/runtime${query}`, f.bob)
+    expect(response.statusCode).toBe(200)
+    return response.json()
+  }
+  expect(await read()).toEqual({
+    sidebar: [courses],
+    requested: { ...courses, links: [details], widgets: [grid] },
+  })
+  expect(await read('?pageId=details')).toEqual({
+    sidebar: [courses],
+    requested: { ...details, widgets: [roster] },
+  })
+  f.db.exec("DELETE FROM memberships WHERE group_id='g' AND user_id='b'")
+  expect(await read('?pageId=details')).toEqual({
+    sidebar: [courses],
+    requested: { ...details, widgets: [] },
+  })
+})
+
 test('revocation, suspension, membership, origin and session checks apply on every page', async () => {
   let id = ''
   const f = fixture(() => ({ userId: 'b', documentId: id }))

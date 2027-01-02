@@ -672,8 +672,14 @@ Append `?pageId=details` to request a specific page by stable ID.
 An authorized unlisted page opens without joining the sidebar. Denied
 and unknown IDs both return 404 with `page_not_found` and no metadata.
 Blank or repeated page IDs return 400 with `invalid_query`. Only omitting
-`pageId` selects the launch page. No widget or field configuration,
-records or write operations are exposed.
+`pageId` selects the launch page.
+
+When the fixture supplies `pages.widgets`, each widget has a unique ID
+and a registered page ID. The selected page includes `requested.widgets`
+with permitted display summaries in fixture order. An empty array means
+no widgets are visible on that page. Sidebar entries and links contain
+no widget summaries. The route exposes no internal configuration, field
+definitions, records or write operations.
 
 ### Listed and unlisted pages
 
@@ -726,8 +732,9 @@ IDs, titles, icons and descriptions in page order. Internal configuration
 stays out of the result. Losing either grant removes the entry on the
 next projection.
 
-The fixture does not serve runtime requests, clear browser caches or
-execute commands. Record and field permissions remain separate.
+The test-only runtime route uses this projection for launch and direct
+page requests. Browser cache invalidation and command execution remain
+outside the fixture. Record and field permissions remain separate.
 
 ### Shared field metadata
 

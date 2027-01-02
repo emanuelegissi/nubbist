@@ -160,6 +160,7 @@ type Page = PageSummary & { listed: boolean; links?: readonly string[] }
 type PageGroup = { id: string; title: string; pages: readonly Page[] }
 
 export type TestPages = {
+  widgets?: readonly (DisplayMetadata & { pageId: string })[]
   documentId: string
   entries: readonly (Page | PageGroup)[]
   rules: readonly Rule[]

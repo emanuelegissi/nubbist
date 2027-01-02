@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**2 January 2027 · Phase 2 in progress · Next 2.40**
+**2 January 2027 · Phase 2 in progress · Next 2.41**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -17,7 +17,7 @@ Completion here applies to the named increment. Server paths below are
 relative to `apps/server`. Browser specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 717 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 718 Vitest
 tests, production builds and 51 Playwright tests.
 Hosted CI and manual deployment remain unverified.
 
@@ -88,7 +88,8 @@ Hosted CI and manual deployment remain unverified.
 | 2.36 · Runtime field metadata | `6fb0095` | Three [shared field metadata cases](../README.md#shared-field-metadata) in `tests/access.test.ts` verify approvals, denials, direct grants, scope and membership loss. Synthetic projection in `src/access.ts` only. |
 | 2.37 · Authorization prototype review | `e22af82` | [Review](phase-2-authorization-review.md) gives GO WITH CONDITIONS for test-only page metadata integration. NO-GO for production resource routes and Phase 2 exit. |
 | 2.38 · Test-only runtime page metadata | `18982ad` | [Runtime GET](../README.md#test-only-runtime-page-metadata) in `src/admission.ts` and Fastify tests in `tests/admission.test.ts` verify default route absence, session and admission checks, document isolation, current memberships and serialized navigation. One server-injected fixture only. |
-| 2.39 · Test-only direct page access | Working tree | [Runtime page selection](../README.md#test-only-runtime-page-metadata) in `src/admission.ts` and Fastify coverage in `tests/admission.test.ts` verify unlisted access, filtered links, malformed IDs, uniform denial without fallback and live revocation. Fixture only. |
+| 2.39 · Test-only direct page access | `20eeba6` | [Runtime page selection](../README.md#test-only-runtime-page-metadata) in `src/admission.ts` and Fastify coverage in `tests/admission.test.ts` verify unlisted access, filtered links, malformed IDs, uniform denial without fallback and live revocation. Fixture only. |
+| 2.40 · Test-only widget metadata integration | Working tree | [Runtime widget summaries](../README.md#test-only-runtime-page-metadata) in `src/admission.ts` and Fastify coverage in `tests/admission.test.ts` verify selected page scope, denial and membership loss on serialized launch and direct responses. Server-injected fixtures only. |
 
 ### Document management limitations
 
@@ -135,7 +136,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.40 · Test-only widget metadata integration | Next | Project authorized widget summaries for the selected runtime page through Fastify. Verify registered page scope, denial and membership loss in serialized responses. Keep production routes disabled. |
+| 2.41 · Test-only field metadata integration | Next | Project authorized field summaries for visible widgets through Fastify. Verify approved IDs, denial and membership loss without exposing unrelated entity fields. Keep production routes disabled. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |
