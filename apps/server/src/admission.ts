@@ -15,6 +15,7 @@ export type TestRuntime = { pages?: TestPages; courseGrant?: TestCourseGrant }
 type ReadToken = (request: FastifyRequest) => string | undefined
 type Target = { Params: { id: string } }
 type RuntimeRequest = Target & { Querystring: { pageId?: unknown } }
+type PreviewRequest = RuntimeRequest & { Params: { userId: string } }
 type Grant = { Params: { id: string; kind: string; subject: string } }
 
 // Home contains the importer's own reports. Legacy placeholders have none.
@@ -43,10 +44,15 @@ function admitted(db: Home, user: string, id: string) {
   return isDocumentId(id) && db.get(`${accessible} AND d.id=?`, user, user, id)
 }
 
-function currentPages(db: Home, user: string, document: TestDocument, pageId?: string) {
+function currentPages(db: Home, user: string, document: TestDocument, pageId: unknown) {
+  if (pageId !== undefined && (typeof pageId !== 'string' || !pageId.trim()))
+    return { status: 400, error: 'invalid_query' } as const
   const memberships = db.all('SELECT group_id FROM memberships WHERE user_id=?', user)
   const groups = new Set(memberships.map((row) => String(row.group_id)))
-  return projectPages(user, groups, document, pageId)
+  const result = projectPages(user, groups, document, pageId)
+  if (pageId !== undefined && !result.requested)
+    return { status: 404, error: 'page_not_found' } as const
+  return result
 }
 
 // Mounted inside the owner-only plugin. A review decision never grants admission.
@@ -58,28 +64,27 @@ export function registerDocumentAdmin(
   testDocument?: TestDocument,
 ) {
   if (testDocument) {
-    app.get<{ Params: { id: string; userId: string } }>(
-      '/documents/:id/preview/:userId',
-      async (request, reply) => {
-        const { id, userId } = request.params
-        if (
-          id !== testDocument.id ||
-          !admitted(db, userId, id) ||
-          !db.get('SELECT 1 FROM users WHERE id=? AND active=1', userId)
-        )
-          return reply.code(404).send({ error: 'preview_unavailable' })
+    app.get<PreviewRequest>('/documents/:id/preview/:userId', async (request, reply) => {
+      const { id, userId } = request.params
+      if (
+        id !== testDocument.id ||
+        !admitted(db, userId, id) ||
+        !db.get('SELECT 1 FROM users WHERE id=? AND active=1', userId)
+      )
+        return reply.code(404).send({ error: 'preview_unavailable' })
 
-        const { requested } = currentPages(db, userId, testDocument)
-        if (!requested) return {}
-        return {
-          page: requested.id,
-          widgets: requested.widgets?.map((widget) => ({
-            id: widget.id,
-            fields: widget.fields?.map((field) => field.id),
-          })),
-        }
-      },
-    )
+      const result = currentPages(db, userId, testDocument, request.query.pageId)
+      if ('error' in result) return reply.code(result.status).send({ error: result.error })
+      const { requested } = result
+      if (!requested) return {}
+      return {
+        page: requested.id,
+        widgets: requested.widgets?.map((widget) => ({
+          id: widget.id,
+          fields: widget.fields?.map((field) => field.id),
+        })),
+      }
+    })
   }
 
   function requireDocument(id: string) {
@@ -201,12 +206,8 @@ export function registerRuntimeDocuments(
       const { id } = request.params
       if (id !== document.id || !admitted(db, user, id))
         return reply.code(404).send({ error: 'document_not_found' })
-      const { pageId } = request.query
-      if (pageId !== undefined && (typeof pageId !== 'string' || !pageId.trim()))
-        return reply.code(400).send({ error: 'invalid_query' })
-      const result = currentPages(db, user, document, pageId)
-      if (pageId !== undefined && !result.requested)
-        return reply.code(404).send({ error: 'page_not_found' })
+      const result = currentPages(db, user, document, request.query.pageId)
+      if ('error' in result) return reply.code(result.status).send({ error: result.error })
       return result
     })
   }

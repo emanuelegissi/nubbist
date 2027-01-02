@@ -439,7 +439,7 @@ test('runtime navigation filters links and rechecks mixed groups in the same ses
   expect((await f.get(id)).statusCode).toBe(200)
 })
 
-test('direct runtime requests open unlisted pages and never substitute the launch page', async () => {
+test('runtime and owner preview open unlisted pages without launch fallback', async () => {
   const f = fixture()
   const { id } = f.load('Training', 'Fire safety')
   await f.change(id)
@@ -463,6 +463,12 @@ test('direct runtime requests open unlisted pages and never substitute the launc
   })
   const url = `${runtime}/${id}/runtime`
   const open = (query: string) => f.request(`${url}?pageId=${query}`, f.bob)
+  const previewUrl = `${base}/${id}/preview/b`
+  const preview = (query: string) => f.request(`${previewUrl}?pageId=${query}`)
+  const direct = await preview('details')
+  expect(direct.statusCode).toBe(200)
+  expect(direct.json()).toEqual({ page: details.id })
+  expect((await f.request(`${previewUrl}?pageId=details`, f.bob)).statusCode).toBe(403)
   const response = await open('details')
   expect(response.statusCode).toBe(200)
   expect(response.json()).toEqual({
@@ -470,18 +476,26 @@ test('direct runtime requests open unlisted pages and never substitute the launc
     requested: { ...details, links: [courses] },
   })
   for (const query of ['', '%20', 'details&pageId=courses']) {
-    expect((await open(query)).statusCode).toBe(400)
+    for (const request of [open, preview]) {
+      const invalid = await request(query)
+      expect(invalid.statusCode).toBe(400)
+      expect(invalid.json()).toEqual({ error: 'invalid_query' })
+    }
   }
 
   f.db.exec("DELETE FROM memberships WHERE group_id='g' AND user_id='b'")
   for (const page of ['details', 'payroll', 'unknown']) {
-    const denied = await open(page)
-    expect(denied.statusCode).toBe(404)
-    expect(denied.json()).toEqual({ error: 'page_not_found' })
+    for (const request of [open, preview]) {
+      const denied = await request(page)
+      expect(denied.statusCode).toBe(404)
+      expect(denied.json()).toEqual({ error: 'page_not_found' })
+    }
   }
   expect((await f.request(url, f.bob)).json()).toEqual({ sidebar: [courses], requested: courses })
+  expect((await f.request(previewUrl)).json()).toEqual({ page: courses.id })
   await f.grant(id, 'users/b', 'DELETE')
   expect((await open('courses')).json()).toEqual({ error: 'document_not_found' })
+  expect((await preview('courses')).json()).toEqual({ error: 'preview_unavailable' })
 })
 
 test('runtime widget summaries follow the selected page and current membership', async () => {
