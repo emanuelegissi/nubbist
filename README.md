@@ -769,8 +769,17 @@ Removing the Support assignment removes its course and reduces First aid
 from 525 to 510 minutes on the next read. Employee names and private notes
 stay outside the projection.
 
-The fixture uses valid integer minutes and fixed synthetic permissions.
-It exercises SQLite visibility between requests. It adds no
+The formula tests supply the shared interpreter with complete, small
+authorized sets on each evaluation. The provider reuses the employee and
+roster restrictions before decoding keys and durations. Hidden enrolments
+cannot change counts, totals or existence checks, even when a hidden
+duration contains invalid text. Private notes are absent from the binding
+schema, so a formula cannot select or filter on them in any branch.
+
+Visible durations in this fixture use valid integer minutes. Permissions
+are synthetic. This test provider evaluates aggregates in memory and
+does not implement production SQL translation.
+The fixture exercises SQLite visibility between requests. It adds no
 production route and does not test revocation during an in-flight reply
 or save.
 

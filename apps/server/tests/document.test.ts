@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { durationMinutes, int64, text } from '@nubbist/contracts/codecs'
+import { prepare } from '@nubbist/expressions'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { openManagedDocument } from '../src/document.js'
 import { managedDocumentPath } from '../src/registry.js'
@@ -379,20 +381,37 @@ function managerFixture() {
       offset,
     )
   }
-  // The caller has approval for employee IDs and names. Resolve the whole
-  // visible roster in one query, independently of access to the course alone.
+  const roster = `FROM main.enrolments AS e
+    JOIN main.courses AS c ON c.id = e.course_id
+    JOIN main.employees AS p ON p.id = e.employee_id
+    WHERE c.department_id IN managed AND p.department_id IN managed`
   function labels(userId: string, courseId: bigint) {
     return reader.query(
-      `${managed}
-      SELECT p.id, p.full_name AS label
-      FROM main.enrolments AS e
-      JOIN main.courses AS c ON c.id = e.course_id
-      JOIN main.employees AS p ON p.id = e.employee_id
-      WHERE e.course_id = ? AND c.department_id IN managed AND p.department_id IN managed
-      ORDER BY p.id`,
+      `${managed} SELECT p.id, p.full_name AS label ${roster} AND e.course_id = ? ORDER BY p.id`,
       userId,
       courseId,
     )
+  }
+  // Provide complete, small authorized sets. Check assignments before decoding.
+  function formulas(userId: string) {
+    return {
+      values: {},
+      provider(entity: string) {
+        if (entity === 'employees')
+          return employees(userId, null).map((row) => ({
+            id: int64.decode(row.id),
+            full_name: text.decode(row.full_name),
+          }))
+        if (entity !== 'enrolments') throw new Error('unknown entity')
+        return reader
+          .query(`${managed} SELECT e.course_id, e.employee_id, e.minutes ${roster}`, userId)
+          .map((row) => ({
+            course_id: int64.decode(row.course_id),
+            employee_id: int64.decode(row.employee_id),
+            durationSeconds: durationMinutes.decode(row.minutes),
+          }))
+      },
+    }
   }
   // The fixture grants aggregate access only for managed courses and employees.
   // Filter children before the outer join so an empty visible course survives.
@@ -416,7 +435,7 @@ function managerFixture() {
       employees: employees(userId, departmentId),
     }
   }
-  return { courses, totals, admin, departments, filtered, labels }
+  return { courses, totals, admin, departments, filtered, labels, formulas }
 }
 
 test('manager assignments scope course lists and direct key reads', () => {
@@ -626,4 +645,55 @@ test('repeated roster reads recheck both assignments after revocation', () => {
   ])
   expect(labels('alice', 20n)).toEqual([{ id: 11n, label: 'Ada' }])
   expect(labels('alice', 30n)).toEqual([])
+})
+
+const managerSchema = {
+  variables: {},
+  entities: {
+    employees: { id: 'string', full_name: 'string' },
+    enrolments: { course_id: 'string', employee_id: 'string', durationSeconds: 'number' },
+  },
+} as const
+
+const minutes = prepare(
+  'SUM(enrolments.lookupRecords({course_id:"20"}),"durationSeconds") / 60',
+  managerSchema,
+)
+
+test('hidden enrolments cannot affect formula totals, existence or conversion errors', () => {
+  const { formulas, admin } = managerFixture()
+  const alice = formulas('alice')
+  const count = prepare('COUNT(enrolments.lookupRecords({course_id:"20"}))', managerSchema)
+  expect(count(alice)).toBe(2)
+  expect(minutes(alice)).toBe(525)
+  admin.write([{ sql: "INSERT INTO enrolments VALUES (20,13,'N/A'),(10,11,45)" }])
+  expect(count(alice)).toBe(2)
+  expect(minutes(alice)).toBe(525)
+  expect(prepare('enrolments.exists({employee_id:"13"})', managerSchema)(alice)).toBe(false)
+  expect(prepare('enrolments.exists({course_id:"10"})', managerSchema)(alice)).toBe(false)
+  expect(count(formulas('bob'))).toBe(0)
+  expect(minutes(formulas('bob'))).toBeNull()
+})
+
+test('bound manager formulas recheck assignments on every evaluation', () => {
+  const { formulas, admin } = managerFixture()
+  const alice = formulas('alice')
+  const name = prepare('employees.lookupOne({id:"12"}).full_name', managerSchema)
+  expect(name(alice)).toBe('Lee')
+  expect(minutes(alice)).toBe(525)
+  admin.write([
+    { sql: "DELETE FROM department_managers WHERE user_id='alice' AND department_id=5" },
+  ])
+  expect(name(alice)).toBeNull()
+  expect(minutes(alice)).toBe(510)
+  expect(prepare('employees.lookupOne({id:"999"}).full_name', managerSchema)(alice)).toBeNull()
+})
+
+test('private notes cannot be selected, filtered or inspected in a skipped formula branch', () => {
+  for (const expression of [
+    'employees.lookupOne({id:"11"}).private_notes',
+    'employees.exists({private_notes:"private A"})',
+    'true ? "ok" : employees.lookupOne({id:"11"}).private_notes',
+  ])
+    expect(() => prepare(expression, managerSchema)).toThrow('binding')
 })
