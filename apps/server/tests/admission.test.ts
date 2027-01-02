@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished, test } from 'vitest'
 import type { TestPages } from '../src/access.js'
+import { compareSchema, type FieldBinding } from '../src/comparison.js'
 import type { TestCourseGrant } from '../src/courses.js'
 import { migrateHome, migrations, openHome } from '../src/home.js'
 import { importDocument } from '../src/import.js'
@@ -595,6 +596,66 @@ test('runtime fields require a visible widget and current read permission on its
     sidebar: [page],
     requested: { ...page, widgets: [{ ...grid, fields: [] }] },
   })
+})
+
+test('runtime metadata retains only approved bindings when a course field changes column', async () => {
+  const f = fixture()
+  const { id, report } = f.load('Training', 'Fire safety')
+  await f.change(id)
+  await f.grant(id)
+  const key = { fieldId: 'key', source: 'courses', column: 'id', mapping: { codec: 'int64' } }
+  const label = { fieldId: 'label', source: 'courses', column: 'title', mapping: { codec: 'text' } }
+  const notes = { ...label, column: 'private_notes' }
+  const page = { id: 'list', title: 'Courses' }
+  const grid = { id: 'grid', title: 'Course list' }
+  const view = {
+    documentId: id,
+    operation: 'view',
+    effect: 'allow',
+    subject: { type: 'user', id: 'b' },
+  } as const
+
+  async function metadata(approved: FieldBinding, current: FieldBinding) {
+    // Only the mapping changes. Both columns exist in the same inspected snapshot.
+    const { retained } = compareSchema(report, report, [key, approved], [key, current])
+    const fields = [
+      { id: key.fieldId, title: 'Number' },
+      { id: current.fieldId, title: 'Label' },
+    ]
+    await f.restart({
+      documentId: id,
+      entries: [{ ...page, listed: true }],
+      widgets: [{ ...grid, pageId: page.id, binding: { entityId: 'courses', fields } }],
+      rules: [
+        { ...view, resource: { type: 'page', id: page.id } },
+        { ...view, resource: { type: 'widget', id: grid.id } },
+        {
+          ...view,
+          operation: 'read',
+          resource: { type: 'entity', id: 'courses' },
+          approvedFieldIds: retained,
+        },
+      ],
+    })
+    const response = await f.request(`${runtime}/${id}/runtime`, f.bob)
+    expect(response.statusCode).toBe(200)
+    return response.json()
+  }
+
+  const number = { id: 'key', title: 'Number' }
+  const both = {
+    sidebar: [page],
+    requested: {
+      ...page,
+      widgets: [{ ...grid, fields: [number, { id: 'label', title: 'Label' }] }],
+    },
+  }
+  expect(await metadata(label, label)).toEqual(both)
+  expect(await metadata(label, notes)).toEqual({
+    sidebar: [page],
+    requested: { ...page, widgets: [{ ...grid, fields: [number] }] },
+  })
+  expect(await metadata(notes, notes)).toEqual(both)
 })
 
 test('runtime navigation actions require the registered source, execute grant and visible destination', async () => {

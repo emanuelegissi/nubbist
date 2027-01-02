@@ -775,6 +775,15 @@ fields with current memberships on each call. The caller supplies rules
 bound to the evaluation context. The fixture does not derive shared
 permissions from row samples or update browser caches.
 
+The Fastify remapping test in `apps/server/tests/admission.test.ts`
+uses one imported inspection report and one synthetic entity read grant.
+The test supplies only the field IDs retained by `compareSchema`. Moving
+the label from `title` to `private_notes` keeps its ID but removes its
+summary. The unchanged number field remains visible. The label returns
+when the test supplies an explicitly approved baseline for the new
+mapping. Each case restarts the fixture server. The route does not
+persist approvals or monitor schema changes.
+
 ### SQLite duration predicate parity
 
 `apps/server/tests/duration-policy.test.ts` compares a parameterized SQLite
