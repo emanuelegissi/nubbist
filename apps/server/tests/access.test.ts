@@ -1,7 +1,7 @@
 import { decodeCell, text } from '@nubbist/contracts/codecs'
 import { preparePolicy, prepareStyle } from '@nubbist/expressions'
 import { expect, test, vi } from 'vitest'
-import { allows, projectPages, projectRow } from '../src/access.js'
+import { allows, canViewWidget, projectPages, projectRow } from '../src/access.js'
 
 const managers = { type: 'group', id: 'managers' } as const
 const employees = { type: 'group', id: 'employees' } as const
@@ -227,6 +227,46 @@ test('losing page grants removes sidebar entries and blocks an unlisted bookmark
   expect(open().requested?.id).toBe('details')
   current.clear()
   expect(open()).toStrictEqual({ sidebar: [], requested: undefined })
+})
+
+const training = { id: 'training', widgetPages: new Map([['roster', 'details']]) }
+const roster = { widgetId: 'roster' }
+const widgetGrant = {
+  ...grant,
+  subject: employees,
+  resource: { type: 'widget', id: roster.widgetId },
+  operation: 'view',
+} as const
+
+test('a registered widget requires independent page and widget grants in the admitted document', () => {
+  const rules = [...pageRules, widgetGrant]
+  expect(canViewWidget('alice', groups, rules, training, { ...roster, pageId: 'details' })).toBe(
+    true,
+  )
+  expect(canViewWidget('alice', groups, pageRules, training, roster)).toBe(false)
+  expect(canViewWidget('alice', groups, [widgetGrant], training, roster)).toBe(false)
+  expect(canViewWidget('alice', groups, rules, { ...training, id: 'other' }, roster)).toBe(false)
+})
+
+test('grants cannot substitute another permitted page or an unregistered widget', () => {
+  const rules = [...pageRules, widgetGrant]
+  expect(canViewWidget('alice', groups, rules, training, { ...roster, pageId: 'courses' })).toBe(
+    false,
+  )
+  expect(
+    canViewWidget('alice', groups, rules, { ...training, widgetPages: new Map() }, roster),
+  ).toBe(false)
+})
+
+test('direct widget access rechecks the registered page even when another page remains available', () => {
+  const current = new Set([managers.id, employees.id])
+  const rules = [...pageRules, widgetGrant, { ...pageRules[0], subject: employees }]
+  const view = (pageId?: string) =>
+    canViewWidget('alice', current, rules, training, { ...roster, pageId })
+  expect(view()).toBe(true)
+  current.delete(managers.id)
+  expect(view()).toBe(false)
+  expect(view('courses')).toBe(false)
 })
 
 test('page view grants no access to a widget with the same ID', () => {

@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**2 January 2027 · Phase 2 in progress · Next 2.33**
+**2 January 2027 · Phase 2 in progress · Next 2.34**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -17,7 +17,7 @@ Completion here applies to the named increment. Server paths below are
 relative to `apps/server`. Browser specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 702 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 705 Vitest
 tests, production builds and 51 Playwright tests.
 Hosted CI and manual deployment remain unverified.
 
@@ -81,7 +81,8 @@ Hosted CI and manual deployment remain unverified.
 | 2.29 · Listed and unlisted pages | `fb529be` | [Page projection](../README.md#listed-and-unlisted-pages) in `src/access.ts` and two tests in `tests/access.test.ts` verify sidebar order, direct access, denial, unknown IDs and membership loss. Synthetic pages only. |
 | 2.30 · Default page selection | `b189527` | Three [launch cases](../README.md#listed-and-unlisted-pages) in `tests/access.test.ts` verify permitted defaults, sidebar fallback and empty navigation with authorized deep links. Synthetic selection in `src/access.ts` only. Full check passed unchanged on retry after two authentication timeouts. |
 | 2.31 · Empty sidebar groups | `7328ae0` | Two [sidebar cases](../README.md#listed-and-unlisted-pages) in `tests/access.test.ts` verify empty group removal, order, grouped launch selection and unlisted bookmarks without group disclosure. One synthetic group level in `src/access.ts`. |
-| 2.32 · Navigation destinations | Working tree | Two [navigation cases](../README.md#listed-and-unlisted-pages) in `tests/access.test.ts` verify authored link order, unlisted destinations, denied and unknown IDs and membership loss. Synthetic page summaries only in `src/access.ts`. |
+| 2.32 · Navigation destinations | `830f271` | Two [navigation cases](../README.md#listed-and-unlisted-pages) in `tests/access.test.ts` verify authored link order, unlisted destinations, denied and unknown IDs and membership loss. Synthetic page summaries only in `src/access.ts`. |
+| 2.33 · Page-bound widget access | Working tree | Three [widget access cases](../README.md#page-bound-widget-access) in `tests/access.test.ts` verify independent grants, registration, page substitution, document scope and membership loss. Synthetic registry in `src/access.ts` only. |
 
 ### Document management limitations
 
@@ -128,7 +129,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.33 · Page-bound widget access | Next | Verify §10 with synthetic widget registrations. Require both registered page access and independent widget permission. Reject unknown widgets and attempts to substitute another page. Keep production routes disabled. |
+| 2.34 · Page-bound action access | Next | Verify §10 with synthetic action registrations. Require current registered page access and independent action permission. Reject unknown actions and page substitution. Keep production routes disabled. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |
