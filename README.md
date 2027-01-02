@@ -663,9 +663,15 @@ order. A direct request can also open a permitted unlisted page. Denied
 and unknown IDs both return no requested page. Only the ID and title of
 each permitted result are included.
 
+When no page ID is requested, document launch selects the configured
+default if it appears in the filtered sidebar. Otherwise it selects the
+first sidebar entry. An empty sidebar leaves the launch page unset.
+Explicit requests never fall back, so an authorized unlisted bookmark
+still opens and a denied bookmark stays unresolved.
+
 The fixture assumes unique stable IDs within one document. It covers
-membership loss on the next request. It does not choose a default page,
-build sidebar groups or serve runtime metadata.
+membership loss on the next request. Sidebar groups, runtime metadata
+and the browser empty state remain outside this fixture.
 
 ### SQLite duration predicate parity
 

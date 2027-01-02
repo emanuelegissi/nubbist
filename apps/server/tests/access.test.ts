@@ -109,7 +109,8 @@ test('sidebar preserves permitted listed pages in order and direct access includ
     { id: 'courses', title: 'Courses' },
     { id: 'staff', title: 'Employees' },
   ]
-  const open = (id: string) => projectPages('alice', groups, pageRules, 'training', pages, id)
+  const open = (id: string) =>
+    projectPages('alice', groups, pageRules, 'training', pages, id, 'staff')
   expect(open('courses')).toEqual({ sidebar, requested: sidebar[0] })
   expect(open('details')).toEqual({
     sidebar,
@@ -118,6 +119,32 @@ test('sidebar preserves permitted listed pages in order and direct access includ
   for (const id of ['payroll', 'notes', 'unknown']) {
     expect(open(id)).toStrictEqual({ sidebar, requested: undefined })
   }
+})
+
+test('launch prefers the listed default and otherwise follows permitted sidebar order', () => {
+  const launch = (defaultId?: string) =>
+    projectPages('alice', groups, pageRules, 'training', pages, undefined, defaultId).requested
+  expect(launch('staff')).toEqual({ id: 'staff', title: 'Employees' })
+  for (const id of ['payroll', 'details', 'unknown', undefined]) {
+    expect(launch(id)).toEqual({ id: 'courses', title: 'Courses' })
+  }
+})
+
+test('launch skips a denied first page', () => {
+  const rules = pageRules.filter((rule) => rule.resource.id !== 'courses')
+  const result = projectPages('alice', groups, rules, 'training', pages, undefined, 'courses')
+  expect(result.requested).toEqual({ id: 'staff', title: 'Employees' })
+})
+
+test('an empty sidebar permits an authorized deep link but has no launch page', () => {
+  const rules = pageRules.filter((rule) => rule.resource.id === 'details')
+  const open = (id?: string) =>
+    projectPages('alice', groups, rules, 'training', pages, id, 'details')
+  expect(open()).toStrictEqual({ sidebar: [], requested: undefined })
+  expect(open('details')).toEqual({
+    sidebar: [],
+    requested: { id: 'details', title: 'Course details' },
+  })
 })
 
 test('losing page grants removes sidebar entries and blocks an unlisted bookmark', () => {

@@ -85,6 +85,7 @@ export function projectPages(
   documentId: string,
   pages: readonly (PageSummary & { listed: boolean })[],
   requestedId?: string,
+  defaultId?: string,
 ) {
   const sidebar: PageSummary[] = []
   let requested: PageSummary | undefined
@@ -97,6 +98,9 @@ export function projectPages(
     if (listed) sidebar.push(summary)
     if (id === requestedId) requested = summary
   }
+  // Only a document launch may fall back. A denied direct request stays unresolved.
+  if (requestedId === undefined)
+    requested = sidebar.find((page) => page.id === defaultId) ?? sidebar[0]
   return { sidebar, requested }
 }
 
