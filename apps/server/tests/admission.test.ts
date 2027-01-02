@@ -321,6 +321,7 @@ test('ordinary installations have no runtime metadata or course query route even
   const metadata = await f.request(`${runtime}/${id}/runtime`)
   expect(metadata.statusCode).toBe(404)
   expect(f.hasRuntimeRoute()).toBe(false)
+  expect((await f.request(`${base}/${id}/preview/a`)).statusCode).toBe(404)
   expect((await f.query(id, undefined, f.alice)).statusCode).toBe(404)
 })
 
@@ -537,6 +538,47 @@ test('runtime widget summaries follow the selected page and current membership',
   })
 })
 
+test('administrator preview checks the actor and active target independently on each request', async () => {
+  const f = fixture()
+  const { id } = f.load('Training', 'Fire safety')
+  const url = `${base}/${id}/preview/b`
+  await f.restart({
+    documentId: id,
+    entries: [{ id: 'owners', title: 'Owners only', listed: true }],
+    rules: [
+      {
+        documentId: id,
+        operation: 'view',
+        effect: 'allow',
+        resource: { type: 'page', id: 'owners' },
+        subject: { type: 'group', id: 'owner' },
+      },
+    ],
+  })
+  await f.change(id)
+  expect((await f.request(url, '')).statusCode).toBe(401)
+  expect((await f.request(url, f.bob)).statusCode).toBe(403)
+  expect(
+    (await f.request(url, f.alice, 'GET', undefined, { origin: 'https://other.test' })).statusCode,
+  ).toBe(403)
+  const unavailable = async () => {
+    const response = await f.request(url)
+    expect(response.statusCode).toBe(404)
+    expect(response.json()).toEqual({ error: 'preview_unavailable' })
+  }
+  await unavailable()
+  await f.grant(id, 'groups/g')
+  f.db.exec("INSERT INTO memberships VALUES ('g','b')")
+  const response = await f.request(url)
+  expect(response.statusCode).toBe(200)
+  expect(response.json()).toEqual({})
+  f.db.exec("UPDATE users SET active=0 WHERE id='b'")
+  await unavailable()
+  f.db.exec("UPDATE users SET active=1 WHERE id='b'")
+  await f.grant(id, 'groups/g', 'DELETE')
+  await unavailable()
+})
+
 test('effective-access preview matches runtime page and field visibility as memberships change', async () => {
   const f = fixture()
   const { id } = f.load('Training', 'Fire safety')
@@ -606,6 +648,10 @@ test('effective-access preview matches runtime page and field visibility as memb
     expect(response.statusCode).toBe(200)
     const result = response.json()
     expect(visibleIds(result)).toEqual(expected)
+    const ownerPreview = await f.request(`${base}/${id}/preview/b`)
+    expect(ownerPreview.statusCode).toBe(200)
+    expect(ownerPreview.headers['cache-control']).toBe('no-store')
+    expect(ownerPreview.json()).toEqual(expected ?? {})
     return result
   }
   const withoutFields = preview('readers')

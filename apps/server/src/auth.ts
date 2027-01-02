@@ -1,6 +1,7 @@
 import { preferenceUpdate } from '@nubbist/contracts'
 import { credentialFieldBytes, passwordChange } from '@nubbist/contracts/admin'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { registerTestPages } from './access.ts'
 import { registerAdmin } from './admin.ts'
 import { isOwner } from './administration.ts'
 import { registerRuntimeDocuments, type TestRuntime } from './admission.ts'
@@ -56,14 +57,23 @@ export async function registerSessionApi(
     reply.code(status && status >= 400 && status < 500 ? status : 500).send(failure)
   })
 
+  const testDocument = testRuntime?.pages && registerTestPages(testRuntime.pages)
   app.register(registerAdmin, {
     prefix: '/admin',
+    testDocument,
     db,
     readToken,
     instanceDirectory,
     snapshotMaxBytes,
   })
-  registerRuntimeDocuments(app, db, readToken, instanceDirectory, testRuntime)
+  registerRuntimeDocuments(
+    app,
+    db,
+    readToken,
+    instanceDirectory,
+    testDocument,
+    testRuntime?.courseGrant,
+  )
 
   function profile(user: NonNullable<ReturnType<typeof resolveUser>>) {
     return { ...user, isOwner: isOwner(db, String(user.id)) }

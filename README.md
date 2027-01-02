@@ -663,8 +663,24 @@ assertions check the complete JSON against expected content.
 
 Removing the field grant leaves a visible grid with no readable fields.
 Removing the page grant then leaves the sidebar empty while the document
-remains accessible. Simulated memberships stay in the test. There is no
-preview endpoint or administrator UI yet.
+remains accessible. Simulated memberships stay in the test.
+
+### Test-only administrator preview
+
+The same server-injected page fixture enables
+`GET /api/admin/documents/:id/preview/:userId`. Normal startup registers
+neither preview nor runtime metadata. The preview requires a live owner
+session and uses the shared admin Origin checks. The target needs an
+active account and current admission to the configured active document.
+A missing or ineligible target or unavailable document returns 404 with
+`preview_unavailable`. The target does not need a session.
+
+The server projects the target’s launch page using current memberships
+and returns only its ID and visible widget and field IDs. An admitted
+target with no launch page receives an empty object. The response
+excludes titles, account details and record values. This read-only
+fixture covers user and group grants. It does not simulate row-specific
+conditions, preview explicit deep links or provide an administrator UI.
 
 ### Test-only runtime page metadata
 

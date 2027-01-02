@@ -1,7 +1,7 @@
 import { documentChange } from '@nubbist/contracts/admin'
 import { courseQuery } from '@nubbist/contracts/query'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
-import { projectPages, registerTestPages, type TestPages } from './access.ts'
+import { projectPages, type registerTestPages, type TestPages } from './access.ts'
 import { AdminError, administration } from './administration.ts'
 import { readCourses, type TestCourseGrant } from './courses.ts'
 import { openManagedDocument } from './document.ts'
@@ -9,6 +9,7 @@ import type { SchemaReport } from './inspection.ts'
 import { documentRegistry, isDocumentId } from './registry.ts'
 import { type Home, resolveUser } from './sessions.ts'
 
+export type TestDocument = ReturnType<typeof registerTestPages>
 export type TestRuntime = { pages?: TestPages; courseGrant?: TestCourseGrant }
 
 type ReadToken = (request: FastifyRequest) => string | undefined
@@ -34,13 +35,53 @@ function reviewable(report: SchemaReport | undefined) {
   )
 }
 
+const accessible = `SELECT d.id,d.name FROM documents d WHERE d.state='active'
+    AND EXISTS (SELECT 1 FROM document_grants g WHERE g.document_id=d.id
+      AND (g.user_id=? OR g.group_id IN (SELECT group_id FROM memberships WHERE user_id=?)))`
+
+function admitted(db: Home, user: string, id: string) {
+  return isDocumentId(id) && db.get(`${accessible} AND d.id=?`, user, user, id)
+}
+
+function currentPages(db: Home, user: string, document: TestDocument, pageId?: string) {
+  const memberships = db.all('SELECT group_id FROM memberships WHERE user_id=?', user)
+  const groups = new Set(memberships.map((row) => String(row.group_id)))
+  return projectPages(user, groups, document, pageId)
+}
+
 // Mounted inside the owner-only plugin. A review decision never grants admission.
 export function registerDocumentAdmin(
   app: FastifyInstance,
   db: Home,
   readToken: ReadToken,
   directory?: string,
+  testDocument?: TestDocument,
 ) {
+  if (testDocument) {
+    app.get<{ Params: { id: string; userId: string } }>(
+      '/documents/:id/preview/:userId',
+      async (request, reply) => {
+        const { id, userId } = request.params
+        if (
+          id !== testDocument.id ||
+          !admitted(db, userId, id) ||
+          !db.get('SELECT 1 FROM users WHERE id=? AND active=1', userId)
+        )
+          return reply.code(404).send({ error: 'preview_unavailable' })
+
+        const { requested } = currentPages(db, userId, testDocument)
+        if (!requested) return {}
+        return {
+          page: requested.id,
+          widgets: requested.widgets?.map((widget) => ({
+            id: widget.id,
+            fields: widget.fields?.map((field) => field.id),
+          })),
+        }
+      },
+    )
+  }
+
   function requireDocument(id: string) {
     const row = isDocumentId(id) && db.get('SELECT state FROM documents WHERE id = ?', id)
     if (!row) throw new AdminError(404, 'document_not_found')
@@ -133,17 +174,12 @@ export function registerRuntimeDocuments(
   db: Home,
   readToken: ReadToken,
   directory?: string,
-  { pages, courseGrant }: TestRuntime = {},
+  document?: TestDocument,
+  courseGrant?: TestCourseGrant,
 ) {
-  const accessible = `SELECT d.id,d.name FROM documents d WHERE d.state='active'
-    AND EXISTS (SELECT 1 FROM document_grants g WHERE g.document_id=d.id
-      AND (g.user_id=? OR g.group_id IN (SELECT group_id FROM memberships WHERE user_id=?)))`
   function identity(request: FastifyRequest) {
     const token = readToken(request)
     return token && resolveUser(db, token)?.id
-  }
-  function admitted(user: string, id: string) {
-    return isDocumentId(id) && db.get(`${accessible} AND d.id=?`, user, user, id)
   }
   app.get('/documents', async (request, reply) => {
     const user = identity(request)
@@ -154,24 +190,21 @@ export function registerRuntimeDocuments(
     const user = identity(request)
     if (!user) return reply.code(401).send({ error: 'authentication_failed' })
     const { id } = request.params
-    const row = admitted(String(user), id)
+    const row = admitted(db, String(user), id)
     return row || reply.code(404).send({ error: 'document_not_found' })
   })
 
-  if (pages) {
-    const document = registerTestPages(pages)
+  if (document) {
     app.get<RuntimeRequest>('/documents/:id/runtime', async (request, reply) => {
       const user = identity(request)
       if (typeof user !== 'string') return reply.code(401).send({ error: 'authentication_failed' })
       const { id } = request.params
-      if (id !== pages.documentId || !admitted(user, id))
+      if (id !== document.id || !admitted(db, user, id))
         return reply.code(404).send({ error: 'document_not_found' })
       const { pageId } = request.query
       if (pageId !== undefined && (typeof pageId !== 'string' || !pageId.trim()))
         return reply.code(400).send({ error: 'invalid_query' })
-      const memberships = db.all('SELECT group_id FROM memberships WHERE user_id=?', user)
-      const groups = new Set(memberships.map((row) => String(row.group_id)))
-      const result = projectPages(user, groups, document, pageId)
+      const result = currentPages(db, user, document, pageId)
       if (pageId !== undefined && !result.requested)
         return reply.code(404).send({ error: 'page_not_found' })
       return result
@@ -183,7 +216,7 @@ export function registerRuntimeDocuments(
     const user = identity(request)
     if (typeof user !== 'string') return reply.code(401).send({ error: 'authentication_failed' })
     const { id } = request.params
-    const grant = admitted(user, id) && courseGrant()
+    const grant = admitted(db, user, id) && courseGrant()
     if (!grant || grant.userId !== user || grant.documentId !== id)
       return reply.code(404).send({ error: 'document_not_found' })
     const parsed = courseQuery.safeParse(request.body)

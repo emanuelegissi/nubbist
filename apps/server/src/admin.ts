@@ -2,12 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { groupName, newUser, passwordReset, userChange } from '@nubbist/contracts/admin'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { AdminError, administration } from './administration.ts'
-import { registerDocumentAdmin } from './admission.ts'
+import { registerDocumentAdmin, type TestDocument } from './admission.ts'
 import { hashPassword, storeCredential } from './credentials.ts'
 import { importDocument } from './import.ts'
 import type { Home } from './sessions.ts'
 
 type Options = {
+  testDocument?: TestDocument
   instanceDirectory?: string
   snapshotMaxBytes: number
   db: Home
@@ -26,7 +27,7 @@ const conflicts = new Map([
 
 export async function registerAdmin(
   app: FastifyInstance,
-  { db, readToken, instanceDirectory, snapshotMaxBytes }: Options,
+  { db, readToken, instanceDirectory, snapshotMaxBytes, testDocument }: Options,
 ) {
   app.setErrorHandler((error, _, reply) => {
     if (error instanceof AdminError) return reply.code(error.status).send({ error: error.message })
@@ -46,7 +47,7 @@ export async function registerAdmin(
     admin(request).owner()
   })
 
-  registerDocumentAdmin(app, db, readToken, instanceDirectory)
+  registerDocumentAdmin(app, db, readToken, instanceDirectory, testDocument)
 
   if (instanceDirectory) {
     // Keep binary parsing and the larger body limit local to the upload route.
