@@ -653,6 +653,19 @@ a disposable home for each synthetic Courses page decision. Removing
 Employees lifts the denial. Removing Managers then removes the only page
 grant while the document remains accessible.
 
+### Effective-access preview parity
+
+The admission test previews three membership combinations for one
+admitted user before changing any memberships. It calls `projectPages`
+with the same fixture rules as the runtime server and compares the
+selected page, widget and field IDs with each Fastify response. Separate
+assertions check the complete JSON against expected content.
+
+Removing the field grant leaves a visible grid with no readable fields.
+Removing the page grant then leaves the sidebar empty while the document
+remains accessible. Simulated memberships stay in the test. There is no
+preview endpoint or administrator UI yet.
+
 ### Test-only runtime page metadata
 
 Normal startup leaves `GET /api/documents/:id/runtime` unregistered.

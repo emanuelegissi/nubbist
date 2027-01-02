@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished, test } from 'vitest'
-import type { TestPages } from '../src/access.js'
+import { projectPages, registerTestPages, type TestPages } from '../src/access.js'
 import { compareSchema, type FieldBinding } from '../src/comparison.js'
 import type { TestCourseGrant } from '../src/courses.js'
 import { migrateHome, migrations, openHome } from '../src/home.js'
@@ -537,12 +537,13 @@ test('runtime widget summaries follow the selected page and current membership',
   })
 })
 
-test('runtime fields require a visible widget and current read permission on its entity', async () => {
+test('effective-access preview matches runtime page and field visibility as memberships change', async () => {
   const f = fixture()
   const { id } = f.load('Training', 'Fire safety')
   await f.change(id)
   await f.grant(id)
-  f.db.exec("INSERT INTO memberships VALUES ('g','b')")
+  f.db.exec(`INSERT INTO groups VALUES ('readers','Readers');
+    INSERT INTO memberships VALUES ('readers','b'),('g','b')`)
   const page = { id: 'courses', title: 'Courses' }
   const grid = { id: 'grid', title: 'Course list' }
   const title = { id: 'title', title: 'Course title', icon: 'text', description: 'Course name' }
@@ -558,7 +559,7 @@ test('runtime fields require a visible widget and current read permission on its
     subject: { type: 'user', id: 'b' },
   } as const
   const read = { ...view, operation: 'read' } as const
-  await f.restart({
+  const pages: TestPages = {
     documentId: id,
     entries: [{ ...page, listed: true }],
     widgets: [
@@ -566,7 +567,11 @@ test('runtime fields require a visible widget and current read permission on its
       { id: 'hidden', title: 'Hidden', pageId: page.id, binding: { entityId: 'staff', fields } },
     ],
     rules: [
-      { ...view, resource: { type: 'page', id: page.id } },
+      {
+        ...view,
+        resource: { type: 'page', id: page.id },
+        subject: { type: 'group', id: 'readers' },
+      },
       { ...view, resource: { type: 'widget', id: grid.id } },
       {
         ...read,
@@ -581,21 +586,42 @@ test('runtime fields require a visible widget and current read permission on its
         approvedFieldIds: ['title', 'notes', 'new'],
       },
     ],
-  })
-  const metadata = async () => {
+  }
+  await f.restart(pages)
+  const document = registerTestPages(pages)
+  function visibleIds({ requested }: ReturnType<typeof projectPages>) {
+    if (!requested) return undefined
+    return {
+      page: requested.id,
+      widgets: requested.widgets?.map((widget) => ({
+        id: widget.id,
+        fields: widget.fields?.map((field) => field.id),
+      })),
+    }
+  }
+  // The preview uses hypothetical groups. The HTTP request always uses live membership.
+  const preview = (...groups: string[]) => visibleIds(projectPages('b', new Set(groups), document))
+  const metadata = async (expected: ReturnType<typeof preview>) => {
     const response = await f.request(`${runtime}/${id}/runtime`, f.bob)
     expect(response.statusCode).toBe(200)
-    return response.json()
+    const result = response.json()
+    expect(visibleIds(result)).toEqual(expected)
+    return result
   }
-  expect(await metadata()).toEqual({
+  const withoutFields = preview('readers')
+  const withoutPage = preview()
+  expect(await metadata(preview('readers', 'g'))).toEqual({
     sidebar: [page],
     requested: { ...page, widgets: [{ ...grid, fields: [title] }] },
   })
   f.db.exec("DELETE FROM memberships WHERE group_id='g' AND user_id='b'")
-  expect(await metadata()).toEqual({
+  expect(await metadata(withoutFields)).toEqual({
     sidebar: [page],
     requested: { ...page, widgets: [{ ...grid, fields: [] }] },
   })
+  f.db.exec("DELETE FROM memberships WHERE group_id='readers' AND user_id='b'")
+  expect(await metadata(withoutPage)).toEqual({ sidebar: [] })
+  expect((await f.get(id)).statusCode).toBe(200)
 })
 
 test('runtime metadata retains only approved bindings when a course field changes column', async () => {

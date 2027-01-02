@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**2 January 2027 · Phase 2 in progress · Next 2.46**
+**2 January 2027 · Phase 2 in progress · Next 2.47**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -94,7 +94,8 @@ Hosted CI and manual deployment remain unverified.
 | 2.42 · Test-only navigation action metadata | `00825cc` | [Runtime action summaries](../README.md#test-only-runtime-page-metadata) in `src/access.ts` with registration and Fastify tests verify source scope, execute permission, destination access and revocation. No command execution. |
 | 2.43 · Runtime page registration checks | `0b8bbb0` | [Fixture registration](../README.md#listed-and-unlisted-pages) in `src/access.ts` rejects blank or duplicate page and resource IDs and missing source pages. Three access cases and a Fastify startup test cover grouped IDs, independent registries and invalid sources. Missing destinations remain omitted. |
 | 2.44 · Runtime field binding checks | `74f2603` | Four [binding cases](../README.md#test-only-runtime-page-metadata) in `tests/access.test.ts` verify rejection of blank entity and field IDs and duplicate fields per binding. Reuse across widgets preserves entity-specific read permissions. Synthetic registration only. |
-| 2.45 · Runtime field approval after remapping | Working tree | [Fastify remapping test](../README.md#shared-field-metadata) in `tests/admission.test.ts` feeds retained field IDs into one entity read grant. The unchanged field survives while the remapped field requires a new approved baseline. Fixture restarts only. |
+| 2.45 · Runtime field approval after remapping | `6cbf332` | [Fastify remapping test](../README.md#shared-field-metadata) in `tests/admission.test.ts` feeds retained field IDs into one entity read grant. The unchanged field survives while the remapped field requires a new approved baseline. Fixture restarts only. |
+| 2.46 · Effective-access preview parity | Working tree | [Preview comparison](../README.md#effective-access-preview-parity) in `tests/admission.test.ts` checks three simulated memberships against live Fastify page, widget and field visibility for one admitted user. No preview API. Full check passed on retry after a credential timeout. |
 
 ### Document management limitations
 
@@ -141,7 +142,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.46 · Effective-access preview parity | Next | Verify §8 with a synthetic preview for an admitted user. Reuse the server evaluator and compare page and field visibility with runtime responses before and after membership changes. Keep production routes disabled. |
+| 2.47 · Test-only administrator preview | Next | Verify a server-injected preview with owner checks and current target admission and memberships. Return only permitted IDs for the target. Exclude record values and keep production routes disabled. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |
