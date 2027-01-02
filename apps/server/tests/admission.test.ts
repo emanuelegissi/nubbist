@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished, test } from 'vitest'
+import { allows } from '../src/access.js'
 import type { TestCourseGrant } from '../src/courses.js'
 import { migrateHome, migrations, openHome } from '../src/home.js'
 import { importDocument } from '../src/import.js'
@@ -337,6 +338,39 @@ test('course queries require independent live admission and an exact user and do
   expect((await f.query(id)).json()).toEqual(denied)
   grant = undefined
   expect((await f.query(other.id)).json()).toEqual(denied)
+})
+
+test('document admission and mixed-group Courses page access are independent', async () => {
+  const f = fixture()
+  const { id } = f.load('Training', 'Fire safety')
+  await f.change(id)
+  await f.grant(id)
+  expect((await f.get(id)).statusCode).toBe(200)
+
+  const page = {
+    documentId: id,
+    resource: { type: 'page', id: 'courses' },
+    operation: 'view',
+  } as const
+  const allow = { ...page, subject: { type: 'group', id: 'managers' }, effect: 'allow' } as const
+  const deny = { ...page, subject: { type: 'group', id: 'employees' }, effect: 'deny' } as const
+  function canView(rules: (typeof allow | typeof deny)[]) {
+    const groups = f.db.all("SELECT group_id FROM memberships WHERE user_id='b'")
+    return allows('b', new Set(groups.map((row) => String(row.group_id))), page, rules)
+  }
+
+  f.db.exec(`INSERT INTO groups VALUES ('managers','Managers'),('employees','Employees');
+    INSERT INTO memberships VALUES ('employees','b'),('managers','b')`)
+  expect(canView([])).toBe(false)
+  expect(canView([allow])).toBe(true)
+  expect(canView([allow, deny])).toBe(false)
+  expect(canView([deny, allow])).toBe(false)
+
+  f.db.exec("DELETE FROM memberships WHERE group_id='employees' AND user_id='b'")
+  expect(canView([allow, deny])).toBe(true)
+  f.db.exec("DELETE FROM memberships WHERE group_id='managers' AND user_id='b'")
+  expect(canView([allow, deny])).toBe(false)
+  expect((await f.get(id)).statusCode).toBe(200)
 })
 
 test('revocation, suspension, membership, origin and session checks apply on every page', async () => {

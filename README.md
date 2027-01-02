@@ -645,7 +645,14 @@ does not validate persisted rules or resolve a page's dependencies.
 At least one grant is required. Any block wins regardless of rule order.
 For example, a Managers grant permits access when Employees has no rule.
 An Employees denial blocks a member of both groups. Owners follow the same
-ordinary rules. No runtime route uses this evaluator yet.
+ordinary rules.
+
+The mixed-group test in `apps/server/tests/admission.test.ts` gives a
+non-owner direct document admission. It reads current memberships from
+a disposable home for each synthetic Courses page decision. Removing
+Employees lifts the denial. Removing Managers then removes the only page
+grant while the document remains accessible. The test calls `allows`
+directly. Runtime routes do not yet enforce page rules.
 
 ### SQLite duration predicate parity
 
