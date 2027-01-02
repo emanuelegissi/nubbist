@@ -805,6 +805,14 @@ belongs to another visible course or its employee is no longer in scope,
 the title and first child edit both roll back. Tests compare stored rows
 through the second protected connection.
 
+When the two-enrolment draft opens, the fixture retains the authorized
+title and stored minutes in memory. Each update checks its original value
+inside the transaction. An intervening title change, minutes change or
+child deletion rejects the save and preserves the other writer’s commit.
+These comparisons cover only the edited values. They cannot detect a
+change followed by restoration of the same value or a newly added child.
+Client version tokens and conflict resolution remain untested.
+
 These orderings rely on synchronous transactions in a single event loop.
 The tests do not cover worker concurrency, network delivery, streaming
 exports or the full §9 save path. Production record routes remain disabled.

@@ -457,27 +457,39 @@ function managerFixture() {
   }
 
   // Separate synthetic grant for course titles and enrolment minutes.
-  function saveRoster(userId: string, courseId: bigint, secondCourseId: bigint) {
-    const edit = (childCourseId: bigint, employeeId: bigint) => ({
+  function draftRoster(userId: string, courseId: bigint) {
+    const [course] = courses(userId, { id: courseId })
+    const rows = manager.query(
+      `${managed} SELECT e.employee_id, e.minutes ${roster} AND e.course_id = ? ORDER BY e.employee_id`,
+      userId,
+      courseId,
+    )
+    if (!course || rows.length !== 2) throw new Error('expected two visible enrolments')
+    const edit = (childCourseId: bigint, row: (typeof rows)[number]) => ({
       sql: `${managed} UPDATE main.enrolments SET minutes = ?
-        WHERE course_id = ? AND employee_id = ?
+        WHERE course_id = ? AND employee_id = ? AND minutes = ?
         AND (course_id, employee_id) IN (
           SELECT e.course_id, e.employee_id ${roster} AND e.course_id = ?
         )`,
-      values: [userId, 60n, childCourseId, employeeId, courseId],
+      values: [userId, 60n, childCourseId, row.employee_id, row.minutes, courseId],
       requireOne: true,
     })
-    manager.write([
-      { sql: updateTitle, values: [userId, 'Revised', courseId], requireOne: true },
-      edit(courseId, 11n),
-      edit(secondCourseId, 12n),
-    ])
+    return (secondCourseId = courseId) =>
+      manager.write([
+        {
+          sql: `${updateTitle} AND title = ?`,
+          values: [userId, 'Revised', courseId, course.title],
+          requireOne: true,
+        },
+        edit(courseId, rows[0]),
+        edit(secondCourseId, rows[1]),
+      ])
   }
 
   return {
     courses,
     saveTitles,
-    saveRoster,
+    draftRoster,
     sendCoursePage,
     totals,
     admin,
@@ -603,8 +615,9 @@ test.each(['save', 'revocation'])(
 )
 
 test('a course and both authorized enrolments commit together', () => {
-  const { admin, saveRoster } = managerFixture()
-  saveRoster('alice', 20n, 20n)
+  const { admin, draftRoster } = managerFixture()
+  const saveRoster = draftRoster('alice', 20n)
+  saveRoster()
   expect(
     admin.query(
       `SELECT title, employee_id, minutes FROM courses
@@ -616,26 +629,25 @@ test('a course and both authorized enrolments commit together', () => {
   ])
 })
 
-test.each(['revoked employee', 'different parent'])(
-  'a child with a %s rolls back the title and first enrolment',
-  (reason) => {
-    const { admin, saveRoster } = managerFixture()
-    admin.write([{ sql: 'INSERT INTO enrolments VALUES (30,12,90)' }])
-    if (reason === 'revoked employee') {
-      admin.write([
-        { sql: "DELETE FROM department_managers WHERE user_id='alice' AND department_id=5" },
-      ])
-    }
-    const snapshot = () =>
-      admin.query(`SELECT id, title, employee_id, minutes
-    FROM courses JOIN enrolments ON id = course_id ORDER BY id, employee_id`)
-    const before = snapshot()
-    expect(() => saveRoster('alice', 20n, reason === 'different parent' ? 30n : 20n)).toThrow(
-      'unexpected_row_count',
-    )
-    expect(snapshot()).toEqual(before)
-  },
-)
+test.each([
+  ['revoked employee', "DELETE FROM department_managers WHERE user_id='alice' AND department_id=5"],
+  ['different parent', 'INSERT INTO enrolments VALUES (30,12,15)'],
+  ['stale title', "UPDATE courses SET title = 'Concurrent' WHERE id = 20"],
+  ['stale minutes', 'UPDATE enrolments SET minutes = 45 WHERE course_id = 20 AND employee_id = 12'],
+  ['deleted child', 'DELETE FROM enrolments WHERE course_id = 20 AND employee_id = 12'],
+])('roster save rejects %s and preserves committed data', (reason, sql) => {
+  const { admin, draftRoster } = managerFixture()
+  const saveRoster = draftRoster('alice', 20n)
+  admin.write([{ sql }])
+  const snapshot = () =>
+    admin.query(`SELECT id, title, employee_id, minutes
+      FROM courses LEFT JOIN enrolments ON id = course_id ORDER BY id, employee_id`)
+  const before = snapshot()
+  expect(() => saveRoster(reason === 'different parent' ? 30n : 20n)).toThrow(
+    'unexpected_row_count',
+  )
+  expect(snapshot()).toEqual(before)
+})
 
 test('manager totals expose only course IDs, visible counts and minutes', () => {
   const { totals } = managerFixture()
