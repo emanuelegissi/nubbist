@@ -797,6 +797,14 @@ second update matches nothing and SQLite rolls back the first edit too.
 If the save commits first, both titles persist and subsequent reads
 exclude the revoked department.
 
+The roster save fixture separately grants title and enrolment minute
+edits. It updates the title and two enrolments in one transaction. Each
+child key must belong to the submitted course and pass the same course
+and employee assignment checks as the roster query. If the second child
+belongs to another visible course or its employee is no longer in scope,
+the title and first child edit both roll back. Tests compare stored rows
+through the second protected connection.
+
 These orderings rely on synchronous transactions in a single event loop.
 The tests do not cover worker concurrency, network delivery, streaming
 exports or the full §9 save path. Production record routes remain disabled.

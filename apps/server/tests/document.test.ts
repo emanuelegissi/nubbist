@@ -443,10 +443,12 @@ function managerFixture() {
     if (isDeepStrictEqual(page, courses(userId, { limit: 1 }))) send(page)
   }
 
+  const updateTitle = `${managed} UPDATE main.courses SET title = ? WHERE id = ? AND department_id IN managed`
+
   // Synthetic title-only grant. Recheck each assignment inside the write transaction.
   async function saveTitles(userId: string) {
     const draft = courses(userId).map(({ id, title }) => ({
-      sql: `${managed} UPDATE main.courses SET title = ? WHERE id = ? AND department_id IN managed`,
+      sql: updateTitle,
       values: [userId, `${title} updated`, id],
       requireOne: true,
     }))
@@ -454,9 +456,28 @@ function managerFixture() {
     manager.write(draft)
   }
 
+  // Separate synthetic grant for course titles and enrolment minutes.
+  function saveRoster(userId: string, courseId: bigint, secondCourseId: bigint) {
+    const edit = (childCourseId: bigint, employeeId: bigint) => ({
+      sql: `${managed} UPDATE main.enrolments SET minutes = ?
+        WHERE course_id = ? AND employee_id = ?
+        AND (course_id, employee_id) IN (
+          SELECT e.course_id, e.employee_id ${roster} AND e.course_id = ?
+        )`,
+      values: [userId, 60n, childCourseId, employeeId, courseId],
+      requireOne: true,
+    })
+    manager.write([
+      { sql: updateTitle, values: [userId, 'Revised', courseId], requireOne: true },
+      edit(courseId, 11n),
+      edit(secondCourseId, 12n),
+    ])
+  }
+
   return {
     courses,
     saveTitles,
+    saveRoster,
     sendCoursePage,
     totals,
     admin,
@@ -578,6 +599,41 @@ test.each(['save', 'revocation'])(
       { id: 30n, title: `Induction${suffix}` },
     ])
     expect(courses('alice')).toEqual([{ id: 20n, title: `First aid${suffix}`, visible: 1n }])
+  },
+)
+
+test('a course and both authorized enrolments commit together', () => {
+  const { admin, saveRoster } = managerFixture()
+  saveRoster('alice', 20n, 20n)
+  expect(
+    admin.query(
+      `SELECT title, employee_id, minutes FROM courses
+        JOIN enrolments ON id = course_id WHERE id = 20 ORDER BY employee_id`,
+    ),
+  ).toEqual([
+    { title: 'Revised', employee_id: 11n, minutes: 60n },
+    { title: 'Revised', employee_id: 12n, minutes: 60n },
+  ])
+})
+
+test.each(['revoked employee', 'different parent'])(
+  'a child with a %s rolls back the title and first enrolment',
+  (reason) => {
+    const { admin, saveRoster } = managerFixture()
+    admin.write([{ sql: 'INSERT INTO enrolments VALUES (30,12,90)' }])
+    if (reason === 'revoked employee') {
+      admin.write([
+        { sql: "DELETE FROM department_managers WHERE user_id='alice' AND department_id=5" },
+      ])
+    }
+    const snapshot = () =>
+      admin.query(`SELECT id, title, employee_id, minutes
+    FROM courses JOIN enrolments ON id = course_id ORDER BY id, employee_id`)
+    const before = snapshot()
+    expect(() => saveRoster('alice', 20n, reason === 'different parent' ? 30n : 20n)).toThrow(
+      'unexpected_row_count',
+    )
+    expect(snapshot()).toEqual(before)
   },
 )
 

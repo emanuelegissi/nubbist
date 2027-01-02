@@ -1,6 +1,6 @@
 # Nubbist implementation roadmap
 
-**2 January 2027 · Phase 2 in progress · Next 2.25**
+**2 January 2027 · Phase 2 in progress · Next 2.26**
 
 [Phase 1 review](phase-1-review.md) gives **GO WITH CONDITIONS** for Phase 2.
 Keep production record queries disabled until authorization is enforced.
@@ -17,7 +17,7 @@ Completion here applies to the named increment. Server paths below are
 relative to `apps/server`. Browser specs live under root `tests/`.
 
 **Local verification · Node 24.24.0.** After `npm ci`,
-`npm run check -- -- --workers=2` passed Biome, type checking, 683 Vitest
+`npm run check -- -- --workers=2` passed Biome, type checking, 686 Vitest
 tests, production builds and 51 Playwright tests.
 Hosted CI and manual deployment remain unverified.
 
@@ -73,7 +73,8 @@ Hosted CI and manual deployment remain unverified.
 | 2.21 · Manager reference labels | `f5506ce` | Three [roster cases](../README.md#department-manager-isolation) in `tests/document.test.ts` verify duplicate names, ID and label projection, hidden relationships and revocation on both sides. One synthetic query per course. |
 | 2.22 · Manager formula isolation | `861b4c6` | Three [formula cases](../README.md#department-manager-isolation) in `tests/document.test.ts` verify hidden enrolments, forbidden fields and reevaluation after revocation. Protected synthetic inputs and in-memory aggregates only. |
 | 2.23 · In-flight read revocation | `54f64c5` | Three [pending reply cases](../README.md#department-manager-isolation) in `tests/document.test.ts` cover delivery before revocation and withholding a stale course or count after revocation. Synthetic callback and repeated protected query only. |
-| 2.24 · Save and assignment revocation | Working tree | Three [save cases](../README.md#department-manager-isolation) in `tests/document.test.ts` verify both commit orderings, rollback of an earlier title edit and rejection of multiple matches with `document.ts`’s optional `requireOne`. Synchronous protected transactions and synthetic title grants only. |
+| 2.24 · Save and assignment revocation | `6ad6d03` | Three [save cases](../README.md#department-manager-isolation) in `tests/document.test.ts` verify both commit orderings, rollback of an earlier title edit and rejection of multiple matches with `document.ts`’s optional `requireOne`. Synchronous protected transactions and synthetic title grants only. |
+| 2.25 · Unauthorized child rollback | Working tree | Three [roster save cases](../README.md#department-manager-isolation) in `tests/document.test.ts` verify a valid commit and rollback of the title and first child after employee access loss or a mismatched parent. Synthetic edits only. |
 
 ### Document management limitations
 
@@ -120,7 +121,7 @@ insufficient for reading business data. The course fixture checks isolation sepa
 
 | Order | Status | Completion evidence to plan for |
 |---|---|---|
-| 2.25 · Unauthorized child rollback | Next | Verify §9 atomicity for a synthetic course and enrolment save. Reject an unauthorized child and roll back the parent edit. Keep production routes disabled. |
+| 2.26 · Stale update rollback | Next | Verify §9 atomicity when a synthetic roster draft becomes stale. Preserve the intervening edit and roll back earlier changes in the rejected save. Keep production routes disabled. |
 | 2 · Remaining authorization and transactional data services | Later | §12 manager isolation, revocation races and atomic failure. |
 | 3 · Plugin runtime and spreadsheet experience | Later | §12 independent SDK v1 packages, linked widgets, edits and revocation. |
 | 4 · Application generation and customization | Later | §12 training application generation, saved design and authorized navigation. |
