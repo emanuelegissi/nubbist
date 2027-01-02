@@ -787,8 +787,19 @@ first course stays visible. A fresh request sees the remaining scope.
 
 This costs a second query and can also suppress a page after an ordinary
 data change. The tests cover assignment changes in one server process.
-Production routes, network delivery, streaming exports and concurrent
-saves remain outside this fixture.
+
+A separate save test assumes an explicit test-only grant to edit course
+titles. It drafts two changes and yields before the protected transaction.
+Each update checks the current department assignment in SQL. The managed
+writer's optional `requireOne` flag aborts the transaction if a statement
+changes zero or multiple rows. If assignment removal commits first, the
+second update matches nothing and SQLite rolls back the first edit too.
+If the save commits first, both titles persist and subsequent reads
+exclude the revoked department.
+
+These orderings rely on synchronous transactions in a single event loop.
+The tests do not cover worker concurrency, network delivery, streaming
+exports or the full §9 save path. Production record routes remain disabled.
 
 ### Test-only read-only course query
 

@@ -318,8 +318,8 @@ function managerFixture() {
     INSERT INTO enrolments VALUES (20,11,510),(20,12,15),(10,13,60);
   `)
   open('initialize').close()
-  const reader = open()
-  onTestFinished(() => reader.close())
+  const manager = open()
+  onTestFinished(() => manager.close())
   const admin = open()
   onTestFinished(() => admin.close())
   const managed = `WITH managed AS (
@@ -330,14 +330,14 @@ function managerFixture() {
     SELECT department_id FROM managed WHERE ? IS NULL OR department_id = ?
   )`
   function departments(userId: string) {
-    return reader.query(
+    return manager.query(
       `${managed}
       SELECT id, name FROM main.departments WHERE id IN managed ORDER BY name, id`,
       userId,
     )
   }
   function employees(userId: string, departmentId: bigint | null) {
-    return reader.query(
+    return manager.query(
       `${selected}
       SELECT id, full_name FROM main.employees WHERE department_id IN selected ORDER BY id`,
       userId,
@@ -365,7 +365,7 @@ function managerFixture() {
       offset = 0,
     } = options
     const pattern = `%${search.replace(/[!%_]/g, '!$&')}%`
-    return reader.query(
+    return manager.query(
       `${selected}
       SELECT c.id, c.title, count(*) OVER () AS visible
       FROM main.courses AS c
@@ -387,7 +387,7 @@ function managerFixture() {
     JOIN main.employees AS p ON p.id = e.employee_id
     WHERE c.department_id IN managed AND p.department_id IN managed`
   function labels(userId: string, courseId: bigint) {
-    return reader.query(
+    return manager.query(
       `${managed} SELECT p.id, p.full_name AS label ${roster} AND e.course_id = ? ORDER BY p.id`,
       userId,
       courseId,
@@ -404,7 +404,7 @@ function managerFixture() {
             full_name: text.decode(row.full_name),
           }))
         if (entity !== 'enrolments') throw new Error('unknown entity')
-        return reader
+        return manager
           .query(`${managed} SELECT e.course_id, e.employee_id, e.minutes ${roster}`, userId)
           .map((row) => ({
             course_id: int64.decode(row.course_id),
@@ -417,7 +417,7 @@ function managerFixture() {
   // The fixture grants aggregate access only for managed courses and employees.
   // Filter children before the outer join so an empty visible course survives.
   function totals(userId: string) {
-    return reader.query(
+    return manager.query(
       `${managed}, visible AS (
         SELECT e.course_id, e.minutes FROM main.enrolments AS e
         JOIN main.employees AS p ON p.id = e.employee_id
@@ -443,7 +443,28 @@ function managerFixture() {
     if (isDeepStrictEqual(page, courses(userId, { limit: 1 }))) send(page)
   }
 
-  return { courses, sendCoursePage, totals, admin, departments, filtered, labels, formulas }
+  // Synthetic title-only grant. Recheck each assignment inside the write transaction.
+  async function saveTitles(userId: string) {
+    const draft = courses(userId).map(({ id, title }) => ({
+      sql: `${managed} UPDATE main.courses SET title = ? WHERE id = ? AND department_id IN managed`,
+      values: [userId, `${title} updated`, id],
+      requireOne: true,
+    }))
+    await Promise.resolve()
+    manager.write(draft)
+  }
+
+  return {
+    courses,
+    saveTitles,
+    sendCoursePage,
+    totals,
+    admin,
+    departments,
+    filtered,
+    labels,
+    formulas,
+  }
 }
 
 test('manager assignments scope course lists and direct key reads', () => {
@@ -524,6 +545,41 @@ test('a manager page handed off before revocation is delivered once', async () =
   expect(send).toHaveBeenNthCalledWith(2, [])
   expect(send).toHaveBeenCalledTimes(2)
 })
+
+test('a single-row write rolls back if it matches multiple courses', () => {
+  const { admin, courses } = managerFixture()
+  const before = courses('alice')
+  expect(() =>
+    admin.write([{ sql: "UPDATE main.courses SET title = 'Changed'", requireOne: true }]),
+  ).toThrow('unexpected_row_count')
+  expect(courses('alice')).toEqual(before)
+})
+
+test.each(['save', 'revocation'])(
+  'manager title save is atomic when %s commits first',
+  async (first) => {
+    const { saveTitles, admin, courses } = managerFixture()
+    const revoke = () =>
+      admin.write([
+        { sql: "DELETE FROM department_managers WHERE user_id='alice' AND department_id=5" },
+      ])
+    const pending = saveTitles('alice')
+    if (first === 'save') {
+      await Promise.all([pending, Promise.resolve().then(revoke)])
+    } else {
+      revoke()
+      await expect(pending).rejects.toThrow('unexpected_row_count')
+    }
+
+    const suffix = first === 'save' ? ' updated' : ''
+    expect(admin.query('SELECT id, title FROM main.courses ORDER BY id')).toEqual([
+      { id: 10n, title: 'Hidden' },
+      { id: 20n, title: `First aid${suffix}` },
+      { id: 30n, title: `Induction${suffix}` },
+    ])
+    expect(courses('alice')).toEqual([{ id: 20n, title: `First aid${suffix}`, visible: 1n }])
+  },
+)
 
 test('manager totals expose only course IDs, visible counts and minutes', () => {
   const { totals } = managerFixture()

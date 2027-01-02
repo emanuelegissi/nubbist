@@ -6,7 +6,7 @@ import { managedDocumentPath } from './registry.ts'
 import { openDatabase, constants as sqlite } from './sqlite.ts'
 
 type Database = ReturnType<typeof openDatabase>
-type Statement = { sql: string; values?: SQLInputValue[] }
+type Statement = { sql: string; values?: SQLInputValue[]; requireOne?: boolean }
 const settings = '_nubbist_settings'
 const settingsSql = `CREATE TABLE _nubbist_settings (
   id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -181,7 +181,10 @@ export function openManagedDocument(
       db.transaction(() => {
         phase = 'write'
         try {
-          for (const { sql, values } of statements) db.run(sql, ...(values ?? []))
+          for (const { sql, values, requireOne } of statements) {
+            const { changes } = db.run(sql, ...(values ?? []))
+            if (requireOne && changes !== 1n) throw new Error('unexpected_row_count')
+          }
         } finally {
           phase = 'idle'
         }
