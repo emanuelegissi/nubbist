@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, onTestFinished, test } from 'vitest'
-import { projectPages, registerTestPages, type TestPages } from '../src/access.js'
+import { decodePageRules, projectPages, registerTestPages, type TestPages } from '../src/access.js'
 import { compareSchema, type FieldBinding } from '../src/comparison.js'
 import type { TestCourseGrant } from '../src/courses.js'
 import { migrateHome, migrations, openHome } from '../src/home.js'
@@ -400,22 +400,23 @@ test('runtime navigation filters links and rechecks mixed groups in the same ses
   const { id } = f.load('Training', 'Fire safety')
   await f.change(id)
   await f.grant(id)
-  const page = {
-    documentId: id,
-    resource: { type: 'page', id: 'courses' },
-    operation: 'view',
-  } as const
-  const allow = { ...page, subject: { type: 'group', id: 'managers' }, effect: 'allow' } as const
-  const deny = { ...page, subject: { type: 'group', id: 'employees' }, effect: 'deny' } as const
-  await f.restart({
+  const document = {
     documentId: id,
     entries: [
       { id: 'courses', title: 'Courses', listed: true, links: ['details', 'payroll'] },
       { id: 'details', title: 'Details', listed: false },
       { id: 'payroll', title: 'Private salaries', listed: true },
     ],
-    rules: [allow, deny, { ...allow, resource: { type: 'page', id: 'details' } }],
-  })
+  }
+  const page = { resource: { type: 'page', id: 'courses' }, operation: 'view' }
+  const allow = { ...page, subject: { type: 'group', id: 'managers' }, effect: 'allow' }
+  const deny = { ...page, subject: { type: 'group', id: 'employees' }, effect: 'deny' }
+  const rules = decodePageRules(document, [
+    allow,
+    deny,
+    { ...allow, resource: { type: 'page', id: 'details' } },
+  ])
+  await f.restart({ ...document, rules })
   const read = async (token = f.bob) => {
     const response = await f.request(`${runtime}/${id}/runtime`, token)
     expect(response.statusCode).toBe(200)

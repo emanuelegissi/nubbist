@@ -653,6 +653,33 @@ a disposable home for each synthetic Courses page decision. Removing
 Employees lifts the denial. Removing Managers then removes the only page
 grant while the document remains accessible.
 
+### Page rule input validation
+
+The mixed-group fixture uses `decodePageRules` in
+`apps/server/src/access.ts` before registering its rules. The decoder
+accepts an in-memory array of unconditional page `view` rules like this one.
+
+```json
+[
+  {
+    "subject": { "type": "group", "id": "managers" },
+    "resource": { "type": "page", "id": "courses" },
+    "operation": "view",
+    "effect": "allow"
+  }
+]
+```
+
+The server supplies the document ID and page definitions. Group and user
+subjects require a nonblank ID. An `authenticated` subject takes no ID.
+Effects are `allow` or `deny`. A malformed entry, unknown page, predicate
+or extra property rejects the complete array with `invalid_page_rules`.
+An empty array grants nothing.
+
+The decoder checks subject shape without looking up accounts or groups.
+It does not accept persisted rules or HTTP input. Mixed-resource fixtures
+continue to supply trusted typed rules directly.
+
 ### Effective-access preview parity
 
 The admission test previews three membership combinations for one

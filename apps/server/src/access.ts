@@ -1,3 +1,4 @@
+import { pageViewRules } from '@nubbist/contracts/admin'
 import type { CellState } from '@nubbist/contracts/codecs'
 
 type Subject = { type: 'authenticated' } | { type: 'user' | 'group'; id: string }
@@ -181,9 +182,9 @@ export type TestPages = {
   defaultId?: string
 }
 
-export function registerTestPages(pages: TestPages) {
+function collectPageIds(entries: TestPages['entries']) {
   const pageIds = new Set<string>()
-  for (const entry of pages.entries) {
+  for (const entry of entries) {
     for (const { id } of 'pages' in entry ? entry.pages : [entry]) {
       if (!id.trim()) throw new Error('Invalid fixture page ID')
       if (pageIds.has(id)) throw new Error('Duplicate fixture page ID')
@@ -191,6 +192,23 @@ export function registerTestPages(pages: TestPages) {
     }
   }
 
+  return pageIds
+}
+
+// Validate the whole set before exposing any grants to the evaluator.
+export function decodePageRules(
+  document: Pick<TestPages, 'documentId' | 'entries'>,
+  input: unknown,
+): Rule[] {
+  const parsed = pageViewRules.safeParse(input)
+  const ids = collectPageIds(document.entries)
+  if (!parsed.success || parsed.data.some((rule) => !ids.has(rule.resource.id)))
+    throw new Error('invalid_page_rules')
+  return parsed.data.map((rule) => ({ ...rule, documentId: document.documentId }))
+}
+
+export function registerTestPages(pages: TestPages) {
+  const pageIds = collectPageIds(pages.entries)
   for (const { binding } of pages.widgets ?? []) {
     if (!binding) continue
     if (!binding.entityId.trim()) throw new Error('Invalid fixture entity ID')

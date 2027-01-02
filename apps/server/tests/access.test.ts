@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest'
 import {
   allows,
   allowsPageResource,
+  decodePageRules,
   projectFieldMetadata,
   projectPages,
   projectRow,
@@ -121,6 +122,62 @@ function trainingPages(overrides: Partial<TestPages> = {}) {
     ...overrides,
   })
 }
+
+const pageDocument = {
+  documentId: 'training',
+  entries: [{ id: 'group', title: 'Training', pages }],
+}
+const pageView = { resource: { type: 'page', id: 'details' }, operation: 'view' } as const
+const pageAllow = { ...pageView, subject: managers, effect: 'allow' }
+
+test('decoded page rules use the server document and ordinary evaluator precedence', () => {
+  const target = { ...pageView, documentId: pageDocument.documentId }
+  const check = (input: unknown) =>
+    allows('alice', groups, target, decodePageRules(pageDocument, input))
+  const direct = { ...pageAllow, subject: { type: 'user', id: 'alice' } }
+  const all = { ...pageAllow, subject: { type: 'authenticated' } }
+  const block = { ...pageAllow, subject: employees, effect: 'deny' }
+  expect(check([])).toBe(false)
+  expect(check([direct])).toBe(true)
+  expect(check([all])).toBe(true)
+  expect(check([pageAllow])).toBe(true)
+  expect(check([direct, block])).toBe(false)
+  expect(check([block, all])).toBe(false)
+  expect(
+    allows(
+      'alice',
+      groups,
+      { ...target, documentId: 'other' },
+      decodePageRules(pageDocument, [all]),
+    ),
+  ).toBe(false)
+})
+
+test('one malformed denial invalidates the entire page rule set', () => {
+  const block = { ...pageAllow, effect: 'deny' }
+  for (const invalid of [
+    { operation: 'edit' },
+    { effect: 'ignore' },
+    { documentId: 'other' },
+    { predicate: 'true' },
+    { condition: null },
+    { approvedFieldIds: [] },
+    { subject: { type: 'owner' } },
+    { subject: { type: 'user' } },
+    { subject: { type: 'group', id: '  ' } },
+    { subject: { type: 'authenticated', id: 'alice' } },
+    { resource: { type: 'widget', id: 'details' } },
+    { resource: { type: 'page', id: 'group' } },
+    { resource: { ...pageView.resource, extra: true } },
+  ]) {
+    expect(() => decodePageRules(pageDocument, [pageAllow, { ...block, ...invalid }])).toThrow(
+      'invalid_page_rules',
+    )
+  }
+  for (const input of [null, pageAllow, [null], [pageAllow, {}]]) {
+    expect(() => decodePageRules(pageDocument, input)).toThrow('invalid_page_rules')
+  }
+})
 
 test('page IDs must be unique across standalone and grouped pages regardless of listing', () => {
   const page = pages[0]

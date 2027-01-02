@@ -112,3 +112,17 @@ export const documentGrants = z.array(
     z.object({ userId: z.null(), groupId: z.string() }),
   ]),
 )
+
+// Unconditional page rules only. Preserve stable IDs exactly.
+const ruleId = z.string().refine((id) => id.trim().length > 0 && !id.includes('\0'))
+export const pageViewRules = z.array(
+  z.strictObject({
+    subject: z.union([
+      z.strictObject({ type: z.literal('authenticated') }),
+      z.strictObject({ type: z.enum(['user', 'group']), id: ruleId }),
+    ]),
+    resource: z.strictObject({ type: z.literal('page'), id: ruleId }),
+    operation: z.literal('view'),
+    effect: z.enum(['allow', 'deny']),
+  }),
+)
